@@ -16,7 +16,7 @@ const MINI_VER = "1"; // Mini App yangilanganda oshiring — Telegram keshini ya
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
-const PUBLIC_FIELDS = "id,turi,nomi,dacha_kodi,hudud,manzil,moljal,narx_ish_kuni,narx_dam_olish,valyuta,sigim,yotoqxona,mehmonxona,sanuzel,maydon,maydon_birlik,umumiy_maydon,qavatlar_soni,sharoitlar,basseyn_ochiq,basseyn_yopiq,kompyuter,atrofida,tavsif,telefon,rasmlar,platformalar,yaratilgan";
+const PUBLIC_FIELDS = "id,turi,nomi,dacha_kodi,hudud,manzil,moljal,narx_ish_kuni,narx_dam_olish,narx_muddati,valyuta,sigim,yotoqxona,mehmonxona,sanuzel,maydon,maydon_birlik,umumiy_maydon,qavatlar_soni,sharoitlar,basseyn_ochiq,basseyn_yopiq,kompyuter,atrofida,tavsif,telefon,rasmlar,platformalar,yaratilgan";
 const STATUSES = ["faol", "yashirin"];
 
 const CORS = {
@@ -656,6 +656,8 @@ async function api(req: Request, name: string) {
       manzil: str(form.get("manzil")),
       narx_ish_kuni: num(form.get("narx_ish_kuni")),
       narx_dam_olish: num(form.get("narx_dam_olish")),
+      // narx qaysi sanagacha amal qiladi (YYYY-MM-DD), bo'sh bo'lsa null
+      narx_muddati: /^\d{4}-\d{2}-\d{2}$/.test(String(form.get("narx_muddati") ?? "")) ? String(form.get("narx_muddati")) : null,
       valyuta: str(form.get("valyuta")) === "USD" ? "USD" : "UZS",
       sigim: str(form.get("sigim")),
       maydon: num(form.get("maydon")),
