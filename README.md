@@ -24,4 +24,4 @@ Har bir dachada ikki narx bor: **ish kuni** (`narx_ish_kuni`) va **dam olish kun
 - `MINI_URL` (ixtiyoriy) — Mini App manzili
 - `FB_PAGE_ID`, `IG_USER_ID`, `META_USER_TOKEN` — DachaLux'ning o'z Facebook/Instagram'i ulanganda (hozircha bo'sh, avto-post o'chiq)
 
-Mini App'dagi `API` manzilida `DACHALUX_PROJECT_REF` Supabase proyekt manziliga almashtiriladi.
+Supabase proyekti: DachaLux (Frankfurt), manzili Mini App ichidagi `API` qatorida.
