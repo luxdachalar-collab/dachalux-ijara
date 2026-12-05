@@ -691,6 +691,24 @@
   header#hdr::after { right: -96px; transform: rotate(-32deg); }
   #hdr .hero { background: linear-gradient(90deg, #0e0f11 0%, rgba(14,15,17,.97) 40%, rgba(14,15,17,.2) 70%, rgba(14,15,17,.35) 100%),
       linear-gradient(0deg, #0e0f11 0%, rgba(14,15,17,0) 45%), url("hero.jpg") right 40% / cover no-repeat, #0e0f11; }
+  /* ===== Oltin rang: hamma tugmalar ===== */
+  :root { --gold: #E9B44C; --gold2: #F0C065; --btn: #E9B44C; --btn-text: #141414; --link: #F0C065; }
+  .gbadge, .langsw button.on, .bnav .bdg, .seg button.on, .tags button.on, .pill.on, .fallback-btn,
+  .cbtn.primary, .photos .p .cover, .tchip, .pcap, .callbig { color: #141414 !important; }
+  .cbtn.primary .ci { color: #141414 !important; }
+  .cbtn.primary small { color: rgba(20,20,20,.75) !important; }
+  .cbtn.primary { background: linear-gradient(180deg, #F0C065, #D9A13C); border-color: #F0C065; }
+  .pcap, .callbig, .tchip { background: linear-gradient(180deg, #F0C065, #D9A13C); }
+  .card .price { background: linear-gradient(145deg, #F0C065, #D9A13C); color: #141414 !important; box-shadow: 0 4px 12px rgba(232,185,79,.22); }
+  .bnav { border-color: rgba(232,185,79,.25); }
+  .bnav button.on { color: #F0C065; }
+  .bnav button[data-nav="home"].on .lc { fill: #F0C065; }
+  .sortbtn.on { border-color: #F0C065; color: #F0C065; }
+  .sortbtn.on::after { background: #F0C065; }
+  .empty b { color: #F0C065; }
+  .cheart, .nph, .badge { background: rgba(14,15,17,.65) !important; }
+  .f.dropover { outline-color: #E9B44C; }
+  @keyframes pulse { 0%, 100% { border-color: var(--sep); } 30% { border-color: #F0C065; box-shadow: 0 0 0 3px rgba(232,185,79,.25); } }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&family=Playfair+Display:wght@700&family=Cinzel:wght@600;700&family=Raleway:wght@500;800&family=Cormorant+Garamond:wght@700&family=Josefin+Sans:wght@600;700&display=swap">
 </head>
@@ -2088,7 +2106,7 @@ function syncMainButton() {
     const e = items.find((x) => x.id === detailId);
     mb.hide();
   } else if (currentView === "admin" && adminTab === "new") {
-    mb.setParams({ text: editId ? "💾 O'zgarishlarni saqlash" : "✅ E'lonni joylash", color: "#079EFF", text_color: "#FFFFFF", is_visible: true }); mb.onClick(submitForm);
+    mb.setParams({ text: editId ? "💾 O'zgarishlarni saqlash" : "✅ E'lonni joylash", color: "#E9B44C", text_color: "#141414", is_visible: true }); mb.onClick(submitForm);
   } else {
     mb.hide();
   }
