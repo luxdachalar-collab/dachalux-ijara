@@ -628,6 +628,20 @@
   .caps.sh span { flex: 1 1 auto; justify-content: center; }
   .caps:not(.one) span { padding: 6px 8px; font-size: 12.5px; border-radius: 15px; white-space: nowrap; }
   @media (max-width: 360px) { .card .price { font-size: 14.5px !important; padding: 4px 10px; } .caps:not(.one) span { padding: 5px 6px; font-size: 11.5px; } }
+  /* ===== 5-TZ: logo, Dacha tugmasi yo'q, qoraga yaqin rang ===== */
+  #typeChips { display: none !important; }
+  .logoimg { display: block; height: 84px; width: auto; margin-top: -10px; filter: drop-shadow(0 2px 6px rgba(0,0,0,.5)); }
+  .hero { height: 128px; padding-top: 18px; }
+  :root { --bg: #141518; --bg2: #202226; --card: #1A1C1F; --line: #2E3136; --sep: rgba(46,49,54,.9); --hint: #A3A7AE; }
+  html, body { background: var(--bg); }
+  .hero { background: linear-gradient(90deg, #141518 0%, rgba(20,21,24,.9) 30%, rgba(20,21,24,.25) 62%, rgba(20,21,24,.05) 100%),
+      linear-gradient(0deg, #141518 0%, rgba(20,21,24,0) 42%), url("hero.jpg") right 30% / cover no-repeat, #141518; }
+  .bnav { background: rgba(20,21,24,.95); }
+  .langsw, .adminbtn { background: rgba(20,21,24,.8); }
+  .filters select option, .sort select option { background: #1A1C1F; }
+  .dsheet .box { background: #1A1C1F; }
+  .badge, .nph, .gcount, .gmain .gc, .gmain .gx { background: rgba(20,21,24,.75); }
+  .kv .r, .kv.full { border-color: rgba(46,49,54,.8); }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap">
 </head>
@@ -636,8 +650,7 @@
 <header id="hdr">
   <div class="hero" id="hero">
     <div class="brandbox">
-      <div class="logo"><svg class="roof" viewBox="0 0 64 26" aria-hidden="true"><path d="M3 24 L32 4 L61 24" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><rect x="44" y="5" width="6" height="10" fill="#fff"/></svg><span class="uy">DACHA</span><span class="tk">LUX</span></div>
-      <div class="sub">Dacha ijarasi</div>
+      <img class="logoimg" src="logo.png" alt="DACHA.LUX">
     </div>
     <button id="adminBtn" class="adminbtn hidden" type="button"></button>
     <div class="langsw" id="langSw"><button type="button" data-l="uz">UZ</button><button type="button" data-l="ru">RU</button></div>
@@ -649,15 +662,16 @@
       <button type="button" class="sclear hidden" id="searchClear" aria-label="Tozalash">✕</button></label>
     <div class="filters" id="filters">
       <label class="sel"><i data-ic="map-pin"></i><select id="fRegion"></select></label>
-      <label class="sel" id="selRooms"><i data-ic="bed"></i><select id="fRooms">
-        <option value="">Yotoqxona</option><option value="1">1+</option><option value="2">2+</option>
-        <option value="3">3+</option><option value="4">4+</option></select></label>
+      <label class="sel hidden" id="selRooms"><select id="fRooms"><option value=""></option></select></label>
       <label class="sel" id="selArea"><i data-ic="land"></i><select id="fArea">
         <option value="">Maydon</option><option value="0-4">4 sotixgacha</option><option value="4-6">4–6 sotix</option>
         <option value="6-10">6–10 sotix</option><option value="10-20">10–20 sotix</option><option value="20-">20+ sotix</option></select></label>
       <label class="sel"><i data-ic="coins"></i><select id="fPrice">
-        <option value="">Narx (ish kuni)</option><option value="0-1000000">1 mln gacha</option><option value="1000000-2000000">1–2 mln</option>
+        <option value="">Narx</option><option value="0-1000000">1 mln gacha</option><option value="1000000-2000000">1–2 mln</option>
         <option value="2000000-3000000">2–3 mln</option><option value="3000000-5000000">3–5 mln</option><option value="5000000-">5 mln+</option></select></label>
+      <label class="sel" id="selCap"><i data-ic="bed"></i><select id="fCap">
+        <option value="">Sig'imi</option><option value="0-10">10 kishigacha</option><option value="10-20">10–20 kishi</option>
+        <option value="20-30">20–30 kishi</option><option value="30-50">30–50 kishi</option><option value="50-">50+ kishi</option></select></label>
       <label class="sortbtn" id="sortBtn" aria-label="Saralash"><i data-ic="sliders"></i><select id="fSort">
         <option value="new">Yangilari avval</option><option value="cheap">Arzonroq avval</option><option value="exp">Qimmatroq avval</option></select></label>
     </div>
@@ -810,7 +824,7 @@ const RU = {
   // interfeys
   "Dacha ijarasi": "Аренда дач", Hudud: "Район", Xonalar: "Комнаты", "1 xona": "1 комната", "2 xona": "2 комнаты",
   "3 xona": "3 комнаты", "4+ xona": "4+ комнат", Maydon: "Площадь", "4 sotixgacha": "до 4 соток", "4–6 sotix": "4–6 соток",
-  "6–10 sotix": "6–10 соток", "10–20 sotix": "10–20 соток", "20+ sotix": "20+ соток", "Narx (ish kuni)": "Цена (будни)", "1 mln gacha": "до 1 млн", "1–2 mln": "1–2 млн", "2–3 mln": "2–3 млн",
+  "6–10 sotix": "6–10 соток", "10–20 sotix": "10–20 соток", "20+ sotix": "20+ соток", "Narx (ish kuni)": "Цена (будни)", Narx: "Цена", "10 kishigacha": "до 10 чел.", "10–20 kishi": "10–20 чел.", "20–30 kishi": "20–30 чел.", "30–50 kishi": "30–50 чел.", "50+ kishi": "50+ чел.", "1 mln gacha": "до 1 млн", "1–2 mln": "1–2 млн", "2–3 mln": "2–3 млн",
   "3–5 mln": "3–5 млн", "5 mln+": "5 млн+", "Ish kuni": "Будни", "Dam olish kuni": "Выходные", "Sig'imi": "Вместимость", Zallar: "Залы",
   "♡ Saqlangan e'lonlar": "♡ Избранное", "Yangilari avval": "Сначала новые", "Arzonroq avval": "Сначала дешевле",
   "Qimmatroq avval": "Сначала дороже", "Yuklanmoqda…": "Загрузка…", "📞 Biz bilan bog'lanish": "📞 Связаться с нами",
@@ -1053,7 +1067,7 @@ async function call(name, payload) {
 
 /* ---------- Holat ---------- */
 let items = [];
-const filter = { type: "", region: "", rooms: "", area: "", price: "", q: "", sort: "new" };
+const filter = { type: "", region: "", rooms: "", area: "", price: "", cap: "", q: "", sort: "new" };
 let currentView = "catalog";
 let navMode = "home";
 let isAdmin = false;
@@ -1105,8 +1119,8 @@ $("#bnav").addEventListener("click", (ev) => {
 });
 function goHome() {
   navMode = "home";
-  Object.assign(filter, { type: "", region: "", rooms: "", area: "", price: "", q: "", sort: "new" });
-  ["#fRegion", "#fRooms", "#fArea", "#fPrice"].forEach((id) => ($(id).value = ""));
+  Object.assign(filter, { type: "", region: "", rooms: "", area: "", price: "", cap: "", q: "", sort: "new" });
+  ["#fRegion", "#fRooms", "#fArea", "#fPrice", "#fCap"].forEach((id) => ($(id).value = ""));
   $("#fSort").value = "new";
   show("catalog"); renderChips(); renderFilters(); renderList();
   window.scrollTo(0, 0);
@@ -1143,19 +1157,22 @@ $("#cLeave").addEventListener("click", () => {
   });
 });
 function renderFilters() {
-  [["#fRegion", "region"], ["#fRooms", "rooms"], ["#fArea", "area"], ["#fPrice", "price"]].forEach(([id, k]) =>
+  [["#fRegion", "region"], ["#fArea", "area"], ["#fPrice", "price"], ["#fCap", "cap"]].forEach(([id, k]) =>
     $(id).closest(".sel").classList.toggle("on", !!filter[k]));
   const t = filter.type;
   const showArea = false;
-  const showRooms = true;
+  const showRooms = false;
   $("#selRooms").classList.toggle("hidden", !showRooms);
   $("#selArea").classList.toggle("hidden", !showArea);
-  $("#filters").classList.toggle("two", !showRooms && !showArea);
+  $("#filters").classList.remove("two");
 }
 $("#fArea").addEventListener("change", (e) => { filter.area = e.target.value; renderFilters(); renderList(); });
 $("#fRegion").addEventListener("change", (e) => { filter.region = e.target.value; renderFilters(); renderList(); });
 $("#fRooms").addEventListener("change", (e) => { filter.rooms = e.target.value; renderFilters(); renderList(); });
 $("#fPrice").addEventListener("change", (e) => { filter.price = e.target.value; renderFilters(); renderList(); });
+$("#fCap").addEventListener("change", (e) => { filter.cap = e.target.value; renderFilters(); renderList(); });
+// Sig'imi matn bo'lishi mumkin ("20-25"): eng katta sonni olamiz
+const capNum = (e) => { const m = String(e.sigim || "").match(/\d+/g); return m ? Math.max(...m.map(Number)) : null; };
 // Telefon: +998 o'chmaydi, terilgan sari +998(99)-008-72-72 bo'lib formatlanadi
 (() => {
   const tel = document.querySelector('#form [name="telefon"]');
@@ -1204,6 +1221,7 @@ function filtered() {
       if (n >= 4 ? !(e.xonalar >= 4) : e.xonalar !== n) return false;
     }
     if (filter.area && !inRange(e.maydon, filter.area)) return false;
+    if (filter.cap && !inRange(capNum(e), filter.cap)) return false;
     if (filter.price && (e.valyuta === "USD" || !inRange(ishKuni(e), filter.price))) return false;
     if (filter.q) {
       const hay = [e.id, e.nomi, e.turi, e.hudud, e.manzil, e.moljal, e.tavsif, e.remont, ...(e.sharoitlar || []), ...(e.atrofida || [])]
@@ -1238,7 +1256,7 @@ const line2 = (e) => {
 const tagTxt = (e, x) => t(x) + (x === "Ochiq basseyn" && e.basseyn_ochiq ? ` (${e.basseyn_ochiq})` : "") +
   (x === "Yopiq basseyn" && e.basseyn_yopiq ? ` (${e.basseyn_yopiq})` : "") +
   (x === "Kompyuterlar" && e.kompyuter ? ` (${e.kompyuter} ${LANG === "ru" ? "шт." : "ta"})` : "");
-function anyFilter() { return !!(filter.type || filter.region || filter.rooms || filter.area || filter.price || filter.q); }
+function anyFilter() { return !!(filter.type || filter.region || filter.rooms || filter.area || filter.price || filter.cap || filter.q); }
 function renderList() {
   syncNav();
   $("#sortBtn").classList.toggle("on", filter.sort !== "new");
