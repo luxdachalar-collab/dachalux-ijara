@@ -723,6 +723,22 @@
   #hdr .filters select { font-weight: 500; }
   /* filtr hoshiyasi: e'lon kartasi chetidagi rang */
   #hdr .filters .sel, #hdr .sortbtn { border-color: var(--line); }
+  /* rasm va yozuv joylashuvi: ixcham banner, uy rasmi o'rtada-o'ngda */
+  #hdr .hero { height: 86px; padding: 20px 14px 0; background: #0e0f11 !important; }
+  #hdr .hero::before { content: ""; position: absolute; left: 50%; right: 16%; top: 0; bottom: -10px;
+    background: url("hero.jpg") 62% 45% / cover no-repeat; filter: saturate(.55) brightness(.85);
+    -webkit-mask-image: radial-gradient(ellipse 62% 70% at 55% 55%, #000 45%, transparent 100%);
+    mask-image: radial-gradient(ellipse 62% 70% at 55% 55%, #000 45%, transparent 100%); pointer-events: none; }
+  #hdr .brand { z-index: 1; }
+  #hdr .langsw { top: 18px; z-index: 1; }
+  #hdr .filters { padding-top: 10px; }
+  #hdr .hero::before { left: 56%; right: 0; top: 14px; bottom: -12px; background-position: 60% 40%;
+    -webkit-mask-image: radial-gradient(ellipse 60% 62% at 50% 55%, #000 40%, transparent 100%);
+    mask-image: radial-gradient(ellipse 60% 62% at 50% 55%, #000 40%, transparent 100%); }
+  #hdr .hero::before { left: 50%; right: 0; top: 6px; bottom: -14px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 40%, #000 72%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 30%, #000 65%, transparent 100%);
+    -webkit-mask-composite: source-in; mask-composite: intersect;
+    mask-image: linear-gradient(90deg, transparent 0%, #000 40%, #000 72%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 30%, #000 65%, transparent 100%); }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&family=Playfair+Display:wght@700&family=Cinzel:wght@600;700&family=Raleway:wght@500;800&family=Cormorant+Garamond:wght@700&family=Josefin+Sans:wght@600;700&family=Open+Sans:wght@500;600&display=swap">
 </head>
