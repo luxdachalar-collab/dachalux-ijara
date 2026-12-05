@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="uz"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#0b1220">
+<title>DachaLux — Qo'ng'iroq</title>
+<style>
+  :root { --bg:#0b1220; --card:#131c2e; --line:#22304a; --text:#f1f5f9; --muted:#8b9bb4; --green:#22c55e; --blue:#3b82f6; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:radial-gradient(120% 70% at 50% 0%, #17325c 0%, var(--bg) 60%); color:var(--text);
+         font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif; display:flex; align-items:center; justify-content:center;
+         padding:24px 20px calc(24px + env(safe-area-inset-bottom)); }
+  .wrap { width:100%; max-width:380px; text-align:center; }
+  .brand { display:inline-flex; align-items:center; gap:10px; font-weight:800; letter-spacing:.5px; font-size:18px; margin-bottom:28px; }
+  .logo { width:38px; height:38px; border-radius:12px; background:linear-gradient(135deg,#3b82f6,#6366f1); display:grid; place-items:center; font-size:20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:24px; padding:28px 20px 22px; box-shadow:0 20px 50px rgba(0,0,0,.35); }
+  .ring { width:92px; height:92px; margin:0 auto 18px; border-radius:50%; background:rgba(34,197,94,.12); display:grid; place-items:center; position:relative; }
+  .ring::after { content:""; position:absolute; inset:-8px; border-radius:50%; border:2px solid rgba(34,197,94,.35); animation:pulse 1.6s ease-out infinite; }
+  @keyframes pulse { from { transform:scale(.85); opacity:1 } to { transform:scale(1.25); opacity:0 } }
+  .ring svg { width:42px; height:42px; fill:var(--green); }
+  .label { color:var(--muted); font-size:15px; margin-bottom:6px; }
+  .num { font-size:30px; font-weight:800; letter-spacing:.5px; margin-bottom:24px; font-variant-numeric:tabular-nums; }
+  .btn { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; padding:17px; border-radius:16px; font-size:19px;
+         font-weight:700; text-decoration:none; -webkit-tap-highlight-color:transparent; transition:transform .1s; }
+  .btn:active { transform:scale(.97); }
+  .call { background:var(--green); color:#fff; box-shadow:0 10px 24px rgba(34,197,94,.35); }
+  .call svg { width:22px; height:22px; fill:#fff; }
+  .back { margin-top:12px; background:transparent; color:var(--text); border:1px solid var(--line); font-size:17px; }
+  .hint { color:var(--muted); font-size:13px; margin-top:18px; line-height:1.4; }
+</style>
+</head><body>
+<div class="wrap">
+  <div class="brand"><div class="logo">🏡</div>DACHALUX</div>
+  <div class="card">
+    <div class="ring"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.5 15.5 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.6a1 1 0 0 1-.25 1z"/></svg></div>
+    <div class="label" id="lbl">Sotuvchi bilan bog'lanish</div>
+    <div class="num" id="num">—</div>
+    <a class="btn call" id="call" href="#"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.5 15.5 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.6a1 1 0 0 1-.25 1z"/></svg><span id="callTxt">Qo'ng'iroq qilish</span></a>
+    <a class="btn back" id="back" href="tg://resolve?domain=dachalux_uz_bot">← <span id="backTxt">Telegram'ga qaytish</span></a>
+  </div>
+  <div class="hint" id="hint">iPhone'da «Позвонить» tugmasini bosing</div>
+</div>
+<script>
+  var q = new URLSearchParams(location.search);
+  var p = (q.get("p") || "").replace(/[^\d+]/g, "");
+  var L = q.get("lang") || (/^ru/i.test(navigator.language || "") ? "ru" : "uz");
+  if (L === "ru") {
+    document.documentElement.lang = "ru";
+    document.getElementById("lbl").textContent = "Связаться с продавцом";
+    document.getElementById("callTxt").textContent = "Позвонить";
+    document.getElementById("backTxt").textContent = "Вернуться в Telegram";
+    document.getElementById("hint").textContent = "На iPhone нажмите «Позвонить»";
+  }
+  function pretty(n) {
+    var m = n.match(/^\+?998(\d{2})(\d{3})(\d{2})(\d{2})$/);
+    return m ? "+998 " + m[1] + " " + m[2] + " " + m[3] + " " + m[4] : n;
+  }
+  if (p) {
+    document.getElementById("num").textContent = pretty(p);
+    document.getElementById("call").href = "tel:" + p;
+    location.href = "tel:" + p;
+  }
+</script>
+</body></html>

@@ -1,0 +1,2066 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>DachaLux — dacha ijarasi</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --bg2: var(--tg-theme-secondary-bg-color, #f2f3f5);
+    --text: var(--tg-theme-text-color, #111111);
+    --hint: var(--tg-theme-hint-color, #8a8f98);
+    --link: var(--tg-theme-link-color, #2a7de1);
+    --btn: var(--tg-theme-button-color, #2a7de1);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+    --card: var(--tg-theme-section-bg-color, var(--bg));
+    --sep: rgba(127, 127, 127, 0.18);
+    --ok: #1f9d55;
+    --bad: #d64545;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg2); color: var(--text);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  .hidden { display: none !important; }
+
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 14px 10px;
+    border-bottom: 1px solid var(--sep); }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .brand { font-weight: 700; font-size: 18px; }
+  .brand span { color: var(--btn); }
+  .pill { border: 0; background: var(--bg2); padding: 7px 12px; border-radius: 999px; font-weight: 600; font-size: 13px; }
+  .pill.on { background: var(--btn); color: var(--btn-text); }
+
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 2px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips .pill { flex: none; white-space: nowrap; }
+  .cats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 12px 0 2px; }
+  .cats button { border: 0; background: var(--bg2); border-radius: 14px; padding: 8px 2px 7px; display: flex; flex-direction: column;
+    align-items: center; gap: 3px; min-width: 0; }
+  .cats button .ic { font-size: 22px; line-height: 1; }
+  .cats button .lb { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .cats button.on { background: var(--btn); color: var(--btn-text); }
+  .hbtns { display: flex; gap: 8px; align-items: center; }
+  .iconbtn { position: relative; width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--bg2); color: var(--text);
+    display: flex; align-items: center; justify-content: center; padding: 0; }
+  .iconbtn.on { color: #ff4d6d; }
+  .iconbtn .bdg { position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+    background: #ff4d6d; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+  .savedtitle { font-weight: 700; font-size: 16px; padding: 12px 0 2px; display: flex; align-items: center; gap: 8px; }
+  .savedtitle button { margin-left: auto; }
+  .filters { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 6px; padding-top: 8px; }
+  .filters.two { grid-template-columns: 1.4fr 1fr; }
+  input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type=number] { -moz-appearance: textfield; }
+  .filters select, .filters input { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--sep);
+    background: var(--bg2); min-width: 0; }
+
+  main { padding: 12px; }
+  .count { color: var(--hint); font-size: 13px; margin: 0 2px 10px; }
+  .card { background: var(--card); border-radius: 14px; overflow: hidden; margin-bottom: 12px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.06); cursor: pointer; }
+  .card .ph { aspect-ratio: 16/10; background: var(--sep) center/cover no-repeat; position: relative; }
+  .badge { position: absolute; left: 10px; top: 10px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px;
+    font-weight: 600; padding: 3px 8px; border-radius: 8px; }
+  .nph { position: absolute; right: 10px; bottom: 10px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px;
+    padding: 2px 8px; border-radius: 8px; }
+  .card .body { padding: 10px 12px 12px; }
+  .price { font-weight: 800; font-size: 19px; }
+  .specs { margin-top: 2px; font-size: 14px; }
+  .place { color: var(--hint); font-size: 13px; margin-top: 4px; }
+  .empty { text-align: center; color: var(--hint); padding: 50px 20px; }
+  .empty b { display: block; font-size: 40px; margin-bottom: 8px; }
+
+  /* Detail */
+  .gallery { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; background: #000; scrollbar-width: none; }
+  .gallery::-webkit-scrollbar { display: none; }
+  .gallery img { flex: 0 0 100%; width: 100%; aspect-ratio: 4/3; object-fit: cover; scroll-snap-align: center; }
+  .gwrap { position: relative; margin: -12px -12px 0; }
+  .gcount { position: absolute; right: 12px; bottom: 12px; background: rgba(0,0,0,.6); color: #fff; font-size: 12px;
+    padding: 3px 9px; border-radius: 9px; }
+  .section { background: var(--card); border-radius: 14px; padding: 14px; margin-top: 12px; }
+  .section h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--hint); }
+  .row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--sep); }
+  .row:last-child { border-bottom: 0; }
+  .row span:first-child { color: var(--hint); }
+  .desc { white-space: pre-wrap; }
+
+  /* Admin */
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .tabs .pill { flex: 1; padding: 10px; }
+  .f { display: block; margin-bottom: 12px; }
+  .f > span { display: block; font-size: 13px; color: var(--hint); margin: 0 0 5px 2px; }
+  .in { width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--sep); background: var(--card); }
+  textarea.in { min-height: 90px; resize: vertical; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+  .seg button { border: 1px solid var(--sep); background: var(--card); padding: 9px 2px; white-space: nowrap; border-radius: 10px; font-weight: 600; font-size: 13px; }
+  .seg button.on { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tags button { border: 1px solid var(--sep); background: var(--card); padding: 8px 12px; border-radius: 999px; font-weight: 600; font-size: 13px; }
+  .tags button.on { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
+  .vtags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .vtags span { background: var(--bg2); padding: 6px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+  .heart svg { fill: none; stroke: currentColor; stroke-width: 2; transition: transform .15s; }
+  .heart.on svg { fill: #ff4d6d; stroke: #ff4d6d; }
+  .heart:active svg { transform: scale(1.25); }
+  .favbtn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 10px; padding: 12px;
+    border: 0; border-radius: 12px; background: var(--bg2); color: var(--text); font-weight: 700; }
+  .favbtn.on { color: #ff4d6d; }
+  .cheart { position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; border-radius: 50%; border: 0;
+    background: rgba(0,0,0,.45); color: #fff; display: flex; align-items: center; justify-content: center; padding: 0; }
+  .gallery img { cursor: zoom-in; }
+  .viewer { position: fixed; inset: 0; z-index: 50; background: #000; }
+  .vtrack { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .vtrack::-webkit-scrollbar { display: none; }
+  .vslide { flex: 0 0 100%; height: 100%; scroll-snap-align: center; overflow: auto; display: flex; align-items: center; justify-content: center; }
+  .vslide img { max-width: 100%; max-height: 100%; object-fit: contain; transition: transform .2s; }
+  .vslide.zoom { align-items: flex-start; justify-content: flex-start; }
+  .vslide.zoom img { max-width: none; max-height: none; width: 220%; transform: none; }
+  .vclose { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border-radius: 50%; border: 0;
+    background: rgba(255,255,255,.18); color: #fff; font-size: 20px; z-index: 2; }
+  .vcount { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 14px; font-weight: 600;
+    background: rgba(255,255,255,.12); padding: 4px 12px; border-radius: 10px; z-index: 2; }
+  .vhint { position: absolute; bottom: 24px; left: 0; right: 0; text-align: center; color: rgba(255,255,255,.55); font-size: 12px; }
+  .callbtn { display: block; text-align: center; margin-top: 10px; padding: 12px; border-radius: 12px; background: var(--bg2);
+    color: var(--link); font-weight: 700; text-decoration: none; }
+  .photos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .photos .p .zm { top: auto; bottom: 6px; right: 6px; }
+  .pcount { font-size: 13px; font-weight: 700; margin: 2px 0 8px; color: var(--hint); }
+  .pcount.over { color: #ff5b5b; }
+  .f.dropover { position: relative; outline: 2px dashed #079EFF; outline-offset: 4px; border-radius: 12px; }
+  .f.dropover::after { content: "Rasmlarni shu yerga tashlang"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(7,158,255,.18); color: #fff; font-weight: 800; font-size: 16px; border-radius: 12px; pointer-events: none; }
+  .photos .p { aspect-ratio: 1; border-radius: 10px; background: var(--sep) center/cover; position: relative; }
+  .photos .p button { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 50%; border: 0;
+    background: rgba(0,0,0,.65); color: #fff; font-size: 16px; line-height: 32px; padding: 0; cursor: pointer; }
+  .photos .p .mv { right: auto; left: 6px; top: auto; bottom: 6px; }
+  .photos .p .cover { position: absolute; left: 6px; bottom: 6px; font-size: 12px; font-weight: 700; background: #079EFF; color: #fff; padding: 2px 6px; border-radius: 6px; }
+  .photos .p .no { position: absolute; left: 8px; top: 6px; font-size: 14px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px #000; }
+  .photos .p { touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: grab; }
+  .photos .p.ghost { opacity: .25; }
+  .drag-float { position: fixed; z-index: 9999; pointer-events: none; border-radius: 12px; background: center/cover;
+    box-shadow: 0 12px 30px rgba(0,0,0,.55); transform: scale(1.08); opacity: .95; }
+  body.dragging { overflow: hidden; cursor: grabbing; }
+  .photos .add { aspect-ratio: 1; border-radius: 10px; border: 2px dashed var(--sep); display: flex; align-items: center;
+    justify-content: center; font-size: 28px; color: var(--hint); cursor: pointer; }
+  .note { font-size: 12px; color: var(--hint); margin-top: 4px; }
+  .dsheet { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; }
+  .dsheet .box { width: 100%; max-width: 520px; background: #0d1b2a; border-radius: 18px 18px 0 0; padding: 16px 14px calc(16px + env(safe-area-inset-bottom)); }
+  .dsheet h4 { margin: 0 0 4px; font-size: 17px; color: #fff; }
+  .dsheet p { margin: 0 0 12px; font-size: 13px; color: var(--hint); }
+  .dsheet button { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 8px; padding: 13px 14px;
+    border-radius: 12px; border: 1px solid rgba(146,146,146,.35); background: rgba(255,255,255,.06); color: #fff; font: inherit; font-weight: 700; }
+  .dsheet button small { font-weight: 500; color: var(--hint); font-size: 12px; }
+  .dsheet button:disabled { opacity: .45; }
+  .dsheet button.red { background: #b3261e; border-color: #b3261e; }
+  .dsheet button.cancel { justify-content: center; background: transparent; }
+  .mine { display: flex; gap: 10px; background: var(--card); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+  .mine .th { width: 72px; height: 72px; border-radius: 10px; background: var(--sep) center/cover; flex: none; }
+  .mine .info { flex: 1; min-width: 0; }
+  .mine .acts { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .mine .acts button { border: 0; border-radius: 8px; padding: 5px 9px; font-size: 12px; font-weight: 600; background: var(--bg2); }
+  .st { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; display: inline-block; }
+  .st.faol { background: rgba(31,157,85,.15); color: var(--ok); }
+  .st.sotildi { background: rgba(214,69,69,.15); color: var(--bad); }
+  .st.yashirin { background: var(--bg2); color: var(--hint); }
+  .fallback-btn { width: 100%; margin-top: 8px; padding: 14px; border: 0; border-radius: 12px; background: var(--btn);
+    color: var(--btn-text); font-weight: 700; }
+  .loader { text-align: center; color: var(--hint); padding: 40px; }
+
+  /* ===== UYTAKLIF dizayn ===== */
+  :root { --bg: #081522; --bg2: #101E2D; --card: #142536; --text: #FFFFFF; --hint: #B6C7D9; --sep: #26394C;
+    --btn: #079EFF; --btn2: #168BFF; --btn-text: #fff; --link: #6CC0FF; }
+  html, body { background: var(--bg); color: var(--text); }
+  header { position: static; background: var(--bg); border: 0; padding: 0 12px 4px; }
+  .hero { position: relative; height: 150px; margin: 0 -12px; padding: 26px 16px 0;
+    background: linear-gradient(90deg, #081522 0%, rgba(8,21,34,.88) 30%, rgba(8,21,34,.15) 65%, rgba(8,21,34,0) 100%),
+      linear-gradient(0deg, #081522 0%, rgba(8,21,34,0) 45%), url("hero.jpg") right center / auto 100% no-repeat, #0b1b2c; }
+  .logo { display: flex; align-items: flex-end; font-weight: 900; font-size: 38px; letter-spacing: -.5px; line-height: 1; position: relative; }
+  .logo .roof { position: absolute; left: -2px; top: -15px; width: 48px; }
+  .logo .uy { color: #fff; }
+  .logo .tk { background: linear-gradient(180deg, #33B6FF, #079EFF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { font-size: 15px; color: #E4EEF8; margin-top: 6px; }
+  .langbtn { position: absolute; right: 12px; bottom: 12px; border: 1px solid var(--sep); background: rgba(16,30,45,.85);
+    color: #fff; font-weight: 700; font-size: 13px; padding: 6px 11px; border-radius: 12px; backdrop-filter: blur(6px); }
+  .card .nm, .section .nm { font-weight: 700; font-size: 14px; color: #CFE6FF; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mine .plats { font-size: 12px; color: var(--hint); margin-top: 2px; }
+  .adminbtn { position: absolute; right: 12px; top: 16px; border: 1px solid var(--sep); background: rgba(16,30,45,.85);
+    color: #fff; font-weight: 700; padding: 9px 14px; border-radius: 14px; backdrop-filter: blur(6px); }
+  .cats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; padding: 0; margin-top: -2px; }
+  .cats button { border: 1px solid var(--sep); background: var(--bg2); color: #fff; border-radius: 14px; padding: 11px 2px 9px;
+    display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
+  .cats button .ic { font-size: 26px; line-height: 1; }
+  .cats button .lb { font-size: 12.5px; font-weight: 600; }
+  .cats button.on { background: linear-gradient(180deg, #1FAAFF, #0A7FE8); border-color: #3CB7FF; box-shadow: 0 6px 18px rgba(7,158,255,.35); }
+  .search { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 0 14px; height: 46px; border-radius: 14px;
+    border: 1px solid var(--sep); background: rgba(16,30,45,.8); }
+  .search svg { width: 20px; height: 20px; fill: none; stroke: var(--hint); stroke-width: 2; stroke-linecap: round; flex: none; }
+  .search input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: 15px; color: #fff; }
+  .search input::placeholder { color: var(--hint); }
+  .filters { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; padding-top: 10px; }
+  .filters.two { grid-template-columns: 1fr 1fr; }
+  .filters { padding-top: 12px; }
+  .filters.pulse .sel { animation: pulse 1s ease; }
+  @keyframes pulse { 0%, 100% { border-color: var(--sep); } 30% { border-color: #1FAAFF; box-shadow: 0 0 0 3px rgba(31,170,255,.25); } }
+  .sel { position: relative; display: flex; align-items: center; height: 44px; border-radius: 13px; border: 1px solid var(--sep);
+    background: var(--bg2); padding-left: 10px; min-width: 0; }
+  .sel svg { width: 18px; height: 18px; fill: none; stroke: #DCE7F2; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .sel::after { content: ""; position: absolute; right: 11px; top: 50%; width: 7px; height: 7px; margin-top: -6px;
+    border-right: 2px solid #DCE7F2; border-bottom: 2px solid #DCE7F2; transform: rotate(45deg); pointer-events: none; }
+  .filters select, .sort select { -webkit-appearance: none; appearance: none; border: 0; background: transparent; color: #fff;
+    width: 100%; min-width: 0; padding: 0 24px 0 7px; height: 100%; font-size: 14px; outline: none; text-overflow: ellipsis; }
+  .filters select option, .sort select option { background: #101E2D; color: #fff; }
+  .savedtitle { font-size: 18px; font-weight: 800; padding: 16px 2px 2px; }
+  main { padding: 10px 12px 110px; }
+  .listhead { display: flex; align-items: center; justify-content: space-between; margin: 2px 0 12px; }
+  .listhead .count { margin: 0; color: #DCE7F2; font-size: 15px; }
+  .sort { position: relative; display: flex; align-items: center; height: 36px; padding-left: 10px; border-radius: 11px;
+    border: 1px solid var(--sep); background: var(--bg2); }
+  .sort::after { content: ""; position: absolute; right: 10px; top: 50%; width: 6px; height: 6px; margin-top: -5px;
+    border-right: 2px solid #DCE7F2; border-bottom: 2px solid #DCE7F2; transform: rotate(45deg); pointer-events: none; }
+  .sort svg { width: 16px; height: 16px; fill: none; stroke: #DCE7F2; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .sort select { font-size: 13px; padding-right: 26px; }
+  .card { display: grid; grid-template-columns: 1.12fr 1fr; background: var(--card); border: 1px solid rgba(38,57,76,.6);
+    border-radius: 18px; margin-bottom: 12px; box-shadow: 0 8px 22px rgba(0,0,0,.25); }
+  .card .ph { aspect-ratio: auto; min-height: 168px; height: 100%; border-radius: 18px 0 0 18px; }
+  .badge { background: rgba(8,21,34,.72); border-radius: 12px; padding: 5px 10px; font-size: 13px; backdrop-filter: blur(4px); }
+  .nph { background: rgba(8,21,34,.72); border-radius: 12px; padding: 4px 10px; }
+  .cheart { background: rgba(8,21,34,.6); }
+  .card .body { padding: 12px 11px 12px 12px; min-width: 0; }
+  .card .price { font-size: 20px; }
+  .card .ln { font-size: 13.5px; color: #E4EEF8; margin-top: 4px; }
+  .card .place { color: var(--link); font-size: 13.5px; margin-top: 6px; }
+  .card .chips2 { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .card .chips2 span { border: 1px solid var(--sep); background: var(--bg2); border-radius: 9px; padding: 3px 7px; font-size: 11.5px; white-space: nowrap; }
+  .empty { color: var(--hint); }
+  .bnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: grid; grid-template-columns: repeat(3, 1fr);
+    padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); background: rgba(12,26,40,.92); backdrop-filter: blur(12px);
+    border: 1px solid var(--sep); border-bottom: 0; border-radius: 24px 24px 0 0; }
+  .bnav button { position: relative; border: 0; background: transparent; color: #fff; display: flex; flex-direction: column;
+    align-items: center; gap: 4px; padding: 4px 0; font-size: 13px; font-weight: 600; }
+  .bnav svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+  .bnav button.on { color: #1FAAFF; }
+  .bnav button[data-nav="home"].on svg { fill: currentColor; }
+  .bnav .bdg { position: absolute; top: 0; left: calc(50% + 6px); min-width: 17px; height: 17px; border-radius: 9px; background: #ff4d6d;
+    color: #fff; font-size: 10.5px; font-style: normal; font-weight: 700; line-height: 17px; padding: 0 4px; }
+  .section, .mine, .in, .seg button, .tags button, .photos .add { background-color: var(--card); }
+  .in, .seg button, .tags button { border-color: var(--sep); color: #fff; }
+
+  /* ikonkalar va kengroq kartochka */
+  .cats button .ic { width: 34px; height: 34px; display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+  .cats button .ic svg { width: 100%; height: 100%; display: block; }
+  .cats button { padding: 10px 2px 9px; gap: 6px; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; }
+  .badge .bi { width: 16px; height: 16px; display: inline-block; }
+  .badge .bi svg { width: 100%; height: 100%; display: block; }
+  main { padding: 8px 8px 110px; }
+  header { padding: 0 8px 4px; }
+  .hero { margin: 0 -8px; }
+  .listhead { padding: 0 4px; }
+  .card { grid-template-columns: 1.3fr 1fr; border-radius: 18px; margin-bottom: 10px; }
+  .card .ph { min-height: 0; aspect-ratio: 4 / 3.3; height: auto; }
+  .card .body { padding: 11px 10px 10px 12px; display: flex; flex-direction: column; justify-content: center; }
+  .card .price { font-size: 19px; white-space: nowrap; }
+  .card .ln { font-size: 13px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .place { font-size: 13px; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .chips2 { flex-wrap: nowrap; overflow: hidden; gap: 4px; margin-top: 7px; }
+  .card .chips2 span { font-size: 11px; padding: 3px 6px; border-radius: 8px; }
+  .badge { font-size: 12.5px; padding: 4px 9px; }
+  .nph { font-size: 12px; padding: 3px 8px; }
+  .cheart { width: 32px; height: 32px; }
+
+  .card { grid-template-columns: 1.04fr 1fr; }
+  .card .ph { aspect-ratio: 1 / 0.92; }
+  .card .body { padding: 10px 9px 10px 11px; }
+  .card .price { font-size: 18.5px; }
+  .card .ln, .card .place { font-size: 12.8px; }
+  .card .chips2 span.more { color: var(--hint); }
+
+  /* ===== aniq moslash ===== */
+  header { padding: 0 10px 2px; }
+  main { padding: 6px 10px 100px; }
+  .hero { margin: 0 -10px; height: 128px; padding: 22px 14px 0;
+    background: linear-gradient(90deg, #081522 0%, rgba(8,21,34,.85) 28%, rgba(8,21,34,.1) 60%, rgba(8,21,34,0) 100%),
+      linear-gradient(0deg, #081522 0%, rgba(8,21,34,0) 40%), url("hero.jpg") 85% center / auto 112% no-repeat, #0b1b2c; }
+  .logo { font-size: 31px; }
+  .logo .roof { width: 40px; top: -13px; }
+  .sub { font-size: 13.5px; margin-top: 5px; }
+  .adminbtn { top: 14px; right: 10px; padding: 7px 12px; font-size: 14px; border-radius: 13px; }
+  .cats { gap: 6px; margin-top: 0; }
+  .cats button { border-radius: 13px; padding: 9px 2px 8px; gap: 5px; }
+  .cats button .ic { width: 30px; height: 30px; }
+  .cats button .lb { font-size: 12.5px; }
+  .filters { gap: 6px; padding-top: 10px; }
+  .sel { height: 40px; border-radius: 12px; }
+  .filters select { font-size: 13.5px; }
+  .listhead { margin: 4px 0 10px; padding: 0 2px; }
+  .listhead .count { font-size: 14px; }
+  .sort { height: 34px; }
+  .card { grid-template-columns: 1.12fr 1fr; border-radius: 16px; margin-bottom: 10px; }
+  .card .ph { aspect-ratio: 1.42 / 1; border-radius: 16px; }
+  .card .body { padding: 9px 9px 9px 11px; }
+  .card .price { font-size: 18px; }
+  .card .ln { font-size: 12.5px; margin-top: 2px; }
+  .card .place { font-size: 12.5px; margin-top: 5px; }
+  .card .chips2 { margin-top: 7px; }
+  .card .chips2 span { font-size: 11px; padding: 3px 6px; }
+  .badge { top: 8px; left: 8px; font-size: 12px; padding: 4px 8px; border-radius: 10px; }
+  .cheart { top: 8px; right: 8px; width: 30px; height: 30px; }
+  .cheart svg { width: 17px; height: 17px; }
+  .nph { right: 8px; bottom: 8px; font-size: 11.5px; padding: 3px 8px; border-radius: 10px; }
+  .bnav { padding-top: 7px; }
+  .bnav svg { width: 24px; height: 24px; }
+  .bnav button { font-size: 12.5px; }
+
+  .search { margin-top: 10px; height: 44px; border-color: #2E5A80; }
+  .search input::-webkit-search-cancel-button { display: none; }
+  .sclear { border: 0; background: rgba(255,255,255,.1); color: #fff; width: 26px; height: 26px; border-radius: 50%; padding: 0; font-size: 12px; flex: none; }
+
+  .ctitle { font-size: 22px; font-weight: 800; margin: 14px 2px 6px; }
+  .csub { color: var(--hint); font-size: 14px; margin: 0 2px 16px; }
+  .cbtn { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; text-decoration: none; color: #fff;
+    background: var(--card); border: 1px solid var(--sep); border-radius: 16px; padding: 14px 16px; margin-bottom: 10px; font: inherit; }
+  .cbtn .ci { width: 44px; height: 44px; border-radius: 12px; background: var(--bg2); display: flex; align-items: center; justify-content: center; font-size: 22px; flex: none; }
+  .cbtn b { display: block; font-size: 16px; }
+  .cbtn small { display: block; color: var(--hint); font-size: 13px; margin-top: 2px; }
+  .csoc { display: flex; justify-content: center; gap: 28px; margin-top: 22px; }
+  .csoc a { display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: #fff; }
+  .csoc .sic { width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center; }
+  .csoc .sic.ig { background: radial-gradient(circle at 30% 110%, #fdf497 0%, #fd5949 45%, #d6249f 60%, #285AEB 90%); }
+  .csoc .sic.fb { background: #1877F2; }
+  .csoc small { font-size: 13px; color: var(--hint); }
+  .cbtn.primary { background: linear-gradient(180deg, #1FAAFF, #0A7FE8); border-color: #3CB7FF; }
+  .cbtn.primary .ci { background: rgba(255,255,255,.18); }
+  .cbtn.primary small { color: rgba(255,255,255,.85); }
+
+  .editbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: rgba(7,158,255,.12);
+    border: 1px solid rgba(7,158,255,.4); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+  .mine .acts button.del { color: #ff6b81; }
+
+  /* ===== UYTAKLIF — Premium Black & Gold ===== */
+  :root { --bg: #080A0C; --bg2: #191B1E; --card: #111315; --text: #FFFFFF; --hint: #B8B8B8; --sep: rgba(146,146,146,.55);
+    --line: #929292; --gold: #E8B94F; --gold2: #F1C96A; --btn: #E8B94F; --btn-text: #080A0C; --link: #F1C96A; }
+  html, body { background: var(--bg); color: var(--text);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+  .lc { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
+
+  /* banner */
+  header { padding: 0 12px 2px; }
+  .hero { margin: 0 -12px; height: 150px; padding: 26px 16px 0;
+    background: linear-gradient(90deg, #080A0C 0%, rgba(8,10,12,.9) 30%, rgba(8,10,12,.25) 62%, rgba(8,10,12,.05) 100%),
+      linear-gradient(0deg, #080A0C 0%, rgba(8,10,12,0) 42%), url("hero.jpg") 78% center / auto 112% no-repeat, #080A0C; }
+  .logo { font-size: 34px; }
+  .logo .roof { width: 44px; top: -14px; }
+  .logo .tk { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--gold); }
+  .sub { font-size: 14.5px; color: #fff; margin-top: 6px; }
+  .adminbtn, .langbtn { position: absolute; right: 12px; display: inline-flex; align-items: center; gap: 7px; height: 38px;
+    padding: 0 14px; border-radius: 19px; border: 1px solid var(--line); background: rgba(8,10,12,.78); color: #fff;
+    font-weight: 700; font-size: 14px; backdrop-filter: blur(6px); }
+  .adminbtn { top: 16px; }
+  .langbtn { top: 62px; bottom: auto; }
+  .adminbtn .lc, .langbtn .lc { width: 18px; height: 18px; }
+
+  /* turlar */
+  .cats { gap: 7px; margin-top: 4px; padding: 0; }
+  .cats button { border: 1px solid var(--line); background: var(--card); color: #fff; border-radius: 16px; padding: 12px 2px 10px; gap: 7px;
+    box-shadow: none; }
+  .cats button .ic { width: 30px; height: 30px; filter: none; }
+  .cats button .ic .lc { width: 30px; height: 30px; stroke-width: 1.8; }
+  .cats button .lb { font-size: 12.5px; font-weight: 600; }
+  .cats button.on { background: rgba(232,185,79,.08); border-color: var(--gold); color: #fff; box-shadow: none; }
+  .cats button.on .ic { color: var(--gold); }
+
+  /* filtrlar */
+  .filters { gap: 7px; padding-top: 12px; }
+  .sel, .sort { border: 1px solid var(--line); background: var(--card); border-radius: 22px; color: #fff; }
+  .sel { height: 42px; padding-left: 12px; }
+  .sel .lc { width: 18px; height: 18px; color: #fff; }
+  .sel svg, .sort svg { fill: none; stroke: currentColor; }
+  .sel::after, .sort::after { border-color: #fff; }
+  .sel.on { border-color: var(--gold); }
+  .sel.on .lc { color: var(--gold); }
+  .filters select, .sort select { color: #fff; font-size: 13.5px; }
+  .filters select option, .sort select option { background: #111315; color: #fff; }
+  .sort { height: 38px; padding-left: 12px; }
+  .sort .lc { width: 17px; height: 17px; }
+  .listhead { margin: 12px 0 6px; padding: 0 2px; }
+  .listhead .count { color: var(--hint); font-size: 14px; }
+  .sechead { display: flex; align-items: center; justify-content: space-between; margin: 10px 2px 12px; }
+  .sechead h2 { margin: 0; font-size: 20px; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+  .sechead h2::before { content: ""; width: 4px; height: 22px; border-radius: 2px; background: var(--gold); }
+  .seeall { border: 0; background: none; color: var(--gold2); font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 0; }
+  .seeall .lc { width: 18px; height: 18px; }
+  .savedtitle { display: none !important; }
+
+  /* kartalar */
+  main { padding: 4px 12px 120px; }
+  .card { display: grid; grid-template-columns: 40% 1fr; gap: 0; background: var(--card); border: 1px solid var(--line);
+    border-radius: 18px; padding: 7px; margin-bottom: 10px; box-shadow: none; overflow: hidden; }
+  .card .ph { border-radius: 12px; aspect-ratio: 1.35 / 1; min-height: 0; height: auto; background-color: #191B1E; }
+  .cheart { left: 7px; right: auto; top: 7px; width: 32px; height: 32px; background: rgba(8,10,12,.62); color: #fff; }
+  .cheart .lc { width: 17px; height: 17px; }
+  .heart.on .lc, .heart.on svg { fill: var(--gold); stroke: var(--gold); }
+  .nph { right: 7px; bottom: 7px; display: inline-flex; align-items: center; gap: 5px; background: rgba(8,10,12,.72);
+    border-radius: 11px; padding: 3px 8px; font-size: 12px; font-weight: 600; }
+  .nph .lc { width: 14px; height: 14px; }
+  .card .body { padding: 3px 4px 2px 11px; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
+  .card .top { display: flex; align-items: center; justify-content: flex-start; gap: 7px; min-width: 0; }
+  .gbadge { flex: none; background: var(--gold); color: #080A0C; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 10px; }
+  .card .loc { display: flex; align-items: center; gap: 3px; min-width: 0; color: #fff; font-size: 12px; }
+  .card .loc .lc { width: 13px; height: 13px; }
+  .card .loc span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .ttl { font-size: 15.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .spx { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 9px; color: #fff; font-size: 12px; min-width: 0; white-space: nowrap; }
+  .card .spx span { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+  .card .spx .lc { width: 15px; height: 15px; stroke-width: 1.8; }
+  .card .bot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .card .price { color: var(--gold2); font-size: 18px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .go { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--gold); color: var(--gold);
+    display: inline-flex; align-items: center; justify-content: center; }
+  .go .lc { width: 16px; height: 16px; }
+  .badge, .card .nm, .card .ln, .card .place, .card .chips2 { display: none; }
+  .empty { color: var(--hint); }
+  .empty b { color: var(--gold); display: flex; justify-content: center; }
+  .empty b .lc { width: 42px; height: 42px; stroke-width: 1.6; }
+
+  /* pastki menyu */
+  .bnav { left: 10px; right: 10px; bottom: calc(8px + env(safe-area-inset-bottom)); padding: 9px 6px 8px; background: rgba(8,10,12,.94);
+    border: 1px solid var(--line); border-radius: 26px; }
+  .bnav button { color: #fff; font-size: 13px; font-weight: 600; }
+  .bnav .lc { width: 25px; height: 25px; stroke-width: 1.9; }
+  .bnav button.on { color: var(--gold); }
+  .bnav button[data-nav="home"].on .lc { fill: var(--gold); }
+  .bnav button[data-nav="home"].on .lc path:last-child { fill: none; stroke: #080A0C; }
+  .bnav .bdg { background: var(--gold); color: #080A0C; }
+
+  /* e'lon sahifasi */
+  .section { background: var(--card); border: 1px solid rgba(146,146,146,.35); border-radius: 16px; }
+  .section h3 { color: var(--hint); }
+  .section .price { color: var(--gold2); }
+  .section .nm { color: #fff; font-size: 16px; }
+  .specs { color: #fff; }
+  .place { color: var(--hint); }
+  .row { border-bottom-color: rgba(146,146,146,.25); }
+  .row span:first-child { color: var(--hint); }
+  .vtags span { display: inline-flex; align-items: center; gap: 6px; background: var(--bg2); border: 1px solid rgba(146,146,146,.35); color: #fff; }
+  .vtags .lc { width: 15px; height: 15px; color: var(--gold); }
+  .favbtn { background: var(--bg2); border: 1px solid var(--line); color: #fff; }
+  .favbtn .lc { width: 19px; height: 19px; }
+  .favbtn.on { color: var(--gold); border-color: var(--gold); }
+  .gcount { background: rgba(8,10,12,.72); }
+
+  /* aloqa */
+  .ctitle { display: flex; align-items: center; gap: 10px; }
+  .ctitle .lc { color: var(--gold); width: 24px; height: 24px; }
+  .cbtn { background: var(--card); border: 1px solid var(--line); }
+  .cbtn .ci { background: var(--bg2); color: #fff; }
+  .cbtn .ci .lc { width: 22px; height: 22px; }
+  .cbtn.primary { background: var(--gold); border-color: var(--gold); color: #080A0C; }
+  .cbtn.primary .ci { background: rgba(8,10,12,.12); color: #080A0C; }
+  .cbtn.primary small { color: rgba(8,10,12,.75); }
+
+  /* admin */
+  .pill { background: var(--bg2); color: #fff; }
+  .pill.on { background: var(--gold); color: #080A0C; }
+  .in, .seg button, .tags button, .photos .add, .mine { background-color: var(--card); border-color: rgba(146,146,146,.45); color: #fff; }
+  .seg button.on, .tags button.on { background: var(--gold); border-color: var(--gold); color: #080A0C; }
+  .photos .p .cover { background: var(--gold); color: #080A0C; }
+  .fallback-btn { background: var(--gold); color: #080A0C; }
+  .editbar { background: rgba(232,185,79,.1); border-color: rgba(232,185,79,.5); }
+  .mine .acts button { background: var(--bg2); color: #fff; }
+
+  @media (max-width: 360px) {
+    .card .ttl { font-size: 14.5px; } .card .price { font-size: 16.5px; } .card .spx { gap: 7px; font-size: 11.5px; }
+    .gbadge { font-size: 11px; padding: 2px 7px; } .cats button .lb { font-size: 11.5px; }
+  }
+
+  @media (min-width: 560px) {
+    header, main { max-width: 520px; margin-left: auto; margin-right: auto; }
+    .bnav { max-width: 500px; margin: 0 auto; }
+  }
+  .langsw { position: absolute; right: 12px; top: 62px; display: flex; padding: 3px; border-radius: 20px; background: rgba(8,10,12,.78);
+    border: 1px solid var(--line); backdrop-filter: blur(6px); }
+  .adminbtn.hidden + .langsw { top: 16px; }
+  .langsw button { border: 0; background: transparent; color: #fff; font-weight: 700; font-size: 13px; padding: 6px 13px; border-radius: 16px; }
+  .langsw button.on { background: var(--gold); color: #080A0C; }
+  /* tur tugmalari: bir qatorda, surishsiz */
+  .cats { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 6px; padding: 0; overflow: visible; }
+  .cats button { display: block; min-width: 0; padding: 9px 2px; border-radius: 20px; border: 1px solid var(--line); background: var(--card);
+    color: #fff; font-weight: 600; font-size: clamp(10.5px, 3.05vw, 14px); letter-spacing: -.1px; white-space: nowrap; overflow: hidden; text-overflow: clip; box-shadow: none; }
+  .cats { gap: 5px !important; }
+  .cats button { padding: 9px 0; }
+  .filters .sel { padding-left: 9px; gap: 5px; }
+  .filters select { font-size: clamp(12px, 3.3vw, 13.5px); }
+  .cats button.on { background: var(--gold); border-color: var(--gold); color: #080A0C; box-shadow: none; }
+
+  /* ===== Ranglar: 1-dizayn (to'q ko'k) ===== */
+  :root { --bg: #081522; --bg2: #142536; --card: #101E2D; --line: #26394C; --sep: rgba(38,57,76,.9);
+    --gold: #079EFF; --gold2: #5CC2FF; --btn: #079EFF; --btn-text: #fff; --link: #5CC2FF; --hint: #8FA6BC; }
+  .logo .tk { color: #E8B94F !important; }
+  .gbadge, .cats button.on, .langsw button.on, .bnav .bdg, .seg button.on, .tags button.on, .pill.on, .fallback-btn,
+  .cbtn.primary, .photos .p .cover { color: #fff !important; }
+  .cbtn.primary .ci { color: #fff !important; }
+  .cbtn.primary small { color: rgba(255,255,255,.85) !important; }
+  .bnav button[data-nav="home"].on .lc path:last-child { stroke: var(--bg); }
+  .card .price { color: #1FAAFF; }
+  .card, .sel, .sort, .cats button, .bnav, .section { border-color: var(--line); }
+  .hero { background: linear-gradient(90deg, #081522 0%, rgba(8,21,34,.9) 30%, rgba(8,21,34,.25) 62%, rgba(8,21,34,.05) 100%),
+      linear-gradient(0deg, #081522 0%, rgba(8,21,34,0) 42%), url("hero.jpg") 78% center / auto 112% no-repeat, #081522; }
+  .bnav { background: rgba(8,21,34,.95); }
+  .langsw, .adminbtn { background: rgba(8,21,34,.8); }
+  .filters select option, .sort select option { background: #101E2D; }
+
+  /* ===== E'lon sahifasi (3-dizayn tuzilishi, ko'k ranglar) ===== */
+  #vDetail { padding: 2px 12px 0; }
+  #vDetail .section { display: none; }
+  .dtop { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 8px; margin: 6px 0 10px; }
+  .dtop .rbtns { display: flex; gap: 8px; }
+  .cbtnr { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: #fff;
+    display: flex; align-items: center; justify-content: center; padding: 0; }
+  .cbtnr .lc { width: 21px; height: 21px; }
+  .cbtnr.heart.on .lc { fill: var(--gold); stroke: var(--gold); }
+  .dlogo { text-align: center; line-height: 1.05; }
+  .dlogo b { font-size: 24px; font-weight: 900; letter-spacing: -.3px; color: #fff; }
+  .dlogo b span { color: #E8B94F; }
+  .dlogo small { display: block; font-size: 12px; color: var(--hint); margin-top: 2px; }
+  .gmain { position: relative; aspect-ratio: 16 / 10.2; border-radius: 20px; background: var(--bg2) center / cover no-repeat; overflow: hidden; cursor: zoom-in; }
+  .gmain .gc { position: absolute; left: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 6px; background: rgba(8,21,34,.72);
+    color: #fff; font-weight: 700; font-size: 14px; padding: 6px 11px; border-radius: 14px; }
+  .gmain .gc .lc { width: 17px; height: 17px; }
+  .gmain .gx { position: absolute; right: 12px; bottom: 12px; width: 38px; height: 38px; border-radius: 12px; background: rgba(8,21,34,.72);
+    color: #fff; display: flex; align-items: center; justify-content: center; }
+  .gmain .gx .lc { width: 19px; height: 19px; }
+  .thumbs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; margin-top: 8px; }
+  .thumbs button { aspect-ratio: 1.45; border-radius: 11px; border: 2px solid transparent; padding: 0; background: var(--bg2) center / cover no-repeat; }
+  .thumbs button.on { border-color: var(--gold); }
+  .thumbs .plus { background: var(--bg2); color: var(--gold2); font-weight: 800; font-size: 17px; border-color: var(--line); }
+  .dhead { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 10px 10px; margin-top: 14px; }
+  /* 1-qator: turi + ID + Ulashish — bir xil balandlik, tepalari teng */
+  .dhead .tchip, .dhead .idchip, .dhead .sharebtn { box-sizing: border-box; height: 30px; padding: 0 12px; font-size: 13px; line-height: 1;
+    display: inline-flex; align-items: center; border-radius: 15px; }
+  .dhead .sharebtn { gap: 5px; font-weight: 700; justify-self: end; }
+  .dhead .sharebtn .lc { width: 15px; height: 15px; }
+  /* 2-qator: sarlavha va narx tepalari teng */
+  .dhead .dtitle { margin: 0; }
+  .dhead .pcap { align-self: start; justify-self: end; }
+  .dchips { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .tchip { display: inline-flex; align-items: center; gap: 5px; background: var(--gold); color: #fff; font-size: 13px; font-weight: 600; padding: 4px 11px; border-radius: 14px; }
+  .tchip .lc { width: 15px; height: 15px; }
+  .idchip { border: 1.5px solid var(--line); color: #fff; font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 14px; }
+  .dtitle { font-size: 22px; font-weight: 800; color: #fff; margin: 6px 0 0; line-height: 1.2; }
+  .dloc { display: flex; align-items: center; gap: 6px; color: var(--hint); font-size: 15px; margin-top: 4px; }
+  .dloc .lc { width: 18px; height: 18px; }
+  .sharebtn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card); color: #fff;
+    font: inherit; font-weight: 700; font-size: 14px; padding: 7px 14px; border-radius: 20px; cursor: pointer; }
+  .sharebtn .lc { width: 17px; height: 17px; }
+  .sharebtn:active { transform: scale(.96); }
+  .pcap { background: var(--gold); color: #fff; font-weight: 800; font-size: 21px; padding: 10px 16px; border-radius: 26px; white-space: nowrap; }
+  .blk { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 13px 14px; margin-top: 10px; }
+  .blk h3 { margin: 0 0 9px; display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 800; color: #fff; text-transform: none; letter-spacing: 0; }
+  .blk h3 .lc { width: 21px; height: 21px; color: var(--gold2); }
+  .stats { display: grid; padding: 12px 4px; }
+  .stats > div { text-align: center; padding: 0 4px; min-width: 0; }
+  .stats > div + div { border-left: 1px solid var(--line); }
+  .stats .lc { width: 25px; height: 25px; color: var(--gold2); margin: 0 auto 4px; stroke-width: 1.8; }
+  .stats b { display: block; font-size: 16.5px; font-weight: 800; color: #fff; white-space: nowrap; }
+  .stats small { display: block; font-size: 12px; color: var(--hint); line-height: 1.2; }
+  .kv { display: grid; grid-template-columns: 1fr 1fr; }
+  .kv .col + .col { border-left: 1px solid var(--line); padding-left: 12px; }
+  .kv .col:first-child { padding-right: 12px; }
+  .kv .r { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(38,57,76,.7); font-size: 14px; }
+  .kv .r:last-child { border-bottom: 0; }
+  .kv .r span { color: var(--hint); }
+  .kv .r b { text-align: right; font-weight: 700; color: #fff; }
+  .kv > * { min-width: 0; } .kv .r b { overflow-wrap: break-word; hyphens: auto; }
+  .kv.full { grid-template-columns: 1fr; margin-top: 2px; border-top: 1px solid rgba(38,57,76,.7); }
+  .caps { display: flex; flex-wrap: wrap; gap: 8px; }
+  .caps span { display: inline-flex; align-items: center; gap: 7px; background: var(--bg2); border: 1px solid var(--line); border-radius: 18px;
+    padding: 7px 13px; font-size: 14px; color: #fff; }
+  .caps .lc { width: 18px; height: 18px; color: var(--gold2); stroke-width: 1.8; }
+  /* kommunikatsiya: doim bitta qatorda */
+  .caps.one { flex-wrap: nowrap; gap: 6px; }
+  .caps.one span { flex: 1 1 auto; min-width: 0; justify-content: center; gap: 5px; padding: 7px 8px; font-size: 13px; white-space: nowrap; }
+  .caps.one .lc { width: 15px; height: 15px; flex: none; }
+  @media (max-width: 360px) { .caps.one { gap: 4px; } .caps.one span { padding: 6px 4px; font-size: 11px; gap: 3px; } .caps.one .lc { width: 13px; height: 13px; } }
+  .desc { white-space: pre-wrap; font-size: 14.5px; color: #DCE7F2; }
+  .favbig { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 14px; padding: 13px;
+    border: 1.5px solid var(--gold); border-radius: 26px; background: transparent; color: var(--gold2); font-weight: 700; font-size: 17px; }
+  .favbig .lc { width: 23px; height: 23px; }
+  .favbig.on .lc { fill: var(--gold); stroke: var(--gold); }
+  .callbig { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; margin-top: 10px; padding: 14px;
+    border: 0; border-radius: 26px; background: var(--gold); color: #fff; font-weight: 800; font-size: 19px; }
+  .callbig .lc { width: 23px; height: 23px; }
+  @media (max-width: 360px) { .pcap { font-size: 18px; padding: 9px 13px; } .dtitle { font-size: 20px; } .stats b { font-size: 15px; } }
+
+  /* tur tugmalari: dumaloq, ko'k gradient (C uslubi) */
+  .cats { grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px !important; margin-top: 10px; }
+  .cats button { display: flex !important; flex-direction: column; align-items: center; gap: 6px; padding: 2px 0 !important; border: 0 !important;
+    background: transparent !important; border-radius: 0; color: #DCE7F2 !important; font-size: clamp(11px, 3.2vw, 12.5px); font-weight: 600; overflow: visible; }
+  .cats button .ci { width: 58px; height: 58px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(145deg, #1d4f7d, #0d2a45); border: 1.5px solid rgba(77,181,255,.25); transition: .15s; }
+  .cats button .ci .lc { width: 30px; height: 30px; color: #fff; stroke-width: 1.8; }
+  .cats button.on .ci { background: linear-gradient(145deg, #079EFF, #0563B8); border-color: #6CC4FF; box-shadow: 0 6px 16px rgba(7,158,255,.35); }
+  .cats button.on { color: #fff !important; }
+  @media (max-width: 360px) { .cats button .ci { width: 52px; height: 52px; } .cats button .ci .lc { width: 27px; height: 27px; } }
+  @media (max-width: 350px) { .filters .sel > .lc { display: none; } .filters .sel { padding-left: 12px; } }
+  /* ===== 4-TZ to'plami ===== */
+  .filters { grid-template-columns: 1fr 1fr 1fr 42px !important; }
+  .filters.two { grid-template-columns: 1fr 1fr 42px !important; }
+  .filters .sel > .lc, .filters .sel > svg { display: none; }
+  .filters .sel { padding-left: 4px !important; }
+  .filters select { padding: 0 20px 0 8px !important; font-size: clamp(12px, 3.5vw, 14px) !important; }
+  .filters .sel::after { right: 10px; }
+  .sortbtn { position: relative; width: 42px; height: 42px; align-self: center; border-radius: 50%; border: 1px solid var(--line);
+    background: var(--card); display: grid; place-items: center; color: #fff; }
+  .sortbtn .lc, .sortbtn svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .sortbtn select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; -webkit-appearance: none; appearance: none; font-size: 16px; }
+  .sortbtn.on { border-color: #1FAAFF; color: #1FAAFF; }
+  .sortbtn.on::after { content: ""; position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border-radius: 50%; background: #1FAAFF; border: 2px solid var(--bg); }
+  .listhead { margin: 10px 0 8px !important; }
+  .listhead .count { font-size: 13.5px !important; color: var(--hint) !important; }
+  .card .price { background: linear-gradient(145deg,#079EFF,#0571C9); color: #fff !important; padding: 5px 12px; border-radius: 16px;
+    font-size: 16px !important; line-height: 1.25; flex: 0 1 auto; min-width: 0; box-shadow: 0 4px 12px rgba(7,158,255,.25); }
+  .caps:not(.one) { gap: 5px; }
+  .caps.measure span { flex: none !important; }
+  .caps.sh span { flex: 1 1 auto; justify-content: center; }
+  .caps:not(.one) span { padding: 6px 8px; font-size: 12.5px; border-radius: 15px; white-space: nowrap; }
+  @media (max-width: 360px) { .card .price { font-size: 14.5px !important; padding: 4px 10px; } .caps:not(.one) span { padding: 5px 6px; font-size: 11.5px; } }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap">
+</head>
+<body>
+
+<header id="hdr">
+  <div class="hero" id="hero">
+    <div class="brandbox">
+      <div class="logo"><svg class="roof" viewBox="0 0 64 26" aria-hidden="true"><path d="M3 24 L32 4 L61 24" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><rect x="44" y="5" width="6" height="10" fill="#fff"/></svg><span class="uy">DACHA</span><span class="tk">LUX</span></div>
+      <div class="sub">Dacha ijarasi</div>
+    </div>
+    <button id="adminBtn" class="adminbtn hidden" type="button"></button>
+    <div class="langsw" id="langSw"><button type="button" data-l="uz">UZ</button><button type="button" data-l="ru">RU</button></div>
+  </div>
+  <div id="catalogFilters">
+    <div class="cats hidden" id="typeChips"></div>
+    <label class="search hidden" id="searchBox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="fSearch" type="search" enterkeyhint="search" placeholder="Hudud, nom, sharoit yoki dacha raqami..." autocomplete="off">
+      <button type="button" class="sclear hidden" id="searchClear" aria-label="Tozalash">✕</button></label>
+    <div class="filters" id="filters">
+      <label class="sel"><i data-ic="map-pin"></i><select id="fRegion"></select></label>
+      <label class="sel" id="selRooms"><i data-ic="bed"></i><select id="fRooms">
+        <option value="">Yotoqxona</option><option value="1">1+</option><option value="2">2+</option>
+        <option value="3">3+</option><option value="4">4+</option></select></label>
+      <label class="sel" id="selArea"><i data-ic="land"></i><select id="fArea">
+        <option value="">Maydon</option><option value="0-4">4 sotixgacha</option><option value="4-6">4–6 sotix</option>
+        <option value="6-10">6–10 sotix</option><option value="10-20">10–20 sotix</option><option value="20-">20+ sotix</option></select></label>
+      <label class="sel"><i data-ic="coins"></i><select id="fPrice">
+        <option value="">Narx (ish kuni)</option><option value="0-1000000">1 mln gacha</option><option value="1000000-2000000">1–2 mln</option>
+        <option value="2000000-3000000">2–3 mln</option><option value="3000000-5000000">3–5 mln</option><option value="5000000-">5 mln+</option></select></label>
+      <label class="sortbtn" id="sortBtn" aria-label="Saralash"><i data-ic="sliders"></i><select id="fSort">
+        <option value="new">Yangilari avval</option><option value="cheap">Arzonroq avval</option><option value="exp">Qimmatroq avval</option></select></label>
+    </div>
+  </div>
+  <div class="savedtitle hidden" id="savedTitle">♡ Saqlangan e'lonlar</div>
+</header>
+
+<main>
+  <section id="vCatalog">
+    <div class="listhead"><div class="count" id="count"></div></div>
+    <div class="sechead"><h2 id="secTitle">So'nggi e'lonlar</h2><button type="button" class="seeall hidden" id="seeAll"><span>Barchasini ko'rish</span><i data-ic="arrow-right"></i></button></div>
+    <div id="list"><div class="loader">Yuklanmoqda…</div></div>
+  </section>
+
+  <section id="vDetail" class="hidden"></section>
+
+  <section id="vContact" class="hidden">
+    <div class="ctitle"><i data-ic="phone"></i><span>Biz bilan bog'lanish</span></div>
+    <div class="csub">Savolingiz bormi yoki dacha tanlashda yordam kerakmi? Bizga yozing yoki qo'ng'iroq qiling.</div>
+    <a class="cbtn primary" id="cCall" href="#"><span class="ci"><i data-ic="phone"></i></span><span><b>Qo'ng'iroq qilish</b><small id="cPhoneTxt"></small></span></a>
+    <a class="cbtn" id="cTg" href="#"><span class="ci"><i data-ic="send"></i></span><span><b>Telegram orqali yozish</b><small id="cTgTxt"></small></span></a>
+    <button class="cbtn" id="cLeave" type="button"><span class="ci"><i data-ic="smartphone"></i></span><span><b>Raqamimni qoldiraman</b><small>Operatorimiz o'zi qo'ng'iroq qiladi</small></span></button>
+    <div class="csoc">
+      <a href="#" class="hidden" data-soc="instagram" aria-label="Instagram"><span class="sic ig"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.2" fill="#fff" stroke="none"/></svg></span><small>Instagram</small></a>
+      <a href="#" class="hidden" data-soc="facebook" aria-label="Facebook"><span class="sic fb"><svg viewBox="0 0 24 24" width="26" height="26" fill="#fff"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.8v3h2.6V21h3.1z"/></svg></span><small>Facebook</small></a>
+    </div>
+  </section>
+
+  <section id="vAdmin" class="hidden">
+    <div class="tabs">
+      <button class="pill on" data-tab="new">➕ Yangi e'lon</button>
+      <button class="pill" data-tab="mine">📋 E'lonlar</button>
+    </div>
+
+    <div class="editbar hidden" id="editBar"><b></b><button type="button" class="pill" id="editCancel">✕ Bekor qilish</button></div>
+    <form id="form" autocomplete="off">
+      <div class="f"><span>Rasmlar (1–20 ta) *</span>
+        <div class="pcount" id="pcount"></div>
+        <div class="photos" id="photos"><label class="add" for="file">＋</label></div>
+        <input id="file" type="file" accept="image/*" multiple class="hidden">
+        <div class="note">Birinchi rasm muqova bo'ladi. Tartibni o'zgartirish uchun rasmni ushlab suring (telefonda bosib turing). Rasmni bossangiz, muqova bo'ladi. 🔍 — rasmni katta ko'rish. Papkadagi hamma rasmni birdan tanlab (⌘+A) yoki Finder'dan shu yerga sudrab tashlab, ortiqchasini ✕ bilan o'chirishingiz mumkin.</div>
+      </div>
+
+      <div class="f hidden"><span>Turi *</span><div class="seg" id="segType"></div></div>
+      <div class="two">
+        <label class="f"><span>Dacha nomi</span><input class="in" name="nomi" maxlength="60" placeholder="Masalan: RESTO"></label>
+        <label class="f"><span>Dacha kodi</span><input class="in" name="dacha_kodi" maxlength="30" placeholder="RESTO"></label>
+      </div>
+
+      <label class="f"><span>Hudud *</span><select class="in" name="hudud" id="hudud" required></select></label>
+      <div class="two">
+        <label class="f"><span>Manzil</span><input class="in" name="manzil" placeholder="Ko'cha, uy raqami"></label>
+        <label class="f"><span>Mo'ljal</span><input class="in" name="moljal" placeholder="Korzinka yonida"></label>
+      </div>
+      <div class="two">
+        <label class="f"><span>💰 Ish kuni narxi (1 sutka)</span><input class="in" name="narx_ish_kuni" type="number" inputmode="numeric" placeholder="2000000"></label>
+        <label class="f"><span>💰 Dam olish kuni narxi</span><input class="in" name="narx_dam_olish" type="number" inputmode="numeric" placeholder="3000000"></label>
+      </div>
+      <div class="two">
+        <label class="f"><span>Valyuta</span><select class="in" name="valyuta"><option value="UZS">so'm</option><option value="USD">$ (dollar)</option></select></label>
+        <label class="f"><span>👥 Sig'imi (necha kishi)</span><input class="in" name="sigim" placeholder="20-25"></label>
+      </div>
+      <div class="two" id="roomsRow">
+        <label class="f" id="roomsField"><span>Xonalar</span><input class="in" name="xonalar" type="number" inputmode="numeric" placeholder="3"></label>
+      </div>
+      <div class="two" id="bedRow">
+        <label class="f"><span>Yotoqxonalar</span><input class="in" name="yotoqxona" type="number" inputmode="numeric" placeholder="4"></label>
+        <label class="f"><span>Zallar</span><input class="in" name="mehmonxona" type="number" inputmode="numeric" placeholder="1"></label>
+      </div>
+      <div class="two" id="sanRow">
+        <label class="f"><span>Sanuzellar</span><input class="in" name="sanuzel" type="number" inputmode="numeric" placeholder="2"></label>
+      </div>
+      <div class="two">
+        <label class="f"><span id="areaLabel">Maydon (m²)</span><input class="in" name="maydon" type="number" inputmode="decimal" placeholder="75"></label>
+        <label class="f" id="totalField"><span>Yashash maydoni (m²)</span><input class="in" name="umumiy_maydon" type="number" inputmode="decimal" placeholder="250"></label>
+      </div>
+      <div class="two" id="sizeRow">
+        <label class="f"><span>Eni (m)</span><input class="in" name="eni" type="number" inputmode="decimal" placeholder="20"></label>
+        <label class="f"><span>Uzunasi (m)</span><input class="in" name="uzunasi" type="number" inputmode="decimal" placeholder="30"></label>
+      </div>
+      <div class="two">
+        <label class="f" id="floorField"><span>Qavat</span><input class="in" name="qavat" type="number" inputmode="numeric" placeholder="3"></label>
+        <label class="f" id="floorsField"><span>Qavatlar soni</span><input class="in" name="qavatlar_soni" type="number" inputmode="numeric" placeholder="9"></label>
+      </div>
+      <div class="f"><span>Kommunikatsiya</span><div class="tags" data-name="kommunikatsiya" data-set="sharoitlar" data-multi="1"></div></div>
+      <div class="f"><span>Sharoitlari</span><div class="tags" data-name="sharoitlar" data-multi="1"></div></div>
+      <div class="two" id="poolRow">
+        <label class="f" id="poolOpen"><span>🏊🏻‍♂️ Ochiq basseyn o'lchami</span><input class="in" name="basseyn_ochiq" placeholder="6×12 m"></label>
+        <label class="f" id="poolClosed"><span>🏊🏻‍♂️ Yopiq basseyn o'lchami</span><input class="in" name="basseyn_yopiq" placeholder="4×8 m"></label>
+      </div>
+      <label class="f hidden" id="pcField"><span>🖥 Kompyuterlar soni</span><input class="in" name="kompyuter" type="number" inputmode="numeric" min="1" max="999" placeholder="10"></label>
+      <div class="f hidden" id="isitishField"><span>Isitish tizimi</span><div class="tags" data-name="isitish" data-multi="1"></div></div>
+      <div class="f hidden" id="remontField"><span>Remonti</span><div class="tags" data-name="remont"></div></div>
+      <div class="f"><span>Atrofida</span><div class="tags" data-name="atrofida" data-multi="1"></div></div>
+      <label class="f"><span>Tavsif</span><textarea class="in" name="tavsif" placeholder="Ta'mir, hujjatlar, jihozlar, qulayliklar…"></textarea></label>
+      <label class="f"><span>📞 DachaLux raqami (e'londa hammaga ko'rinadi)</span><input class="in" name="telefon" type="tel" inputmode="numeric" value="+998" placeholder="+998(90)-123-45-67"></label><div class="note hidden" id="telErr" style="color:#ff6b6b">Raqam to'liq emas: +998 dan keyin 9 ta raqam bo'lishi kerak</div>
+      <label class="f"><span>🔒 Egasining raqami (faqat admin ko'radi)</span><input class="in" name="egasi_tel" type="tel" inputmode="tel" placeholder="+998(90)-123-45-67"></label>
+      <label class="f"><span>🔒 Ichki izoh (faqat admin ko'radi)</span><textarea class="in" name="izoh" placeholder="Egasi bilan kelishuv, eslatmalar…"></textarea></label>
+      <div class="f"><span>Qayerga joylansin</span><div class="tags" data-name="platformalar" data-multi="1"></div>
+        <div class="note">Telegram botda har doim chiqadi. Instagram va Facebook — DachaLux sahifasi ulangandan keyin avtomatik joylanadi.</div></div>
+      <button type="submit" class="fallback-btn" id="submitFallback">E'lonni joylash</button>
+    </form>
+
+    <div id="mineList" class="hidden"></div>
+  </section>
+</main>
+
+<nav class="bnav" id="bnav">
+  <button data-nav="home" class="on"><i data-ic="house"></i><span>Bosh sahifa</span></button>
+  <button data-nav="contact"><i data-ic="phone"></i><span>Bog'lanish</span></button>
+  <button data-nav="saved"><i data-ic="heart"></i><span>Saqlanganlar</span><i class="bdg hidden" id="favCount"></i></button>
+</nav>
+
+<div id="viewer" class="viewer hidden">
+  <button class="vclose" id="vclose" aria-label="Yopish"><i data-ic="x"></i></button>
+  <span class="vcount" id="vcount"></span>
+  <div class="vtrack" id="vtrack"></div>
+  <div class="vhint">Kattalashtirish uchun 2 marta bosing</div>
+</div>
+
+<script>
+// TODO: Supabase "DachaLux" proyekti manzili (Project URL) bilan almashtiriladi
+const API = "https://DACHALUX_PROJECT_REF.supabase.co/functions/v1/dachalux-bot";
+const tg = window.Telegram?.WebApp;
+const initData = tg?.initData || "";
+const inTelegram = !!initData;
+const IOS_TG = inTelegram && tg?.platform === "ios";
+const params = new URLSearchParams(location.search);
+/* ---------- Til: UZ / RU ---------- */
+const LANG = (() => {
+  if (params.get("mode") === "admin") return "uz";
+  let l = params.get("lang");
+  if (l === "uz" || l === "ru") { try { localStorage.setItem("lang", l); } catch (_) { /* */ } return l; }
+  try { l = localStorage.getItem("lang"); } catch (_) { /* */ }
+  if (l === "uz" || l === "ru") return l;
+  return (tg?.initDataUnsafe?.user?.language_code || "").startsWith("ru") ? "ru" : "uz";
+})();
+const RU = {
+  // turlar va hududlar
+  Kvartira: "Квартира", Hovli: "Дом", Dacha: "Дача", Yer: "Участок", Noturar: "Нежилое",
+  "Bo'stonliq tumani": "Бостанлыкский район", "Xo'jakent": "Ходжикент", Humson: "Хумсан", Chorvoq: "Чарвак", Beshtut: "Бештут",
+  Qoronqul: "Каранкуль", "G'azalkent": "Газалкент", Yusufxona: "Юсуфхона", Sijjak: "Сиджак",
+  // sharoitlar
+  Gaz: "Газ", Svet: "Свет", Suv: "Вода", Kanalizatsiya: "Канализация", Mebel: "Мебель", Parking: "Парковка", Lift: "Лифт",
+  "Qo'riqlash": "Охрана", "Bolalar maydonchasi": "Детская площадка", Manzara: "Красивый вид", "Ochiq basseyn": "Открытый бассейн",
+  "Yopiq basseyn": "Крытый бассейн", "Sauna: Turk": "Сауна: хаммам", "Sauna: Fin": "Сауна: финская", "Mangal / Barbeku": "Мангал / барбекю",
+  Bilyard: "Бильярд", "Stol tennisi": "Настольный теннис", Karaoke: "Караоке", "Futbol uchun maydon": "Футбольное поле", "Mini golf": "Мини-гольф", Kompyuterlar: "Компьютеры", "Kompyuterlar soni": "Количество компьютеров",
+  "Ko'mir kotel": "Угольный котёл", "Teplovoy nasos": "Тепловой насос", "Moyli kotel": "Жидкотопливный котёл",
+  "Karobka holatda": "Коробка", "O'rta remont": "Средний ремонт", "Yevro remont": "Евроремонт",
+  Maktab: "Школа", "Bog'cha": "Детский сад", Magazin: "Магазин",
+  // interfeys
+  "Dacha ijarasi": "Аренда дач", Hudud: "Район", Xonalar: "Комнаты", "1 xona": "1 комната", "2 xona": "2 комнаты",
+  "3 xona": "3 комнаты", "4+ xona": "4+ комнат", Maydon: "Площадь", "4 sotixgacha": "до 4 соток", "4–6 sotix": "4–6 соток",
+  "6–10 sotix": "6–10 соток", "10–20 sotix": "10–20 соток", "20+ sotix": "20+ соток", "Narx (ish kuni)": "Цена (будни)", "1 mln gacha": "до 1 млн", "1–2 mln": "1–2 млн", "2–3 mln": "2–3 млн",
+  "3–5 mln": "3–5 млн", "5 mln+": "5 млн+", "Ish kuni": "Будни", "Dam olish kuni": "Выходные", "Sig'imi": "Вместимость", Zallar: "Залы",
+  "♡ Saqlangan e'lonlar": "♡ Избранное", "Yangilari avval": "Сначала новые", "Arzonroq avval": "Сначала дешевле",
+  "Qimmatroq avval": "Сначала дороже", "Yuklanmoqda…": "Загрузка…", "📞 Biz bilan bog'lanish": "📞 Связаться с нами",
+  "Savolingiz bormi yoki dacha tanlashda yordam kerakmi? Bizga yozing yoki qo'ng'iroq qiling.": "Есть вопросы или нужна помощь с выбором? Напишите или позвоните нам.",
+  "Qo'ng'iroq qilish": "Позвонить", "Telegram orqali yozish": "Написать в Telegram", "Raqamimni qoldiraman": "Оставить свой номер",
+  "Operatorimiz o'zi qo'ng'iroq qiladi": "Оператор сам вам перезвонит", "📞 Raqam bot chatiga yuborildi. Kontaktni bosib qo'ng'iroq qiling.": "📞 Номер отправлен в чат бота. Нажмите на контакт, чтобы позвонить.", "Xatolik yuz berdi, qaytadan urinib ko'ring.": "Произошла ошибка, попробуйте ещё раз.", "Bosh sahifa": "Главная", "Bog'lanish": "Связь",
+  "Saqlanganlar": "Избранное", "Kattalashtirish uchun 2 marta bosing": "Нажмите дважды для увеличения",
+  Turi: "Тип", Manzil: "Адрес", "Mo'ljal": "Ориентир", Yotoqxonalar: "Спальни", Mehmonxona: "Гостиная", "Yashash maydoni": "Жилая площадь",
+  Eni: "Ширина", Uzunasi: "Длина", Qavat: "Этаж", "Qavatlar soni": "Этажность", Remonti: "Ремонт", "E'lon raqami": "Номер объявления",
+  "Ma'lumotlar": "Информация", Kommunikatsiya: "Коммуникации", Sharoitlari: "Удобства", "Isitish tizimi": "Отопление",
+  Atrofida: "Рядом", Tavsif: "Описание", Aloqa: "Контакты", Telefon: "Телефон", Saqlangan: "В избранном", "Saqlab qo'yish": "В избранное",
+  "📞 Qiziqaman": "📞 Интересует", "Narx kelishiladi": "Цена договорная",
+  "Iltimos, botda 📞 Bog'lanish tugmasini bosing.": "Пожалуйста, нажмите в боте кнопку 📞 Связаться.",
+  "✅ Rahmat! Operatorimiz tez orada siz bilan bog'lanadi.": "✅ Спасибо! Наш оператор скоро свяжется с вами.",
+  "Iltimos, e'lonni Telegram bot orqali oching.": "Пожалуйста, откройте объявление через Telegram-бот.",
+  "✅ So'rovingiz qabul qilindi!\nBot chatiga raqamingizni yuboring — operatorimiz tez orada bog'lanadi.": "✅ Заявка принята!\nОтправьте свой номер в чат бота — оператор скоро свяжется с вами.",
+  Xatolik: "Ошибка", "Asosiy ma'lumotlar": "Основная информация", Yotoqxona: "Спальни", Sharoitlar: "Удобства",
+  Ulashish: "Поделиться", xona: "комн.", "yashash maydoni": "жилая площадь", maydon: "участок", qavat: "этаж.", Qiziqaman: "Интересует", "So'nggi e'lonlar": "Последние объявления", "Barchasini ko'rish": "Смотреть все",
+  "Biz bilan bog'lanish": "Связаться с нами", Sanuzellar: "Санузлы", Kafe: "Кафе", Restoran: "Ресторан", Dorixona: "Аптека", "Aylanma yo'l": "Кольцевая дорога",
+};
+const t = (x) => (LANG === "ru" && RU[x] != null ? RU[x] : x);
+function translateStatic() {
+  if (LANG !== "ru") return;
+  document.documentElement.lang = "ru";
+  for (const root of ["#hdr", "#vCatalog", "#vContact", "#bnav", "#viewer"]) {
+    const el = document.querySelector(root); if (!el) continue;
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
+    nodes.forEach((n) => { const k = n.nodeValue.trim(); if (k && RU[k] != null) n.nodeValue = n.nodeValue.replace(k, RU[k]); });
+  }
+}
+
+const TYPES = ["Dacha"]; // faqat dacha ijarasi
+const LAND = (t) => t === "Hovli" || t === "Yer" || t === "Dacha";
+const TAGS = {
+  sharoitlar: [],
+  isitish: ["Gaz", "Svet", "Ko'mir kotel", "Teplovoy nasos", "Moyli kotel"],
+  remont: ["Karobka holatda", "O'rta remont", "Yevro remont"],
+  atrofida: ["Maktab", "Bog'cha", "Magazin", "Kafe", "Restoran", "Dorixona", "Aylanma yo'l"],
+  platformalar: ["Instagram", "Facebook"],
+};
+const MAX_PHOTOS = 20;
+const BASE = ["Gaz", "Svet", "Suv", "Kanalizatsiya"];
+const SHAROIT = {
+  Kvartira: [...BASE, "Mebel", "Parking", "Lift", "Qo'riqlash", "Bolalar maydonchasi"],
+  Hovli: [...BASE, "Mebel", "Qo'riqlash", "Bolalar maydonchasi"],
+  Dacha: [...BASE, "Mebel", "Parking", "Qo'riqlash", "Bolalar maydonchasi", "Manzara", "Ochiq basseyn", "Yopiq basseyn",
+    "Sauna: Turk", "Sauna: Fin", "Mangal / Barbeku", "PlayStation", "Kompyuterlar", "WiFi", "Bilyard", "Stol tennisi", "Karaoke",
+    "Futbol uchun maydon", "Mini golf"],
+  Yer: [...BASE, "Parking", "Bolalar maydonchasi"],
+  Noturar: [...BASE, "Mebel", "Parking", "Bolalar maydonchasi"],
+};
+const BEDS = (t) => t === "Hovli" || t === "Dacha";
+const CONTACT = { phone: "+998997770222", telegram: "dachalux_uz_bot", instagram: "", facebook: "" }; // telegram: username, @ belgisisiz
+const EMO = {
+  "Mebel": "🛋",
+  Kvartira: "🏢", Hovli: "🏠", Dacha: "🏡", Yer: "🌱", Noturar: "🏬",
+  Gaz: "🔥", Svet: "💡", Suv: "💧", Kanalizatsiya: "🚰", Parking: "🅿️", Lift: "🛗", "Qo'riqlash": "🛡️", "Bolalar maydonchasi": "🛝",
+  Manzara: "🏔", "Ochiq basseyn": "🏊🏻‍♂️", "Yopiq basseyn": "🏊🏻‍♂️", "Sauna: Turk": "🧖🏻", "Sauna: Fin": "🧖🏻",
+  "Mangal / Barbeku": "🧱", PlayStation: "🎮", Kompyuterlar: "🖥", WiFi: "📶", Bilyard: "🎱", "Stol tennisi": "🏓", Karaoke: "🎤",
+  "Futbol uchun maydon": "⚽️", "Mini golf": "⛳",
+  "Ko'mir kotel": "🪨", "Teplovoy nasos": "🌡️", "Moyli kotel": "🛢️",
+  "Karobka holatda": "🧱", "O'rta remont": "🛠️", "Yevro remont": "✨",
+  Maktab: "🏫", "Bog'cha": "🧸", Magazin: "🛒", Kafe: "☕", Restoran: "🍽", Dorixona: "💊", "Aylanma yo'l": "🛣",
+  OLX: "🟢", Instagram: "📸", Facebook: "📘",
+};
+const ICONS = {
+  Kvartira: '<svg viewBox="0 0 32 32"><rect x="7" y="3" width="18" height="27" rx="1.5" fill="#E9EFF6"/><rect x="7" y="3" width="18" height="3" fill="#C9D4E1"/>' +
+    [8, 13, 18].map((y) => [10, 14.5, 19].map((x) => `<rect x="${x}" y="${y}" width="3" height="3" rx=".5" fill="#6E8299"/>`).join("")).join("") +
+    '<rect x="13.5" y="23" width="5" height="7" fill="#6E8299"/></svg>',
+  Hovli: '<svg viewBox="0 0 32 32"><path d="M6 15h20v14H6z" fill="#F6E7CC"/><path d="M2.5 16 16 4.5 29.5 16l-2 2L16 8.3 4.5 18z" fill="#36B24A"/><path d="M4.5 18 16 8.3 27.5 18v-1.6L16 6.6 4.5 16.4z" fill="#2A8F3B"/>' +
+    '<rect x="13.5" y="20" width="5" height="9" rx=".8" fill="#E8843A"/><rect x="7.5" y="19" width="4.5" height="4.5" rx=".6" fill="#5CB8F2"/><rect x="20" y="19" width="4.5" height="4.5" rx=".6" fill="#5CB8F2"/><rect x="4" y="28.5" width="24" height="1.8" rx=".9" fill="#36B24A"/></svg>',
+  Dacha: '<svg viewBox="0 0 32 32"><ellipse cx="7.5" cy="12" rx="5.5" ry="8" fill="#2E9E44"/><rect x="6.6" y="18" width="1.8" height="9" fill="#8A5A2B"/>' +
+    '<path d="M12 18h16v11H12z" fill="#F6E7CC"/><path d="M9.5 19 20 9.5 30.5 19l-1.7 1.6L20 12.6l-8.8 8z" fill="#E2573B"/>' +
+    '<rect x="18" y="22" width="4.2" height="7" rx=".7" fill="#E8843A"/><rect x="24" y="21.5" width="3.5" height="3.5" rx=".5" fill="#5CB8F2"/><rect x="2" y="28.5" width="28" height="1.8" rx=".9" fill="#36B24A"/></svg>',
+  Yer: '<svg viewBox="0 0 32 32"><path d="M1.5 21 30.5 18v12h-29z" fill="#2E8B3E"/><path d="M1.5 24.5 30.5 21.5M1.5 28 30.5 25" stroke="#5CC96B" stroke-width="2"/>' +
+    '<path d="M16 19V10" stroke="#3FAE4F" stroke-width="2.2" stroke-linecap="round"/><path d="M16 12c-1-4.5-4.6-6.8-9-6.2.4 4.6 3.9 7 9 6.2z" fill="#6CCB5F"/><path d="M16 10.5c1.2-4.6 4.9-7 9.6-6.5-.3 4.8-4.2 7.4-9.6 6.5z" fill="#4CBB4A"/></svg>',
+  Noturar: '<svg viewBox="0 0 32 32"><rect x="4" y="12" width="24" height="17" rx="1.5" fill="#F2F6FB"/>' +
+    '<path d="M3 5h26l1.5 7h-29z" fill="#2C8CF4"/><path d="M8.2 5 7 12M13.4 5 12.7 12M18.6 5l.7 7M23.8 5l1.2 7" stroke="#fff" stroke-width="2.4"/>' +
+    '<path d="M1.5 12h29v1.6a3.6 3.6 0 0 1-7.2 0 3.6 3.6 0 0 1-7.2 0 3.6 3.6 0 0 1-7.2 0 3.6 3.6 0 0 1-7.2 0z" fill="#2C8CF4"/>' +
+    '<rect x="7" y="18" width="10" height="7" rx=".8" fill="#5CB8F2"/><rect x="19.5" y="18" width="5.5" height="11" rx=".8" fill="#2C8CF4"/></svg>',
+};
+const icon = (x) => I(TYPE_IC[x]);
+/* ---------- Lucide ikonlari (ISC litsenziya) ---------- */
+const LC = {
+  "building-2": '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>',
+  house: '<path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/>',
+  tent: '<path d="M3.5 21 14 3"/><path d="M20.5 21 10 3"/><path d="M15.5 21 12 15l-3.5 6"/><path d="M2 21h20"/>',
+  sprout: '<path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/>',
+  store: '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2 2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/>',
+  "map-pin": '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  sliders: '<path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/>',
+  coins: '<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
+  "arrow-up-down": '<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',
+  heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  images: '<path d="M18 22H4a2 2 0 0 1-2-2V6"/><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"/><circle cx="12" cy="8" r="2"/><rect width="16" height="16" x="6" y="2" rx="2"/>',
+  "chevron-right": '<path d="m9 18 6-6-6-6"/>',
+  "arrow-right": '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  languages: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
+  phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  bed: '<path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8"/><path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/><path d="M12 4v6"/><path d="M2 18h20"/>',
+  area: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  building: '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
+  land: '<path d="m12 8 6-3-6-3v10"/><path d="m8 11.99-5.5 3.14a1 1 0 0 0 0 1.74l8.5 4.86a2 2 0 0 0 2 0l8.5-4.86a1 1 0 0 0 0-1.74L16 12"/><path d="m6.49 12.85 11.02 6.3"/><path d="M17.51 12.85 6.5 19.15"/>',
+  waves: '<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>',
+  flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+  parking: '<circle cx="12" cy="12" r="10"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/>',
+  wifi: '<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>',
+  sofa: '<path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3"/><path d="M2 16a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"/><path d="M4 18v2"/><path d="M20 18v2"/><path d="M12 4v9"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  mountain: '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/>',
+  thermometer: '<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>',
+  cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
+  school: '<path d="M14 22v-4a2 2 0 1 0-4 0v4"/><path d="m18 10 3.447 1.724a1 1 0 0 1 .553.894V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-7.382a1 1 0 0 1 .553-.894L6 10"/><path d="M18 5v17"/><path d="m4 6 7.106-3.553a2 2 0 0 1 1.788 0L20 6"/><path d="M6 5v17"/><circle cx="12" cy="9" r="2"/>',
+  send: '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
+  smartphone: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  // Uy Taklif uchun maxsus chizilgan tur ikonkalari
+  "t-kvartira": '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1"/><path d="M10.5 21v-3h3v3"/><path d="M2 21h20"/>',
+  "t-hovli": '<path d="M3 11 10 5l7 6"/><path d="M5 9.5V19h10V9.5"/><path d="M8.5 19v-4h3v4"/><path d="M19 19v-5"/><circle cx="19" cy="11.5" r="2.5"/><path d="M2 19h20"/>',
+  "t-dacha": '<path d="M2 12 8 6l6 6"/><path d="M4 10.5V17h8v-6.5"/><path d="M7 17v-3h2v3"/><path d="M14 17h8"/><path d="M15 19.5c1 .7 2 .7 3 0s2-.7 3 0"/><path d="M18 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/>',
+  "t-yer": '<path d="M3 17 12 21l9-4-9-4z"/><path d="M12 13V3"/><path d="M12 3l5 2.5L12 8"/><path d="M7.5 15l9 4M16.5 15l-9 4" opacity=".6"/>',
+  "t-noturar": '<path d="M3 21V8l5-3v16"/><path d="M8 21V10h8v11"/><path d="M16 21V5l5 3v13"/><path d="M11 13h2M11 16h2"/><path d="M2 21h20"/>',
+  ellipsis: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  "chevron-left": '<path d="m15 18-6-6 6-6"/>',
+  expand: '<path d="m21 21-6-6m6 6v-4.8m0 4.8h-4.8"/><path d="M3 16.2V21m0 0h4.8M3 21l6-6"/><path d="M21 7.8V3m0 0h-4.8M21 3l-6 6"/><path d="M3 7.8V3m0 0h4.8M3 3l6 6"/>',
+  "file-text": '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  bath: '<path d="M10 4 8 6"/><path d="M17 19v2"/><path d="M2 12h20"/><path d="M7 19v2"/><path d="M9 5 7.621 3.621A2.121 2.121 0 0 0 4 5v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>',
+  pill: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
+  coffee: '<path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/>',
+  utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+  route: '<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
+  sparkles: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
+};
+const I = (n) => `<svg class="lc" viewBox="0 0 24 24" aria-hidden="true">${LC[n] || LC.check}</svg>`;
+const TYPE_IC = { Kvartira: "t-kvartira", Hovli: "t-hovli", Dacha: "t-dacha", Yer: "t-yer", Noturar: "t-noturar" };
+const TAG_IC = {
+  Gaz: "flame", Svet: "zap", Suv: "droplet", Kanalizatsiya: "bath", Kafe: "coffee", Restoran: "utensils", Dorixona: "pill", "Aylanma yo'l": "route", Parking: "parking", Lift: "arrow-up-down", "Qo'riqlash": "shield",
+  Mebel: "sofa", WiFi: "wifi", "Ochiq basseyn": "waves", "Yopiq basseyn": "waves", Manzara: "mountain", "Sauna: Turk": "thermometer",
+  "Sauna: Fin": "thermometer", "Mangal / Barbeku": "flame", "Ko'mir kotel": "flame", "Teplovoy nasos": "thermometer", "Moyli kotel": "flame",
+  Maktab: "school", "Bog'cha": "school", Magazin: "cart", "Yevro remont": "sparkles", "O'rta remont": "sparkles", "Karobka holatda": "building",
+};
+const tagI = (x) => I(TAG_IC[x] || "check");
+function hydrateIcons(root = document) {
+  root.querySelectorAll("i[data-ic]").forEach((el) => { el.outerHTML = I(el.dataset.ic); });
+}
+
+const em = (x) => (EMO[x] ? EMO[x] + " " : "") + t(x);
+const emA = (x) => (EMO[x] ? EMO[x] + " " : "") + x;
+const REGIONS = {
+  "Bo'stonliq tumani": ["Xo'jakent", "Humson", "Chorvoq", "Beshtut", "Qoronqul", "G'azalkent", "Yusufxona", "Sijjak"],
+};
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ishKuni = (e) => e.narx_ish_kuni ?? e.narx_dam_olish ?? null; // saralash va filtr uchun
+// Ish kuni / dam olish kuni narxi (ikkalasi bo'lsa — ikkalasi ko'rinadi)
+const priceTxt = (e) => {
+  const a = e.narx_ish_kuni, b = e.narx_dam_olish;
+  if (a == null && b == null) return t("Narx kelishiladi");
+  if (a != null && b != null) return `${money(a, e.valyuta)} / ${money(b, e.valyuta)}`;
+  return money(a ?? b, e.valyuta);
+};
+const priceRows = (e) => [["Ish kuni", e.narx_ish_kuni], ["Dam olish kuni", e.narx_dam_olish]].filter(([, v]) => v != null);
+const money = (n, cur) => n == null ? t("Narx kelishiladi") :
+  (cur === "UZS" ? Number(n).toLocaleString("en-US").replace(/,/g, " ") + (LANG === "ru" ? " сум" : " so'm") : "$ " + Number(n).toLocaleString("en-US").replace(/,/g, " "));
+const area = (e) => e.maydon ? `${Number(e.maydon)} ${e.maydon_birlik === "sotix" ? (LANG === "ru" ? "сот." : "sotix") : "m²"}` : "";
+const isNum = (v) => /^\d+$/.test(String(v ?? "").trim());
+const floorTxt = (e) => {
+  const q = e.qavat, n = e.qavatlar_soni;
+  if (LANG === "ru") {
+    if (q && n && isNum(q)) return `${q}/${n} этаж`;
+    if (q) return isNum(q) ? `${q} этаж` : String(q);
+    if (n) return `${n}-этажный`;
+    return "";
+  }
+  if (q && n && isNum(q)) return `${q}/${n} qavat`;
+  if (q) return isNum(q) ? `${q}-qavat` : String(q);
+  if (n) return `${n} qavatli`;
+  return "";
+};
+const specs = (e) => [e.xonalar ? `${e.xonalar} xonali` : "", area(e), esc(floorTxt(e))].filter(Boolean).join(" · ");
+// +998(99)-008-72-72 ko'rinishi; to'liq bo'lmasa ham bosqichma-bosqich formatlaydi
+const phoneDigits = (p) => {
+  const t = String(p || "").trim(); let d = t.replace(/\D/g, "");
+  if (t.startsWith("+998") || (d.length >= 12 && d.startsWith("998"))) d = d.slice(3);
+  return d.slice(0, 9);
+};
+const phoneMask = (p) => maskD(phoneDigits(p));
+const maskD = (d) => {
+  let o = "+998";
+  if (d.length) o += "(" + d.slice(0, 2) + (d.length >= 2 ? ")" : "");
+  if (d.length > 2) o += "-" + d.slice(2, 5);
+  if (d.length > 5) o += "-" + d.slice(5, 7);
+  if (d.length > 7) o += "-" + d.slice(7, 9);
+  return o;
+};
+const prettyPhone = (p) => (phoneDigits(p).length === 9 ? phoneMask(p) : String(p || ""));
+const HEART = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20.3s-7.6-4.6-9.4-9.3C1.4 7.8 3.4 4.5 6.7 4.2c2-.2 3.7.9 5.3 2.7 1.6-1.8 3.3-2.9 5.3-2.7 3.3.3 5.3 3.6 4.1 6.8-1.8 4.7-9.4 9.3-9.4 9.3z"/></svg>';
+
+/* ---------- Saqlanganlar ---------- */
+let favs = new Set();
+let listLoaded = false;
+// O'chirilgan yoki yashirilgan e'lonlarni saqlanganlardan olib tashlash
+function pruneFavs() {
+  if (!listLoaded) return;
+  const ids = new Set(items.map((x) => x.id));
+  const before = favs.size;
+  favs = new Set([...favs].filter((id) => ids.has(id)));
+  if (favs.size !== before) saveFavs();
+}
+function loadFavs() {
+  const apply = (v) => { try { favs = new Set(JSON.parse(v || "[]").map(Number)); } catch (_) { /* */ } pruneFavs(); renderChips(); renderList(); };
+  if (tg?.CloudStorage && inTelegram) tg.CloudStorage.getItem("favs", (err, v) => apply(err ? null : v));
+  else { try { apply(localStorage.getItem("favs")); } catch (_) { /* */ } }
+}
+function saveFavs() {
+  const v = JSON.stringify([...favs]);
+  if (tg?.CloudStorage && inTelegram) tg.CloudStorage.setItem("favs", v);
+  else { try { localStorage.setItem("favs", v); } catch (_) { /* */ } }
+}
+function toggleFav(id) {
+  if (favs.has(id)) favs.delete(id); else { favs.add(id); tg?.HapticFeedback?.notificationOccurred?.("success"); }
+  saveFavs(); renderChips();
+}
+const haptic = (t = "light") => tg?.HapticFeedback?.impactOccurred?.(t);
+const alertMsg = (m) => tg?.showAlert ? tg.showAlert(m) : alert(m);
+
+async function call(name, payload) {
+  const opts = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ initData, ...payload }) };
+  const r = await fetch(`${API}?api=${name}`, opts);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || "Xatolik");
+  return d;
+}
+
+/* ---------- Holat ---------- */
+let items = [];
+const filter = { type: "", region: "", rooms: "", area: "", price: "", q: "", sort: "new" };
+let currentView = "catalog";
+let navMode = "home";
+let isAdmin = false;
+
+function regionOptions(selectEl, allLabel) {
+  const tr = allLabel ? t : (x) => x; // admin formasi doim o'zbekcha
+  let html = allLabel ? `<option value="">${tr(allLabel)}</option>` : `<option value="" disabled selected>Tanlang…</option>`;
+  for (const [g, list] of Object.entries(REGIONS)) {
+    html += `<optgroup label="${esc(tr(g))}">` + list.map((r) => `<option value="${esc(r)}">${esc(tr(r))}</option>`).join("") + `</optgroup>`;
+  }
+  selectEl.innerHTML = html;
+}
+
+/* ---------- Katalog ---------- */
+function renderChips() {
+  const fav = filter.type === "__fav";
+  $("#catalogFilters").classList.toggle("hidden", fav || currentView !== "catalog");
+  $("#savedTitle").classList.toggle("hidden", !fav || currentView !== "catalog");
+  $("#typeChips").innerHTML = TYPES.map((x) =>
+    `<button class="${filter.type === x ? "on" : ""}" data-t="${x}"><span class="ci">${I(TYPE_IC[x])}</span><span>${esc(t(x))}</span></button>`).join("");
+  $("#favCount").textContent = favs.size;
+  $("#favCount").classList.toggle("hidden", !favs.size);
+  syncNav();
+  $("#searchBox").classList.toggle("hidden", navMode !== "search");
+}
+$("#typeChips").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button"); if (!b) return;
+  setType(filter.type === b.dataset.t ? "" : b.dataset.t);
+});
+/* pastki menyu: Bosh sahifa faqat toza bosh sahifada yonadi */
+function syncNav() {
+  const homeOn = navMode === "home" && currentView === "catalog" && !anyFilter() && filter.sort === "new";
+  document.querySelectorAll("#bnav button").forEach((b) => b.classList.toggle("on",
+    b.dataset.nav === "home" ? homeOn : (b.dataset.nav === navMode && currentView !== "detail")));
+}
+function setType(t) {
+  filter.type = t; filter.rooms = ""; filter.area = "";
+  $("#fRooms").value = ""; $("#fArea").value = "";
+  haptic(); renderChips(); renderFilters(); renderList();
+}
+$("#bnav").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-nav]"); if (!b) return;
+  haptic();
+  const nav = b.dataset.nav;
+  if (viewerOpen) closeViewer();
+  if (nav === "home") return goHome();
+  if (nav === "saved") { navMode = "saved"; show("catalog"); setType("__fav"); return; }
+  if (nav === "contact") { navMode = "contact"; show("contact"); renderChips(); }
+});
+function goHome() {
+  navMode = "home";
+  Object.assign(filter, { type: "", region: "", rooms: "", area: "", price: "", q: "", sort: "new" });
+  ["#fRegion", "#fRooms", "#fArea", "#fPrice"].forEach((id) => ($(id).value = ""));
+  $("#fSort").value = "new";
+  show("catalog"); renderChips(); renderFilters(); renderList();
+  window.scrollTo(0, 0);
+}
+function renderContact() {
+  const p = CONTACT.phone, t = CONTACT.telegram.replace(/^@/, "");
+  $("#cCall").classList.toggle("hidden", !p);
+  $("#cCall").href = "tel:" + p.replace(/[^\d+]/g, "");
+  const d = p.replace(/\D/g, "");
+  $("#cPhoneTxt").textContent = prettyPhone(p);
+  $("#cTg").classList.toggle("hidden", !t);
+  $("#cTgTxt").textContent = t ? "@" + t : "";
+}
+$("#cCall").addEventListener("click", (e) => {
+  if (!IOS_TG) return; // Android va brauzerda oddiy tel: havolasi ishlaydi
+  e.preventDefault(); haptic("medium");
+  dialPhone(CONTACT.phone);
+});
+$("#cTg").addEventListener("click", (e) => {
+  e.preventDefault();
+  const url = "https://t.me/" + CONTACT.telegram.replace(/^@/, "");
+  if (tg?.openTelegramLink) tg.openTelegramLink(url); else window.open(url, "_blank");
+});
+$(".csoc").addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-soc]"); if (!a) return;
+  e.preventDefault(); haptic();
+  const url = CONTACT[a.dataset.soc] || a.href;
+  if (tg?.openLink && inTelegram) tg.openLink(url); else window.open(url, "_blank");
+});
+$("#cLeave").addEventListener("click", () => {
+  if (!tg?.requestContact) return alertMsg(t("Iltimos, botda 📞 Bog'lanish tugmasini bosing."));
+  tg.requestContact((ok) => {
+    if (ok) { tg.HapticFeedback?.notificationOccurred?.("success"); alertMsg(t("✅ Rahmat! Operatorimiz tez orada siz bilan bog'lanadi.")); }
+  });
+});
+function renderFilters() {
+  [["#fRegion", "region"], ["#fRooms", "rooms"], ["#fArea", "area"], ["#fPrice", "price"]].forEach(([id, k]) =>
+    $(id).closest(".sel").classList.toggle("on", !!filter[k]));
+  const t = filter.type;
+  const showArea = false;
+  const showRooms = true;
+  $("#selRooms").classList.toggle("hidden", !showRooms);
+  $("#selArea").classList.toggle("hidden", !showArea);
+  $("#filters").classList.toggle("two", !showRooms && !showArea);
+}
+$("#fArea").addEventListener("change", (e) => { filter.area = e.target.value; renderFilters(); renderList(); });
+$("#fRegion").addEventListener("change", (e) => { filter.region = e.target.value; renderFilters(); renderList(); });
+$("#fRooms").addEventListener("change", (e) => { filter.rooms = e.target.value; renderFilters(); renderList(); });
+$("#fPrice").addEventListener("change", (e) => { filter.price = e.target.value; renderFilters(); renderList(); });
+// Telefon: +998 o'chmaydi, terilgan sari +998(99)-008-72-72 bo'lib formatlanadi
+(() => {
+  const tel = document.querySelector('#form [name="telefon"]');
+  let prev = tel.value;
+  const fix = (ev) => {
+    let d = phoneDigits(tel.value);
+    // belgi (qavs/chiziq) o'chirilsa — undan oldingi raqam o'chadi (Android klaviaturasi uchun)
+    if (ev?.inputType?.startsWith("delete") && !tel.value.startsWith("+998")) d = phoneDigits(prev); // +998 o'chirilmaydi
+    else if (ev?.inputType?.startsWith("delete") && d === phoneDigits(prev) && d.length) d = d.slice(0, -1);
+    tel.value = maskD(d); prev = tel.value;
+    if (d.length === 9) $("#telErr").classList.add("hidden");
+  };
+  tel.addEventListener("input", fix);
+  tel.addEventListener("focus", () => { if (!tel.value) tel.value = "+998"; requestAnimationFrame(() => tel.setSelectionRange(tel.value.length, tel.value.length)); });
+  tel.addEventListener("keydown", (ev) => {
+    if (ev.key === "Backspace" && tel.selectionStart === tel.selectionEnd) {
+      // qavs/chiziq ustida ham bitta raqam o'chsin
+      const d = phoneDigits(tel.value); if (!d.length) { ev.preventDefault(); return; }
+      if (tel.selectionStart === tel.value.length) { ev.preventDefault(); tel.value = prev = maskD(d.slice(0, -1)); }
+    }
+  });
+})();
+$("#fSearch").addEventListener("input", (e) => {
+  filter.q = e.target.value.trim().toLowerCase();
+  $("#searchClear").classList.toggle("hidden", !filter.q); renderList();
+});
+$("#fSearch").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
+$("#searchClear").addEventListener("click", () => {
+  $("#fSearch").value = ""; filter.q = ""; $("#searchClear").classList.add("hidden"); renderList(); $("#fSearch").focus();
+});
+$("#fSort").addEventListener("change", (e) => { filter.sort = e.target.value; haptic(); renderList(); });
+
+const inRange = (v, r) => {
+  if (!r) return true;
+  const [lo, hi] = r.split("-").map((x) => (x === "" ? null : Number(x)));
+  const a = Number(v);
+  return !!v && (lo == null || a >= lo) && (hi == null || a <= hi);
+};
+function filtered() {
+  const list = items.filter((e) => {
+    if (filter.type === "__fav") { if (!favs.has(e.id)) return false; }
+    else if (filter.type && e.turi !== filter.type) return false;
+    if (filter.region && e.hudud !== filter.region) return false;
+    if (filter.rooms) {
+      const n = Number(filter.rooms);
+      if (n >= 4 ? !(e.xonalar >= 4) : e.xonalar !== n) return false;
+    }
+    if (filter.area && !inRange(e.maydon, filter.area)) return false;
+    if (filter.price && (e.valyuta === "USD" || !inRange(ishKuni(e), filter.price))) return false;
+    if (filter.q) {
+      const hay = [e.id, e.nomi, e.turi, e.hudud, e.manzil, e.moljal, e.tavsif, e.remont, ...(e.sharoitlar || []), ...(e.atrofida || [])]
+        .join(" ").toLowerCase();
+      if (!filter.q.split(/\s+/).every((w) => hay.includes(w.replace(/^#/, "")))) return false;
+    }
+    return true;
+  });
+  const price = (e) => (ishKuni(e) == null || e.valyuta === "USD" ? null : Number(ishKuni(e)));
+  if (filter.sort === "cheap") list.sort((a, b) => (price(a) ?? 1e15) - (price(b) ?? 1e15));
+  else if (filter.sort === "exp") list.sort((a, b) => (price(b) ?? -1) - (price(a) ?? -1));
+  return list;
+}
+
+const rooms = (e) => {
+  if (LANG === "ru") {
+    const tp = t(e.turi);
+    if (e.yotoqxona) return `${tp}, ${e.yotoqxona} ${Number(e.yotoqxona) < 5 ? "спальни" : "спален"}`;
+    if (e.xonalar) return `${e.xonalar}-комн. ${tp.toLowerCase()}`;
+    return tp;
+  }
+  const tp = String(e.turi || "").toLowerCase();
+  if (e.yotoqxona) return `${e.yotoqxona} yotoqxonali ${tp}`;
+  if (e.xonalar) return `${e.xonalar} xonali ${tp}`;
+  return e.turi;
+};
+const line1 = (e) => [rooms(e), area(e), e.umumiy_maydon ? `${Number(e.umumiy_maydon)} m²` : ""].filter(Boolean).join(", ");
+const line2 = (e) => {
+  const size = e.eni && e.uzunasi ? `${Number(e.eni)}×${Number(e.uzunasi)} m` : "";
+  return [floorTxt(e), size, e.remont ? t(e.remont) : ""].filter(Boolean).join(", ");
+};
+const tagTxt = (e, x) => t(x) + (x === "Ochiq basseyn" && e.basseyn_ochiq ? ` (${e.basseyn_ochiq})` : "") +
+  (x === "Yopiq basseyn" && e.basseyn_yopiq ? ` (${e.basseyn_yopiq})` : "") +
+  (x === "Kompyuterlar" && e.kompyuter ? ` (${e.kompyuter} ${LANG === "ru" ? "шт." : "ta"})` : "");
+function anyFilter() { return !!(filter.type || filter.region || filter.rooms || filter.area || filter.price || filter.q); }
+function renderList() {
+  syncNav();
+  $("#sortBtn").classList.toggle("on", filter.sort !== "new");
+  const list = filtered();
+  const fav = filter.type === "__fav";
+  $("#secTitle").textContent = t("Saqlanganlar");
+  $(".sechead").classList.toggle("hidden", !fav);
+  $("#seeAll").classList.add("hidden");
+  const RUS = LANG === "ru";
+  $("#count").textContent = items.length ? (RUS ? `Объявлений: ${list.length}` : `${list.length} ta e'lon`) : "";
+  if (!items.length) {
+    $("#list").innerHTML = RUS ? `<div class="empty"><b>${I("house")}</b>Пока нет дач.<br>Скоро появятся!</div>`
+      : `<div class="empty"><b>${I("house")}</b>Hozircha dachalar yo'q.<br>Tez orada qo'shiladi!</div>`;
+    return;
+  }
+  if (!list.length) {
+    $("#list").innerHTML = filter.type === "__fav"
+      ? (RUS ? `<div class="empty"><b>${I("heart")}</b>В избранном пока пусто.<br>Нажмите на сердечко в объявлении, чтобы сохранить.</div>`
+        : `<div class="empty"><b>${I("heart")}</b>Hali saqlangan e'lon yo'q.<br>E'londagi yurakcha tugmasini bosib saqlang.</div>`)
+      : (RUS ? `<div class="empty"><b>${I("sliders")}</b>По этому запросу ничего не найдено.</div>` : `<div class="empty"><b>${I("sliders")}</b>Bu qidiruv bo'yicha e'lon topilmadi.</div>`);
+    return;
+  }
+  $("#list").innerHTML = list.map((e) => {
+    const n = (e.rasmlar || []).length;
+    const loc = [t(e.hudud || ""), e.manzil].filter(Boolean).join(", ");
+    return `
+    <div class="card" data-id="${e.id}">
+      <div class="ph" style="background-image:url('${esc((e.rasmlar || [])[0] || "")}')">
+        <button class="cheart heart ${favs.has(e.id) ? "on" : ""}" data-fav="${e.id}" aria-label="${t("Saqlab qo'yish")}">${I("heart")}</button>
+        ${n ? `<span class="nph">${I("images")}${n}</span>` : ""}
+      </div>
+      <div class="body">
+        <div class="top"><span class="gbadge">${esc(t(e.turi))}</span>${loc ? `<span class="loc">${I("map-pin")}<span>${esc(loc)}</span></span>` : ""}</div>
+        <div class="ttl">${esc(cardTitle(e))}</div>
+        <div class="spx">${cardSpecs(e)}</div>
+        <div class="bot"><span class="price">${esc(priceTxt(e))}</span><span class="go">${I("chevron-right")}</span></div>
+      </div>
+    </div>`;
+  }).join("");
+}
+const cardTitle = (e) => e.nomi || rooms(e);
+function cardSpecs(e) {
+  const out = [];
+  const R = LANG === "ru";
+  if (e.yotoqxona) out.push(["bed", R ? `${e.yotoqxona} спал.` : `${e.yotoqxona} xona`]);
+  else if (e.xonalar) out.push(["bed", R ? `${e.xonalar} комн.` : `${e.xonalar} xona`]);
+  const m2 = e.umumiy_maydon ? Number(e.umumiy_maydon) : (e.maydon_birlik !== "sotix" && e.maydon ? Number(e.maydon) : 0);
+  if (m2) out.push(["area", `${m2} m²`]);
+  if (e.maydon_birlik === "sotix" && e.maydon) out.push(["land", area(e)]);
+  else if (floorTxt(e)) out.push(["building", floorTxt(e)]);
+  if (e.eni && e.uzunasi && out.length < 3) out.push(["area", `${Number(e.eni)}×${Number(e.uzunasi)} m`]);
+  return out.slice(0, 3).map(([ic, txt]) => `<span>${I(ic)}${esc(txt)}</span>`).join("");
+}
+$("#seeAll").addEventListener("click", () => { haptic(); goHome(); });
+$("#list").addEventListener("click", (ev) => {
+  const h = ev.target.closest("[data-fav]");
+  if (h) { ev.stopPropagation(); toggleFav(Number(h.dataset.fav)); h.classList.toggle("on", favs.has(Number(h.dataset.fav)));
+    if (filter.type === "__fav") renderList(); return; }
+  const c = ev.target.closest(".card"); if (!c) return;
+  haptic(); openDetail(Number(c.dataset.id));
+});
+
+async function loadList() {
+  try {
+    const r = await fetch(`${API}?api=list`);
+    const d = await r.json();
+    items = d.items || [];
+    if (Array.isArray(d.items)) { listLoaded = true; pruneFavs(); renderChips(); }
+    const sp = params.get("e") || String(tg?.initDataUnsafe?.start_param || "").replace(/^e/, "");
+    if (sp && !window.__openedShared && items.some((x) => x.id === Number(sp))) {
+      window.__openedShared = true; renderList(); openDetail(Number(sp)); return;
+    }
+  } catch (e) {
+    $("#list").innerHTML = LANG === "ru" ? `<div class="empty"><b>${I("x")}</b>Проблема с интернетом. Попробуйте ещё раз.</div>`
+      : `<div class="empty"><b>${I("x")}</b>Internet bilan muammo. Qayta urinib ko'ring.</div>`;
+    return;
+  }
+  renderList();
+}
+
+/* ---------- E'lon sahifasi ---------- */
+const seqNo = (e) => [...items].sort((a, b) => a.id - b.id).findIndex((x) => x.id === e.id) + 1;
+let detailId = null;
+let galIdx = 0;
+/* sharoit tugmalarini kam qatorga joylash (eng uzunlari avval, bo'sh joyga mos keladigani) */
+function packCaps() {
+  document.querySelectorAll("#vDetail .caps.sh").forEach((c) => {
+    const items = [...c.children]; if (items.length < 3) return;
+    c.classList.add("measure");
+    const W = c.clientWidth, gap = parseFloat(getComputedStyle(c).columnGap) || 5;
+    const ws = items.map((el) => ({ el, w: el.getBoundingClientRect().width }));
+    c.classList.remove("measure");
+    const rows = [];
+    [...ws].sort((a, b) => b.w - a.w).forEach((it) => {
+      const r = rows.find((r) => r.used + gap + it.w <= W + 0.5);
+      if (r) { r.used += gap + it.w; r.items.push(it); } else rows.push({ used: it.w, items: [it] });
+    });
+    rows.flatMap((r) => r.items.sort((a, b) => items.indexOf(a.el) - items.indexOf(b.el))).forEach((it) => c.appendChild(it.el));
+  });
+}
+window.addEventListener("resize", () => { if (currentView === "detail") packCaps(); });
+function openDetail(id) {
+  const e = items.find((x) => x.id === id); if (!e) return;
+  detailId = id; galIdx = 0;
+  const photos = e.rasmlar || [];
+  const R = LANG === "ru";
+  // 4 ta asosiy ko'rsatkich
+  const st = [];
+  const rm = e.xonalar || (e.yotoqxona ? Number(e.yotoqxona) + Number(e.mehmonxona || 0) : "");
+  if (rm) st.push(["bed", rm, t("xona")]);
+  const m2 = e.umumiy_maydon ? Number(e.umumiy_maydon) : (e.maydon_birlik !== "sotix" && e.maydon ? Number(e.maydon) : 0);
+  if (m2) st.push(["area", m2 + " m²", t("yashash maydoni")]);
+  if (e.maydon_birlik === "sotix" && e.maydon) st.push(["land", area(e), t("maydon")]);
+  if (e.eni && e.uzunasi) st.push(["area", `${Number(e.eni)}×${Number(e.uzunasi)}`, R ? "м" : "m"]);
+  if (e.qavat) st.push(["building", e.qavatlar_soni && isNum(e.qavat) ? `${e.qavat}/${e.qavatlar_soni}` : e.qavat, t("qavat")]);
+  else if (e.qavatlar_soni) st.push(["building", e.qavatlar_soni, t("qavat")]);
+  const stats = st.slice(0, 4);
+  // asosiy ma'lumotlar: ikki ustun
+  const L = [["Sig'imi", e.sigim], ["Yotoqxona", e.yotoqxona], ["Zallar", e.mehmonxona]].filter(([, v]) => v !== "" && v != null);
+  const Rr = [["Qavatlar soni", e.qavatlar_soni], ["Sanuzellar", e.sanuzel], ["Maydon", area(e)]].filter(([, v]) => v !== "" && v != null);
+  const full = [["Manzil", e.manzil], ["Mo'ljal", e.moljal]].filter(([, v]) => v);
+  const kvrow = ([k, v]) => `<div class="r"><span>${t(k)}</span><b>${esc(v)}</b></div>`;
+  const sh = e.sharoitlar || [];
+  const kom = sh.filter((x) => BASE.includes(x));
+  const rest = sh.filter((x) => !BASE.includes(x));
+  const thumbs = photos.length > 1 ? photos.slice(0, photos.length > 6 ? 5 : 6) : [];
+  const extra = photos.length > 6 ? photos.length - 5 : 0;
+  const fav = favs.has(e.id);
+  $("#vDetail").innerHTML = `
+    <div class="dtop">
+      <button class="cbtnr" id="dBack" aria-label="Orqaga">${I("chevron-left")}</button>
+      <div class="dlogo"><b>DACHA<span>LUX</span></b><small>${t("Dacha ijarasi")}</small></div>
+      <div class="rbtns"><button class="cbtnr heart ${fav ? "on" : ""}" id="dFav" aria-label="${t("Saqlab qo'yish")}">${I("heart")}</button></div>
+    </div>
+    <div class="gmain" id="gmain" style="background-image:url('${esc(photos[0] || "")}')">
+      ${photos.length ? `<span class="gc">${I("images")}<span id="gcount">1/${photos.length}</span></span><span class="gx">${I("expand")}</span>` : ""}
+    </div>
+    ${thumbs.length ? `<div class="thumbs" id="thumbs">${thumbs.map((p, i) => `<button type="button" class="${i === 0 ? "on" : ""}" data-i="${i}" style="background-image:url('${esc(p)}')"></button>`).join("")}${extra ? `<button type="button" class="plus" data-i="5">+${extra}</button>` : ""}</div>` : ""}
+    <div class="dhead">
+      <div class="dchips"><span class="tchip">${I(TYPE_IC[e.turi] || "house")}${esc(t(e.turi))}</span><span class="idchip">ID/${String(seqNo(e)).padStart(2, "0")}</span></div>
+      <button class="sharebtn" id="dMore">${I("send")}<span>${t("Ulashish")}</span></button>
+      <div class="dtl"><h1 class="dtitle">${esc(cardTitle(e))}</h1>
+        ${e.hudud ? `<div class="dloc">${I("map-pin")}${esc(t(e.hudud))}</div>` : ""}</div>
+      <div class="pcap">${priceRows(e).length ? priceRows(e).map(([k, v]) => `<div><small>${t(k)}:</small> ${money(v, e.valyuta)}</div>`).join("") : t("Narx kelishiladi")}</div>
+    </div>
+    ${stats.length ? `<div class="blk stats" style="grid-template-columns:repeat(${stats.length},1fr)">${stats.map(([ic, v, l]) => `<div>${I(ic)}<b>${esc(v)}</b><small>${esc(l)}</small></div>`).join("")}</div>` : ""}
+    ${L.length || Rr.length || full.length ? `<div class="blk"><h3>${I("file-text")}${t("Asosiy ma'lumotlar")}</h3>
+      ${L.length || Rr.length ? `<div class="kv"><div class="col">${L.map(kvrow).join("")}</div><div class="col">${Rr.map(kvrow).join("")}</div></div>` : ""}
+      ${full.length ? `<div class="kv full">${full.map(kvrow).join("")}</div>` : ""}</div>` : ""}
+    ${kom.length ? `<div class="blk"><h3>${I("zap")}${t("Kommunikatsiya")}</h3><div class="caps one">${kom.map((x) => `<span>${tagI(x)}${esc(t(x))}</span>`).join("")}</div></div>` : ""}
+    ${rest.length ? `<div class="blk"><h3>${I("sofa")}${t("Sharoitlar")}</h3><div class="caps sh">${rest.map((x) => `<span>${esc(tagTxt(e, x))}</span>`).join("")}</div></div>` : ""}
+    ${(e.atrofida || []).length ? `<div class="blk"><h3>${I("map-pin")}${t("Atrofida")}</h3><div class="caps">${e.atrofida.map((x) => `<span>${esc(t(x))}</span>`).join("")}</div></div>` : ""}
+    ${e.tavsif ? `<div class="blk"><h3>${I("file-text")}${t("Tavsif")}</h3><div class="desc">${esc(e.tavsif)}</div></div>` : ""}
+    <button class="favbig heart ${fav ? "on" : ""}" id="favBtn">${I("heart")}<span>${fav ? t("Saqlangan") : t("Saqlab qo'yish")}</span></button>
+    <button class="callbig" id="callBtn">${e.telefon ? I("phone") + `<span>${esc(prettyPhone(e.telefon))}</span>` : `<span>${t("Qiziqaman")}</span>`}</button>
+    <div style="height:16px"></div>`;
+  const setG = (i) => {
+    galIdx = i;
+    $("#gmain").style.backgroundImage = `url('${photos[i]}')`;
+    if ($("#gcount")) $("#gcount").textContent = `${i + 1}/${photos.length}`;
+    document.querySelectorAll("#thumbs button").forEach((b) => b.classList.toggle("on", Number(b.dataset.i) === i && !b.classList.contains("plus")));
+  };
+  $("#thumbs")?.addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-i]"); if (!b) return;
+    haptic();
+    if (b.classList.contains("plus")) return openViewer(photos, 5);
+    setG(Number(b.dataset.i));
+  });
+  // asosiy rasmni surish
+  let sx = null;
+  $("#gmain").addEventListener("touchstart", (ev) => { sx = ev.touches[0].clientX; }, { passive: true });
+  $("#gmain").addEventListener("touchend", (ev) => {
+    if (sx == null) return; const dx = ev.changedTouches[0].clientX - sx; sx = null;
+    if (Math.abs(dx) > 40 && photos.length > 1) { setG((galIdx + (dx < 0 ? 1 : -1) + photos.length) % photos.length); gmainSwiped = true; }
+  });
+  let gmainSwiped = false;
+  $("#gmain").addEventListener("click", () => { if (gmainSwiped) { gmainSwiped = false; return; } if (photos.length) openViewer(photos, galIdx); });
+  $("#dBack").addEventListener("click", () => { haptic(); show("catalog"); });
+  const syncFav = () => {
+    const on = favs.has(id);
+    $("#dFav").classList.toggle("on", on); $("#favBtn").classList.toggle("on", on);
+    $("#favBtn span").textContent = on ? t("Saqlangan") : t("Saqlab qo'yish");
+  };
+  $("#dFav").addEventListener("click", () => { toggleFav(id); syncFav(); });
+  $("#favBtn").addEventListener("click", () => { toggleFav(id); syncFav(); });
+  $("#callBtn").addEventListener("click", mainAction);
+  $("#dMore").addEventListener("click", () => shareListing(e));
+  prepareShare(e);
+  show("detail");
+  packCaps();
+}
+// Ulashish kartochkasi e'lon ochilgan zahoti oldindan tayyorlanadi — tugma bosilganda kutish bo'lmaydi
+const shareCache = new Map(); // id -> { p: Promise, at: vaqt }
+const canShareMsg = () => inTelegram && tg?.shareMessage && tg.isVersionAtLeast?.("8.0");
+function prepareShare(e) {
+  if (!canShareMsg()) return null;
+  const c = shareCache.get(e.id);
+  if (c && Date.now() - c.at < 20 * 60 * 1000) return c.p;
+  const p = call("share", { id: e.id, lang: LANG }).then((d) => d.id);
+  p.catch(() => shareCache.delete(e.id));
+  shareCache.set(e.id, { p, at: Date.now() });
+  return p;
+}
+function shareListing(e) {
+  haptic();
+  // E'lon do'stga POST bo'lib boradi (rasm + ma'lumot + "Batafsil" tugmasi)
+  const p = prepareShare(e);
+  if (!p) return shareLink(e);
+  p.then((mid) => tg.shareMessage(mid, (sent) => { if (sent) tg.HapticFeedback?.notificationOccurred?.("success"); }))
+    .catch(() => { shareCache.delete(e.id); shareLink(e); });
+}
+// Eski usul (havola) — faqat zaxira
+function shareLink(e) {
+  const text = [cardTitle(e), t(e.hudud || ""), priceTxt(e)].filter(Boolean).join(" · ");
+  const url = "https://t.me/dachalux_uz_bot?startapp=e" + e.id;
+  const link = `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+  if (tg?.openTelegramLink && inTelegram) tg.openTelegramLink(link);
+  else if (navigator.share) navigator.share({ text, url }).catch(() => {});
+  else window.open(link, "_blank");
+}
+
+function mainAction() {
+  const e = items.find((x) => x.id === detailId);
+  if (e?.telefon) return callPhone(e);
+  return interest();
+}
+function callPhone(e) {
+  haptic("medium");
+  dialPhone(e.telefon);
+}
+// Telegram ichida tel: bloklanadi: tashqi sahifa ochiladi va u darhol qo'ng'iroqqa o'tkazadi
+function dialPhone(phone) {
+  const p = String(phone || "").replace(/[^\d+]/g, "");
+  if (!p) return;
+  // iPhone Telegram: window.open orqali; bo'lmasa Safari sahifasi. Android'da to'g'ridan-to'g'ri
+  if (IOS_TG) {
+    // iPhone Telegram: window.open("tel:") e'lon ustida «Позвонить» oynasini chiqaradi (sinovda tasdiqlandi)
+    try { window.open("tel:" + p, "_blank"); return; } catch (_) {}
+    if (tg?.openLink) tg.openLink(CALL_PAGE + "?p=" + encodeURIComponent(p) + "&lang=" + LANG);
+  } else location.href = "tel:" + p;
+}
+const CALL_PAGE = "https://luxdachalar-collab.github.io/sotuvgachiqdi/call.html";
+// Telegram ichida tel: havolasi ishlamaydi: bot raqamni chatga kontakt qilib yuboradi
+async function sendCallContact(payload) {
+  try {
+    await call("call", { ...payload, lang: LANG });
+    tg.HapticFeedback?.notificationOccurred?.("success");
+    tg.showAlert(t("📞 Raqam bot chatiga yuborildi. Kontaktni bosib qo'ng'iroq qiling."), () => tg.close());
+  } catch (_) {
+    alertMsg(t("Xatolik yuz berdi, qaytadan urinib ko'ring."));
+  }
+}
+
+/* ---------- Rasmni to'liq ekranda ko'rish ---------- */
+let viewerOpen = false;
+function openViewer(list, start) {
+  const track = $("#vtrack");
+  track.innerHTML = list.map((p) => `<div class="vslide"><img src="${esc(p)}" alt=""></div>`).join("");
+  $("#viewer").classList.remove("hidden");
+  viewerOpen = true; document.body.style.overflow = "hidden";
+  requestAnimationFrame(() => { track.scrollLeft = start * track.clientWidth; updVcount(); });
+  tg?.MainButton.hide(); tg?.BackButton.show();
+}
+function updVcount() {
+  const t = $("#vtrack"), n = t.children.length;
+  $("#vcount").textContent = n > 1 ? `${Math.round(t.scrollLeft / t.clientWidth) + 1} / ${n}` : "";
+}
+function closeViewer() {
+  $("#viewer").classList.add("hidden"); viewerOpen = false; document.body.style.overflow = "";
+  syncMainButton();
+}
+$("#vtrack").addEventListener("scroll", updVcount);
+$("#vclose").addEventListener("click", closeViewer);
+$("#vtrack").addEventListener("dblclick", (ev) => {
+  const sl = ev.target.closest(".vslide"); if (!sl) return;
+  sl.classList.toggle("zoom"); haptic();
+  if (sl.classList.contains("zoom")) { sl.scrollLeft = (sl.scrollWidth - sl.clientWidth) / 2; sl.scrollTop = (sl.scrollHeight - sl.clientHeight) / 2; }
+});
+
+async function interest() {
+  if (!inTelegram) return alertMsg(t("Iltimos, e'lonni Telegram bot orqali oching."));
+  tg.MainButton.showProgress();
+  try {
+    await call("interest", { id: detailId, lang: LANG });
+    haptic("medium");
+    tg.showAlert(t("✅ So'rovingiz qabul qilindi!\nBot chatiga raqamingizni yuboring — operatorimiz tez orada bog'lanadi."));
+  } catch (e) {
+    alertMsg(t("Xatolik") + ": " + e.message);
+  } finally {
+    tg.MainButton.hideProgress();
+  }
+}
+
+/* ---------- Admin ---------- */
+let photos = []; // {blob, url}
+let curType = "Dacha";
+
+const picked = { sharoitlar: new Set(), isitish: new Set(), remont: new Set(), atrofida: new Set(), platformalar: new Set() };
+function renderTags() {
+  document.querySelectorAll("#form .tags").forEach((box) => {
+    const name = box.dataset.name, key = box.dataset.set || name;
+    const list = name === "kommunikatsiya" ? BASE : name === "sharoitlar" ? SHAROIT[curType].filter((t) => !BASE.includes(t)) : TAGS[name];
+    box.innerHTML = list.map((t) => `<button type="button" class="${picked[key].has(t) ? "on" : ""}" data-v="${esc(t)}">${esc(emA(t))}</button>`).join("");
+  });
+}
+document.querySelectorAll("#form .tags").forEach((box) => box.addEventListener("click", (ev) => {
+  const b = ev.target.closest("button"); if (!b) return;
+  const name = box.dataset.set || box.dataset.name, v = b.dataset.v, set = picked[name];
+  if (set.has(v)) set.delete(v); else { if (box.dataset.multi !== "1") set.clear(); set.add(v); }
+  haptic(); renderTags(); syncPool();
+}));
+function syncPool() {
+  const o = picked.sharoitlar.has("Ochiq basseyn"), c = picked.sharoitlar.has("Yopiq basseyn");
+  $("#poolOpen").classList.toggle("hidden", !o);
+  $("#poolClosed").classList.toggle("hidden", !c);
+  $("#poolRow").classList.toggle("hidden", !o && !c);
+  $("#pcField").classList.toggle("hidden", !picked.sharoitlar.has("Kompyuterlar"));
+}
+
+function renderSeg() {
+  $("#segType").innerHTML = TYPES.map((t) => `<button type="button" class="${t === curType ? "on" : ""}" data-t="${t}">${emA(t)}</button>`).join("");
+  const land = LAND(curType);
+  $("#areaLabel").textContent = land ? "Maydon (sotix)" : "Maydon (m²)";
+  $("#roomsRow").classList.toggle("hidden", curType !== "Kvartira");
+  $("#bedRow").classList.toggle("hidden", !BEDS(curType));
+  $("#sanRow").classList.toggle("hidden", curType === "Yer");
+  $("#totalField").classList.toggle("hidden", !BEDS(curType));
+  $("#sizeRow").classList.toggle("hidden", curType !== "Yer");
+  [...picked.sharoitlar].forEach((t) => { if (!SHAROIT[curType].includes(t)) picked.sharoitlar.delete(t); });
+  renderTags(); syncPool();
+  $("#floorField").classList.toggle("hidden", curType !== "Kvartira" && curType !== "Noturar");
+  $("#floorsField").classList.toggle("hidden", curType === "Yer");
+  $("#remontField").classList.add("hidden"); // dacha ijarasida kerak emas
+  $("#isitishField").classList.add("hidden");
+
+}
+$("#segType").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button"); if (!b) return;
+  curType = b.dataset.t; haptic(); renderSeg();
+});
+
+function renderPhotos() {
+  $("#photos").innerHTML = photos.map((p, i) =>
+    `<div class="p" data-pi="${i}" style="background-image:url('${esc(p.url)}')"><button type="button" data-i="${i}">✕</button>` +
+    (i === 0 ? `<span class="cover">Muqova</span>` : `<button type="button" class="mv" data-mv="${i}" title="Oldinga">◀</button>`) +
+    `<button type="button" class="zm" data-zm="${i}" title="Katta ko'rish">🔍</button>` +
+    `<span class="no">${i + 1}</span></div>`).join("") +
+    `<label class="add" for="file">＋</label>`;
+  const pc = $("#pcount"), n = photos.length, over = n - MAX_PHOTOS;
+  pc.textContent = !n ? "" : over > 0 ? `${n}/${MAX_PHOTOS} — yana ${over} tasini o'chiring` : `${n}/${MAX_PHOTOS} ta rasm`;
+  pc.classList.toggle("over", over > 0);
+}
+$("#photos").addEventListener("click", (ev) => {
+  if (Date.now() < dragClickBlock) { ev.preventDefault(); ev.stopPropagation(); return; }
+  const zm = ev.target.closest("button[data-zm]");
+  if (zm) { openViewer(photos.map((p) => p.url), Number(zm.dataset.zm)); return; }
+  const mv = ev.target.closest("button[data-mv]");
+  if (mv) { const i = Number(mv.dataset.mv); [photos[i - 1], photos[i]] = [photos[i], photos[i - 1]]; haptic(); renderPhotos(); return; }
+  const b = ev.target.closest("button[data-i]");
+  if (!b) {
+    const tile = ev.target.closest(".p[data-pi]"); if (!tile) return;
+    const i = Number(tile.dataset.pi); if (i === 0) return;
+    const [c] = photos.splice(i, 1); photos.unshift(c); haptic("medium"); renderPhotos(); return;
+  }
+  const [p] = photos.splice(Number(b.dataset.i), 1); if (!p.remote) URL.revokeObjectURL(p.url); renderPhotos();
+});
+
+// ---- Rasmlarni sudrab joylashtirish ----
+// Kompyuter: sichqoncha bilan ushlab suriladi. Telefon: ~0.35 s bosib turib, keyin suriladi.
+let drag = null, dragClickBlock = 0;
+function dragStart(tile, x, y) {
+  if (drag) dragEnd();
+  if (!tile.isConnected) return;
+  const r = tile.getBoundingClientRect();
+  const idx = Number(tile.dataset.pi);
+  const fl = document.createElement("div");
+  fl.className = "drag-float";
+  fl.style.cssText = `width:${r.width}px;height:${r.height}px;left:${r.left}px;top:${r.top}px;background-image:url('${photos[idx].url}')`;
+  document.body.appendChild(fl);
+  drag = { idx, fl, dx: x - r.left, dy: y - r.top, x, y };
+  requestAnimationFrame(autoScroll);
+  document.body.classList.add("dragging");
+  try { tg?.disableVerticalSwipes?.(); } catch (_) { /* */ }
+  haptic("medium");
+  markGhost();
+}
+function relabelPhotos() {
+  [...$("#photos").querySelectorAll(".p[data-pi]")].forEach((el, i) => {
+    el.dataset.pi = i;
+    const x = el.querySelector("button[data-i]"); if (x) x.dataset.i = i;
+    el.querySelector(".no").textContent = i + 1;
+    el.querySelector(".cover, .mv")?.remove();
+    el.insertAdjacentHTML("beforeend", i === 0 ? `<span class="cover">Muqova</span>` : `<button type="button" class="mv" data-mv="${i}" title="Oldinga">◀</button>`);
+  });
+}
+function markGhost() {
+  document.querySelectorAll("#photos .p").forEach((el) => el.classList.toggle("ghost", drag && Number(el.dataset.pi) === drag.idx));
+}
+// Rasm ekran chetiga olib borilsa, sahifa o'zi aylanadi (yuqoriga / pastga)
+function autoScroll() {
+  if (!drag) return;
+  const edge = 110, H = window.innerHeight, y = drag.y;
+  let v = 0;
+  if (y < edge) v = -Math.ceil(((edge - y) / edge) * 22);
+  else if (y > H - edge) v = Math.ceil(((y - (H - edge)) / edge) * 22);
+  if (v) {
+    const se = document.scrollingElement || document.documentElement, before = se.scrollTop;
+    se.scrollTop = before + v;
+    if (se.scrollTop !== before) dragMove(drag.x, drag.y);
+  }
+  requestAnimationFrame(autoScroll);
+}
+function dragMove(x, y) {
+  if (!drag) return;
+  drag.x = x; drag.y = y;
+  drag.fl.style.left = x - drag.dx + "px";
+  drag.fl.style.top = y - drag.dy + "px";
+  const over = document.elementFromPoint(x, y)?.closest?.("#photos .p[data-pi]");
+  if (!over) return;
+  const j = Number(over.dataset.pi);
+  if (j === drag.idx) return;
+  const [it] = photos.splice(drag.idx, 1);
+  photos.splice(j, 0, it);
+  // DOM qayta chizilmaydi (barmoq ostidagi element saqlanadi) — faqat joyi ko'chiriladi
+  const box = $("#photos"), nodes = [...box.querySelectorAll(".p[data-pi]")];
+  const me = nodes[drag.idx];
+  box.insertBefore(me, j > drag.idx ? nodes[j].nextSibling : nodes[j]);
+  drag.idx = j;
+  relabelPhotos(); markGhost();
+  try { tg?.HapticFeedback?.selectionChanged?.(); } catch (_) { /* */ }
+}
+function dragEnd() {
+  document.querySelectorAll(".drag-float").forEach((el) => el.remove());
+  if (!drag) return;
+  drag = null;
+  document.body.classList.remove("dragging");
+  try { tg?.enableVerticalSwipes?.(); } catch (_) { /* */ }
+  dragClickBlock = Date.now() + 400;
+  renderPhotos();
+}
+// Sichqoncha (kompyuter)
+let mDown = null;
+$("#photos").addEventListener("pointerdown", (ev) => {
+  if (ev.pointerType !== "mouse" || ev.button !== 0) return;
+  if (ev.target.closest("button")) return;
+  const tile = ev.target.closest(".p[data-pi]"); if (!tile) return;
+  mDown = { tile, x: ev.clientX, y: ev.clientY };
+  ev.preventDefault();
+});
+document.addEventListener("pointermove", (ev) => {
+  if (ev.pointerType !== "mouse") return;
+  if (mDown && !drag && Math.hypot(ev.clientX - mDown.x, ev.clientY - mDown.y) > 6) dragStart(mDown.tile, mDown.x, mDown.y);
+  if (drag) dragMove(ev.clientX, ev.clientY);
+});
+document.addEventListener("pointerup", (ev) => {
+  if (ev.pointerType !== "mouse") return;
+  mDown = null; dragEnd();
+});
+// Barmoq (telefon): bosib turish -> surish
+let tHold = null;
+$("#photos").addEventListener("touchstart", (ev) => {
+  if (ev.touches.length !== 1 || ev.target.closest("button")) return;
+  const tile = ev.target.closest(".p[data-pi]"); if (!tile) return;
+  const t = ev.touches[0];
+  tHold = { x: t.clientX, y: t.clientY, timer: setTimeout(() => { if (tHold) dragStart(tile, tHold.x, tHold.y); }, 350) };
+}, { passive: true });
+document.addEventListener("touchmove", (ev) => {
+  const t = ev.touches[0]; if (!t) return;
+  if (drag) { ev.preventDefault(); dragMove(t.clientX, t.clientY); return; }
+  if (tHold && Math.hypot(t.clientX - tHold.x, t.clientY - tHold.y) > 8) { clearTimeout(tHold.timer); tHold = null; }
+  else if (tHold) { tHold.x = t.clientX; tHold.y = t.clientY; }
+}, { passive: false });
+const touchEnd = () => { if (tHold) { clearTimeout(tHold.timer); tHold = null; } dragEnd(); };
+document.addEventListener("touchend", touchEnd);
+document.addEventListener("touchcancel", touchEnd);
+$("#photos").addEventListener("contextmenu", (ev) => { if (ev.target.closest(".p")) ev.preventDefault(); });
+
+function shrink(file, max = 1600, q = 0.82) {
+  return new Promise((res) => {
+    const img = new Image();
+    img.onload = () => {
+      // Instagram faqat 4:5 dan 1.91:1 gacha nisbatni qabul qiladi — chetidan ozgina qirqamiz
+      let sx = 0, sy = 0, sw = img.width, sh = img.height;
+      if (sw / sh < 0.8) { const nh = Math.round(sw / 0.8); sy = Math.round((sh - nh) / 2); sh = nh; }
+      else if (sw / sh > 1.91) { const nw = Math.round(sh * 1.91); sx = Math.round((sw - nw) / 2); sw = nw; }
+      const k = Math.min(1, max / Math.max(sw, sh));
+      const c = document.createElement("canvas");
+      c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+      c.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+      c.toBlob((b) => res(b || file), "image/jpeg", q);
+      URL.revokeObjectURL(img.src);
+    };
+    img.onerror = () => res(file);
+    img.src = URL.createObjectURL(file);
+  });
+}
+async function addFiles(list) {
+  // Tanlash ketma-ketligi saqlanadi; ko'p tanlash mumkin, ortiqchasi ✕ bilan o'chiriladi
+  const files = [...list].filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|heic|webp)$/i.test(f.name)).slice(0, Math.max(0, 60 - photos.length));
+  for (const f of files) {
+    const blob = await shrink(f);
+    photos.push({ blob, url: URL.createObjectURL(blob) });
+  }
+  renderPhotos();
+}
+$("#file").addEventListener("change", async (ev) => { await addFiles(ev.target.files); ev.target.value = ""; });
+// Kompyuter: Finder'dan rasmlarni sudrab tashlash
+(() => {
+  const zone = $("#photos").closest(".f"); let depth = 0;
+  const isFiles = (ev) => [...(ev.dataTransfer?.types || [])].includes("Files");
+  document.addEventListener("dragover", (ev) => { if (isFiles(ev)) ev.preventDefault(); });
+  document.addEventListener("drop", (ev) => { if (isFiles(ev)) ev.preventDefault(); });
+  zone.addEventListener("dragenter", (ev) => { if (!isFiles(ev)) return; ev.preventDefault(); depth++; zone.classList.add("dropover"); });
+  zone.addEventListener("dragover", (ev) => { if (!isFiles(ev)) return; ev.preventDefault(); ev.dataTransfer.dropEffect = "copy"; });
+  zone.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; zone.classList.remove("dropover"); } });
+  zone.addEventListener("drop", async (ev) => {
+    if (!isFiles(ev)) return; ev.preventDefault(); depth = 0; zone.classList.remove("dropover");
+    haptic("medium"); await addFiles(ev.dataTransfer.files);
+  });
+})();
+
+/* ---------- Instagram/Facebook muqovasi: 1-rasm + "IJARAGA | АРЕНДА" + narx + logo ---------- */
+const COVER_LOGO = "data:image/jpeg;base64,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";
+const loadImg = (src, cors) => new Promise((ok, no) => { const i = new Image(); if (cors) i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = no; i.src = src; });
+async function makeCover(p, narx, val) {
+  try { await document.fonts.load("800 40px Montserrat"); } catch (_) {}
+  const img = await loadImg(p.remote ? p.remote + (p.remote.includes("?") ? "&" : "?") + "cv=1" : p.url, !!p.remote);
+  const sc = Math.min(1, 1440 / img.naturalWidth);
+  const W = Math.round(img.naturalWidth * sc), H = Math.round(img.naturalHeight * sc);
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  g.drawImage(img, 0, 0, W, H);
+  // Yozuv va logo rasm o'rtasidagi kvadrat ichida: Facebook kollaji kvadrat qilib kessa ham ko'rinadi
+  const S = Math.min(W, H), u = S / 1080, sT = (H - S) / 2, sB = sT + S, sL = (W - S) / 2;
+  const y0 = sB - 0.07 * S - (46 + 22 + 96) * u, top = y0 - 0.2 * S;
+  const gr = g.createLinearGradient(0, top, 0, top + 0.14 * S);
+  gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,0.92)");
+  g.fillStyle = gr; g.fillRect(0, top, W, H - top);
+  g.textAlign = "center"; g.textBaseline = "top";
+  const n = Number(String(narx || "").replace(/[^\d.]/g, ""));
+  const sp = (x) => x.toLocaleString("en-US").replace(/,/g, " ");
+  const price = n > 0 ? (val === "UZS" ? sp(n) + " so'm" : "$" + sp(n)) : "";
+  const fit = (txt, size) => { let fs = size; g.font = `800 ${Math.round(fs)}px Montserrat, sans-serif`; while (g.measureText(txt).width > W * 0.92 && fs > 12) { fs *= 0.92; g.font = `800 ${Math.round(fs)}px Montserrat, sans-serif`; } return fs; };
+  let y = y0;
+  const f1 = fit("IJARAGA  |  АРЕНДА", 46 * u); g.fillStyle = "#fff"; g.fillText("IJARAGA  |  АРЕНДА", W / 2, y);
+  y += f1 + 22 * u;
+  const t2 = price || "KELISHILADI | ДОГОВОРНАЯ";
+  fit(t2, (price ? 96 : 56) * u); g.fillStyle = "#E3B65A"; g.fillText(t2, W / 2, y);
+  const logo = await loadImg(COVER_LOGO), ls = 150 * u, m = 30 * u;
+  const lx = W - 0.03 * S - ls, ly = 0.1 * S; // o'ng yuqori burchak, Instagram "1/20" hisoblagichi ostida
+  g.save(); g.beginPath(); g.arc(lx + ls / 2, ly + ls / 2, ls / 2, 0, Math.PI * 2); g.clip(); g.drawImage(logo, lx, ly, ls, ls); g.restore();
+  return await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("blob"))), "image/jpeg", 0.9));
+}
+
+let sending = false;
+async function submitForm() {
+  if (sending) return;
+  const form = $("#form");
+  const fd = new FormData(form);
+  if (!photos.length) return alertMsg("Kamida bitta rasm qo'shing 📷");
+  if (photos.length > MAX_PHOTOS) { $("#pcount").scrollIntoView({ behavior: "smooth", block: "center" }); return alertMsg(`Rasmlar ${photos.length} ta — ko'pi bilan ${MAX_PHOTOS} ta bo'lishi kerak. Yana ${photos.length - MAX_PHOTOS} tasini ✕ bilan o'chiring 📷`); }
+  if (!fd.get("hudud")) return alertMsg("Hududni tanlang 📍");
+  const tl = phoneDigits(fd.get("telefon")).length;
+  if (tl && tl < 9) { $("#telErr").classList.remove("hidden"); form.elements.telefon.focus(); return alertMsg("Telefon raqam to'liq emas 📞"); }
+  fd.set("telefon", tl ? phoneMask(fd.get("telefon")) : "");
+  form.querySelectorAll(".f.hidden input, .two.hidden input").forEach((i) => i.name && fd.delete(i.name));
+  fd.set("sharoitlar", JSON.stringify([...picked.sharoitlar]));
+  fd.set("remont", curType === "Yer" ? "" : [...picked.remont][0] || "");
+  fd.set("atrofida", JSON.stringify([...picked.atrofida]));
+  fd.set("isitish", JSON.stringify(curType === "Yer" ? [] : [...picked.isitish]));
+  fd.set("platformalar", JSON.stringify([...picked.platformalar]));
+  fd.set("turi", curType);
+  fd.set("maydon_birlik", LAND(curType) ? "sotix" : "m2");
+  fd.set("initData", initData);
+  let n = 0;
+  const order = photos.map((p) => (p.remote ? "r:" + p.remote : "n:" + n++));
+  photos.filter((p) => !p.remote).forEach((p, i) => fd.append("photos", p.blob, `photo${i}.jpg`));
+  fd.set("order", JSON.stringify(order));
+  // Instagram/Facebook uchun yozuvli muqova (botdagi rasmlar toza qoladi)
+  if (picked.platformalar.has("Instagram") || picked.platformalar.has("Facebook")) {
+    try { fd.append("muqova", await makeCover(photos[0], fd.get("narx_ish_kuni") || fd.get("narx_dam_olish"), fd.get("valyuta")), "muqova.jpg"); } catch (err) { console.warn("muqova", err); }
+  }
+  if (editId) {
+    fd.set("id", editId);
+    // Avval chiqqan platforma belgilangan bo'lsa — "Qaytadan qo'yaymi?"
+    const old = mineItems.find((x) => x.id === editId) || {};
+    const j = old.joylangan || {}, tarix = j.tarix || {};
+    const qayta = [];
+    for (const [p, k] of [["Instagram", "ig"], ["Facebook", "fb"]]) {
+      if (picked.platformalar.has(p) && (tarix[k] || j[k])) {
+        if (await askYesNo(`Bu e'lon ${p}'ga avval qo'yilgan. Qaytadan qo'yaymi?`)) qayta.push(p);
+      }
+    }
+    fd.set("qayta", JSON.stringify(qayta));
+  }
+  sending = true; tg?.MainButton.showProgress(); $("#submitFallback").disabled = true;
+  try {
+    const r = await fetch(`${API}?api=${editId ? "update" : "create"}`, { method: "POST", body: fd });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || "Xatolik");
+    haptic("heavy");
+    alertMsg(editId ? `✅ E'lon #${d.id} yangilandi!` : `✅ E'lon #${d.id} joylandi! Mijozlar endi uni katalogda ko'radi.`);
+    const wasEdit = !!editId;
+    resetForm();
+    loadList(); loadMine();
+    if (wasEdit) openTab("mine");
+  } catch (e) {
+    alertMsg("Xatolik: " + e.message);
+  } finally {
+    sending = false; tg?.MainButton.hideProgress(); $("#submitFallback").disabled = false;
+  }
+}
+$("#form").addEventListener("submit", (e) => { e.preventDefault(); submitForm(); });
+
+async function loadMine() {
+  $("#mineList").innerHTML = `<div class="loader">Yuklanmoqda…</div>`;
+  try {
+    const d = await call("admin_list", {});
+    const list = d.items || [];
+    mineItems = list;
+    $("#mineList").innerHTML = list.length ? list.map((e) => `
+      <div class="mine">
+        <div class="th" style="background-image:url('${esc((e.rasmlar || [])[0] || "")}')"></div>
+        <div class="info">
+          <div><b>#${e.id}</b> · ${esc(e.turi)}${e.nomi ? " · " + esc(e.nomi) : ""} <span class="st ${esc(e.holat)}">${esc(e.holat)}</span></div>
+          ${(e.platformalar || []).length ? `<div class="plats">${e.platformalar.map((x) => esc(emA(x))).join("  ")}</div>` : ""}
+          <div class="price" style="font-size:16px">${esc(priceTxt(e))}</div>
+          <div class="place">📍 ${esc(e.hudud || "")}${e.telefon ? " · ☎️ " + esc(prettyPhone(e.telefon)) : ""}</div>
+          <div class="acts">
+            
+            ${e.holat !== "yashirin" ? `<button data-id="${e.id}" data-h="yashirin">🙈 Yashirish</button>` : ""}
+            ${e.holat !== "faol" ? `<button data-id="${e.id}" data-h="faol">♻️ Faol qilish</button>` : ""}
+            <button data-edit="${e.id}">✏️ Tahrirlash</button>
+            <button data-del="${e.id}" class="del">🗑 O'chirish</button>
+          </div>
+        </div>
+      </div>`).join("") : `<div class="empty"><b>📋</b>Hali e'lon yo'q.</div>`;
+  } catch (e) {
+    $("#mineList").innerHTML = `<div class="empty">Xatolik: ${esc(e.message)}</div>`;
+  }
+}
+$("#mineList").addEventListener("click", async (ev) => {
+  const ed = ev.target.closest("button[data-edit]");
+  if (ed) { const e = mineItems.find((x) => x.id === Number(ed.dataset.edit)); if (e) startEdit(e); return; }
+  const del = ev.target.closest("button[data-del]");
+  if (del) return askDelete(Number(del.dataset.del));
+  const b = ev.target.closest("button[data-h]"); if (!b) return;
+  try {
+    await call("status", { id: Number(b.dataset.id), holat: b.dataset.h });
+    haptic(); loadMine(); loadList();
+  } catch (e) { alertMsg("Xatolik: " + e.message); }
+});
+
+let adminTab = "new";
+function openTab(t) {
+  adminTab = t;
+  document.querySelectorAll(".tabs .pill").forEach((x) => x.classList.toggle("on", x.dataset.tab === t));
+  $("#form").classList.toggle("hidden", t !== "new");
+  $("#mineList").classList.toggle("hidden", t !== "mine");
+  if (t === "mine") loadMine();
+  window.scrollTo(0, 0);
+  syncMainButton();
+}
+document.querySelector(".tabs").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-tab]"); if (!b) return;
+  haptic(); openTab(b.dataset.tab);
+});
+
+/* ---------- Tahrirlash va o'chirish ---------- */
+let editId = null;
+let mineItems = [];
+function resetForm() {
+  editId = null;
+  $("#form").reset();
+  $("#form").elements.telefon.value = "+998"; $("#telErr").classList.add("hidden");
+  photos.forEach((p) => { if (!p.remote) URL.revokeObjectURL(p.url); });
+  photos = []; renderPhotos(); curType = "Dacha";
+  Object.values(picked).forEach((s) => s.clear());
+  renderSeg(); renderTags(); syncPool(); syncEditUi();
+}
+function syncEditUi() {
+  $("#editBar").classList.toggle("hidden", !editId);
+  $("#editBar b").textContent = editId ? `✏️ E'lon #${editId} tahrirlanmoqda` : "";
+  document.querySelector('.tabs .pill[data-tab="new"]').textContent = editId ? "✏️ Tahrirlash" : "➕ Yangi e'lon";
+  $("#submitFallback").textContent = editId ? "💾 Saqlash" : "E'lonni joylash";
+  syncMainButton();
+}
+function startEdit(e) {
+  resetForm();
+  editId = e.id;
+  curType = "Dacha";
+  const form = $("#form");
+  const set = (name, v) => { const el = form.elements[name]; if (el) el.value = v == null ? "" : String(v).replace(/\.0+$/, ""); };
+  ["hudud", "manzil", "moljal", "narx_ish_kuni", "narx_dam_olish", "sigim", "dacha_kodi", "egasi_tel", "izoh", "valyuta", "xonalar", "yotoqxona", "mehmonxona", "maydon", "umumiy_maydon",
+    "eni", "uzunasi", "qavat", "qavatlar_soni", "basseyn_ochiq", "basseyn_yopiq", "kompyuter", "tavsif", "telefon", "nomi", "sanuzel"].forEach((k) => set(k, e[k]));
+  form.elements.telefon.value = phoneMask(e.telefon);
+  if (!e.valyuta) set("valyuta", "USD");
+  (e.sharoitlar || []).forEach((t) => picked.sharoitlar.add(t));
+  if (e.remont) picked.remont.add(e.remont);
+  (e.atrofida || []).forEach((t) => picked.atrofida.add(t));
+  (e.isitish || []).forEach((t) => picked.isitish.add(t));
+  picked.platformalar.clear(); (e.platformalar || []).forEach((t) => picked.platformalar.add(t));
+  photos = (e.rasmlar || []).map((u) => ({ remote: u, url: u }));
+  renderPhotos(); renderSeg(); renderTags(); syncPool();
+  openTab("new"); syncEditUi();
+}
+$("#editCancel").addEventListener("click", () => { haptic(); resetForm(); openTab("mine"); });
+// O'chirish oynasi: Instagram / Facebook / Bot / Hammasidan
+function askDelete(id) {
+  const e = mineItems.find((x) => x.id === id) || {};
+  const j = e.joylangan || {};
+  const sheet = document.createElement("div");
+  sheet.className = "dsheet";
+  const st = (on) => on ? "<small>joylangan</small>" : "<small>joylanmagan</small>";
+  sheet.innerHTML = `<div class="box">
+    <h4>🗑 E'lon #${id} — qayerdan o'chiraylik?</h4>
+    <p>Bitta tarmoqdan o'chirilsa, e'lon botda qoladi.</p>
+    <button data-d="instagram" ${j.ig ? "" : "disabled"}>📸 Instagram ${st(!!j.ig)}</button>
+    <button data-d="facebook" ${j.fb ? "" : "disabled"}>📘 Facebook ${st(!!j.fb)}</button>
+    <button data-d="bot">🤖 Bot <small>Instagram va Facebook'da qoladi</small></button>
+    <button data-d="all" class="red">🗑 Hammasidan <small style="color:#fff">IG + FB + bot</small></button>
+    <button class="cancel" data-d="">Bekor qilish</button></div>`;
+  document.body.appendChild(sheet);
+  haptic();
+  const close = () => sheet.remove();
+  sheet.addEventListener("click", (ev) => {
+    if (ev.target === sheet) return close();
+    const b = ev.target.closest("button[data-d]"); if (!b || b.disabled) return;
+    const d = b.dataset.d; close();
+    if (!d) return;
+    const run = async () => {
+      try {
+        const r = await call("delete", { id, joylar: [d] });
+        haptic("heavy");
+        const names = { Instagram: "Instagram", Facebook: "Facebook" };
+        if (r.fail?.length) alertMsg(`⚠️ ${r.fail.map((p) => names[p] || p).join(", ")}'dan o'chirib bo'lmadi. Postni ilovaning o'zida o'chiring.`);
+        else if (d === "instagram" || d === "facebook") alertMsg(`✅ ${d === "instagram" ? "Instagram" : "Facebook"}'dan o'chirildi. E'lon botda qoldi.`);
+        if ((d === "bot" || d === "all") && editId === id) resetForm();
+        loadMine(); loadList();
+      } catch (err) { alertMsg("Xatolik: " + err.message); }
+    };
+    if (d === "bot" || d === "all") {
+      const msg = d === "all" ? `E'lon #${id} Instagram, Facebook va botdan o'chirilsinmi?\nBuni qaytarib bo'lmaydi.` : `E'lon #${id} botdan o'chirilsinmi?\nRasmlari ham o'chadi, buni qaytarib bo'lmaydi.`;
+      if (tg?.showConfirm && inTelegram) tg.showConfirm(msg, (ok) => ok && run()); else if (confirm(msg)) run();
+    } else run();
+  });
+}
+// "Ha / Yo'q" savoli (Telegram oynasi yoki brauzer confirm)
+function askYesNo(message) {
+  return new Promise((res) => {
+    if (tg?.showPopup && inTelegram) {
+      tg.showPopup({ title: "Qayta joylash", message, buttons: [{ id: "yes", type: "default", text: "Ha" }, { id: "no", type: "default", text: "Yo'q" }] }, (b) => res(b === "yes"));
+    } else res(confirm(message));
+  });
+}
+
+/* ---------- Ko'rinishlar va Telegram tugmalari ---------- */
+function show(view) {
+  currentView = view;
+  $("#vCatalog").classList.toggle("hidden", view !== "catalog");
+  $("#vDetail").classList.toggle("hidden", view !== "detail");
+  $("#vAdmin").classList.toggle("hidden", view !== "admin");
+  $("#vContact").classList.toggle("hidden", view !== "contact");
+  if (view === "contact") renderContact();
+  $("#hdr").classList.toggle("hidden", view === "detail");
+  $("#bnav").classList.toggle("hidden", view === "admin");
+  $("#adminBtn").innerHTML = view === "admin" ? I("house") + "<span>Katalog</span>" : I("settings") + "<span>Admin</span>";
+  $("#langSw").classList.toggle("hidden", view === "admin" || params.get("mode") === "admin");
+  renderChips();
+  window.scrollTo(0, 0);
+  syncMainButton();
+}
+
+function syncMainButton() {
+  if (!tg) return;
+  const mb = tg.MainButton;
+  mb.offClick(mainAction); mb.offClick(submitForm);
+  if (currentView === "detail") {
+    const e = items.find((x) => x.id === detailId);
+    mb.hide();
+  } else if (currentView === "admin" && adminTab === "new") {
+    mb.setParams({ text: editId ? "💾 O'zgarishlarni saqlash" : "✅ E'lonni joylash", color: "#079EFF", text_color: "#FFFFFF", is_visible: true }); mb.onClick(submitForm);
+  } else {
+    mb.hide();
+  }
+  if (currentView === "detail") tg.BackButton.show(); else tg.BackButton.hide();
+  $("#submitFallback").classList.toggle("hidden", inTelegram);
+}
+tg?.BackButton.onClick(() => (viewerOpen ? closeViewer() : show("catalog")));
+$("#adminBtn").addEventListener("click", () => { haptic(); if (currentView === "admin") goHome(); else show("admin"); });
+
+/* ---------- Ishga tushirish ---------- */
+(async function init() {
+  tg?.ready(); tg?.expand();
+  try { tg?.setHeaderColor("#081522"); tg?.setBackgroundColor("#081522"); tg?.setBottomBarColor?.("#081522"); } catch (_) { /* */ }
+  hydrateIcons();
+  translateStatic();
+  document.querySelectorAll("#langSw button").forEach((b) => b.classList.toggle("on", b.dataset.l === LANG));
+  $("#langSw").addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-l]"); if (!b || b.dataset.l === LANG) return;
+    const nl = b.dataset.l;
+    try { localStorage.setItem("lang", nl); } catch (_) { /* */ }
+    const u = new URL(location.href); u.searchParams.set("lang", nl); location.replace(u.toString());
+  });
+  regionOptions($("#fRegion"), "Hudud");
+  regionOptions($("#hudud"));
+  renderChips(); renderFilters(); renderSeg(); renderTags(); renderPhotos();
+  show("catalog");
+  loadList(); loadFavs();
+  if (inTelegram) {
+    try {
+      const me = await call("me", {});
+      isAdmin = !!me.admin;
+    } catch (_) { /* oddiy mijoz */ }
+    if (isAdmin) {
+      $("#adminBtn").classList.remove("hidden");
+      if (params.get("mode") === "admin") show("admin");
+    }
+  }
+})();
+
+</script>
+</body>
+</html>
