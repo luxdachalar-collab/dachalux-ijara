@@ -642,15 +642,167 @@
   .dsheet .box { background: #1A1C1F; }
   .badge, .nph, .gcount, .gmain .gc, .gmain .gx { background: rgba(20,21,24,.75); }
   .kv .r, .kv.full { border-color: rgba(46,49,54,.8); }
+  /* ===== Logo: DACHA LUX yozuvi, orqasida xira LD belgisi ===== */
+  .brand { position: relative; display: inline-block; padding: 8px 0 0 66px; }
+  .brandmark { position: absolute; left: 0; top: 50%; height: 54px; width: auto; transform: translateY(-50%); pointer-events: none; }
+  .hero { padding-top: 34px; height: 136px; }
+  .brandtxt { position: relative; font-family: Montserrat, -apple-system, sans-serif; font-weight: 800; font-size: 25px; letter-spacing: 2px;
+    line-height: 1; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.55); }
+  .brandtxt span { color: #E8B94F; margin-left: 6px; }
+  .brandsub { position: relative; margin-top: 7px; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: rgba(255,255,255,.75); }
+  /* ===== Foydalanuvchi dizayni: oltin chiziqli banner ===== */
+  header#hdr { position: relative; margin: 10px 10px 4px; padding: 0 12px 14px; border-radius: 22px; overflow: hidden;
+    background: #0e0f11; border: 1px solid rgba(232,185,79,.16); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  header#hdr::before, header#hdr::after { content: ""; position: absolute; bottom: -78px; width: 230px; height: 130px; border-radius: 50%;
+    border-top: 2px solid rgba(240,190,90,.85); box-shadow: 0 -6px 22px -4px rgba(232,185,79,.45); pointer-events: none; }
+  header#hdr::before { left: -120px; transform: rotate(28deg); }
+  header#hdr::after { right: -120px; transform: rotate(-28deg); }
+  #hdr .hero { margin: 0 -12px; height: 104px; padding: 26px 14px 0;
+    background: linear-gradient(90deg, #0e0f11 0%, rgba(14,15,17,.97) 42%, rgba(14,15,17,.25) 68%, rgba(14,15,17,.55) 100%),
+      linear-gradient(0deg, #0e0f11 0%, rgba(14,15,17,0) 45%), url("hero.jpg") 70% 42% / auto 150% no-repeat, #0e0f11; }
+  .brand { padding: 2px 0 0 76px; }
+  .brandmark { left: 0; height: 52px; }
+  .brandline { position: absolute; left: 63px; top: 4px; bottom: 2px; width: 1px; background: rgba(255,255,255,.28); }
+  .brandtxt { font-family: Montserrat, sans-serif; font-weight: 700; font-size: 25px; letter-spacing: 2.5px; text-shadow: none; }
+  .brandtxt span { color: #E9B44C; margin-left: 4px; }
+  .brandsub { margin-top: 8px; font-family: Montserrat, sans-serif; font-weight: 600; font-size: 13px; letter-spacing: .2px; text-transform: none; color: #F1F1F1; }
+  #hdr .langsw { top: 18px; background: rgba(14,15,17,.85); border: 1px solid rgba(232,185,79,.35); }
+  #hdr .langsw button { color: #D9D9D9; }
+  #hdr .langsw button.on { background: linear-gradient(180deg, #F0C065, #D9A13C) !important; color: #141414 !important; }
+  #hdr .filters { position: relative; z-index: 1; padding-top: 12px; gap: 7px; grid-template-columns: 1fr 1fr 1fr 44px !important; }
+  #hdr .filters .sel { height: 42px; border-radius: 21px; border: 1px solid rgba(232,185,79,.75); background: rgba(14,15,17,.7);
+    padding-left: 11px !important; gap: 6px; }
+  #hdr .filters .sel > svg { display: block !important; width: 17px; height: 17px; color: #fff; stroke: #fff; }
+  #hdr .filters select { padding: 0 20px 0 2px !important; font-weight: 600; font-size: clamp(12px, 3.4vw, 14px) !important; }
+  #hdr .sel::after { border-color: #fff; }
+  #hdr .sel.on { border-color: #F0C065; box-shadow: 0 0 0 2px rgba(232,185,79,.2); }
+  #hdr .sortbtn { width: 44px; height: 42px; border-radius: 14px; border: 1px solid rgba(232,185,79,.75); background: rgba(14,15,17,.7); }
+  #hdr .sortbtn.on { color: #F0C065; border-color: #F0C065; }
+  #hdr .sortbtn.on::after { background: #F0C065; }
+  @media (max-width: 370px) { #hdr .filters .sel > svg { display: none !important; } }
+  #hdr .filters { gap: 6px; grid-template-columns: 1fr 1fr 1fr 40px !important; }
+  #hdr .filters .sel { padding-left: 10px !important; gap: 5px; }
+  #hdr .filters .sel > svg { width: 15px; height: 15px; }
+  #hdr .filters select { padding: 0 17px 0 0 !important; font-size: 13px !important; text-overflow: clip; }
+  #hdr .sel::after { right: 9px; width: 6px; height: 6px; }
+  #hdr .sortbtn { width: 40px; }
+  header#hdr::before, header#hdr::after { bottom: -96px; width: 170px; height: 120px; }
+  header#hdr::before { left: -96px; transform: rotate(32deg); }
+  header#hdr::after { right: -96px; transform: rotate(-32deg); }
+  #hdr .hero { background: linear-gradient(90deg, #0e0f11 0%, rgba(14,15,17,.97) 40%, rgba(14,15,17,.2) 70%, rgba(14,15,17,.35) 100%),
+      linear-gradient(0deg, #0e0f11 0%, rgba(14,15,17,0) 45%), url("hero.jpg") right 40% / cover no-repeat, #0e0f11; }
+  /* ===== Oltin rang: hamma tugmalar ===== */
+  :root { --gold: #E9B44C; --gold2: #F0C065; --btn: #E9B44C; --btn-text: #141414; --link: #F0C065; }
+  .gbadge, .langsw button.on, .bnav .bdg, .seg button.on, .tags button.on, .pill.on, .fallback-btn,
+  .cbtn.primary, .photos .p .cover, .tchip, .pcap, .callbig { color: #141414 !important; }
+  .cbtn.primary .ci { color: #141414 !important; }
+  .cbtn.primary small { color: rgba(20,20,20,.75) !important; }
+  .cbtn.primary { background: linear-gradient(180deg, #F0C065, #D9A13C); border-color: #F0C065; }
+  .pcap, .callbig, .tchip { background: linear-gradient(180deg, #F0C065, #D9A13C); }
+  .card .price { background: linear-gradient(145deg, #F0C065, #D9A13C); color: #141414 !important; box-shadow: 0 4px 12px rgba(232,185,79,.22); }
+  .bnav { border-color: rgba(232,185,79,.25); }
+  .bnav button.on { color: #F0C065; }
+  .bnav button[data-nav="home"].on .lc { fill: #F0C065; }
+  .sortbtn.on { border-color: #F0C065; color: #F0C065; }
+  .sortbtn.on::after { background: #F0C065; }
+  .empty b { color: #F0C065; }
+  .cheart, .nph, .badge { background: rgba(14,15,17,.65) !important; }
+  .f.dropover { outline-color: #E9B44C; }
+  @keyframes pulse { 0%, 100% { border-color: var(--sep); } 30% { border-color: #F0C065; box-shadow: 0 0 0 3px rgba(232,185,79,.25); } }
+  /* sarlavha shrifti: foydalanuvchi dizayni bilan bir xil */
+  .brandtxt { font-family: Montserrat, sans-serif; font-weight: 700; font-size: 27px; letter-spacing: 1px; color: #fff;
+    background: linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 45%, #CFCFCF 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .brandtxt span { margin-left: 0; background: linear-gradient(180deg, #F6CF7A 0%, #E9B44C 55%, #C98F2C 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .brandsub { font-family: "Open Sans", -apple-system, sans-serif; font-weight: 500; font-size: 14.5px; letter-spacing: 0; color: #E6E6E6; margin-top: 6px; }
+  .brandline { background: linear-gradient(180deg, rgba(232,185,79,0), rgba(232,185,79,.45), rgba(232,185,79,0)); }
+  header#hdr::before, header#hdr::after { display: none; }
+  .brandtxt { font-size: 24px; }
+  .brandsub { font-size: 13.5px; }
+  #hdr .langsw { padding: 2px; }
+  #hdr .langsw button { font-size: 12px; padding: 5px 11px; }
+  #hdr .filters select { font-weight: 500; }
+  /* filtr hoshiyasi: e'lon kartasi chetidagi rang */
+  #hdr .filters .sel, #hdr .sortbtn { border-color: var(--line); }
+  /* rasm va yozuv joylashuvi: ixcham banner, uy rasmi o'rtada-o'ngda */
+  #hdr .hero { height: 86px; padding: 20px 14px 0; background: #0e0f11 !important; }
+  #hdr .hero::before { content: ""; position: absolute; left: 50%; right: 16%; top: 0; bottom: -10px;
+    background: url("hero.jpg") 62% 45% / cover no-repeat; filter: saturate(.55) brightness(.85);
+    -webkit-mask-image: radial-gradient(ellipse 62% 70% at 55% 55%, #000 45%, transparent 100%);
+    mask-image: radial-gradient(ellipse 62% 70% at 55% 55%, #000 45%, transparent 100%); pointer-events: none; }
+  #hdr .brand { z-index: 1; }
+  #hdr .langsw { top: 18px; z-index: 1; }
+  #hdr .filters { padding-top: 10px; }
+  #hdr .hero::before { left: 56%; right: 0; top: 14px; bottom: -12px; background-position: 60% 40%;
+    -webkit-mask-image: radial-gradient(ellipse 60% 62% at 50% 55%, #000 40%, transparent 100%);
+    mask-image: radial-gradient(ellipse 60% 62% at 50% 55%, #000 40%, transparent 100%); }
+  #hdr .hero::before { left: 50%; right: 0; top: 6px; bottom: -14px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 40%, #000 72%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 30%, #000 65%, transparent 100%);
+    -webkit-mask-composite: source-in; mask-composite: intersect;
+    mask-image: linear-gradient(90deg, transparent 0%, #000 40%, #000 72%, transparent 100%), linear-gradient(180deg, transparent 0%, #000 30%, #000 65%, transparent 100%); }
+  .brandsub { font-family: Felipa, serif; font-weight: 400; font-size: 13px; letter-spacing: .3px; color: #E6E6E6; margin-top: 5px; }
+  .brandsub { font-family: "Cormorant Garamond", serif; font-style: italic; font-weight: 600; font-size: 15px; letter-spacing: .2px; }
+  .brandtxt { letter-spacing: -.3px; }
+  .brandsub { font-size: 13px; color: rgba(230,230,230,.6); margin-top: 4px; }
+  .card .pdue { display: inline-flex; align-items: center; gap: 5px; color: #F0C065; font-size: 12px; font-weight: 600; }
+  .card .pdue .lc { width: 14px; height: 14px; }
+  .card .price.ask { background: transparent; color: #F0C065 !important; border: 1px solid rgba(232,185,79,.6); box-shadow: none; font-size: 14px !important; }
+  .card .price { font-size: 14px !important; padding: 4px 11px; }
+  @media (max-width: 360px) { .card .price { font-size: 13px !important; } }
+  /* faqat dachalar: "Dacha" belgisi kerak emas */
+  .card .gbadge, .dhead .tchip { display: none !important; }
+  /* nomi ostida: odam soni + hudud bir qatorda */
+  .card .spx { flex-wrap: nowrap; overflow: hidden; }
+  .card .spx .loc2 { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 4px; }
+  .card .spx .loc2 > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .spx .loc2 { overflow: hidden; }
+  .card .spx .loc2 > span { display: block; flex: 1 1 auto; min-width: 0; }
+  /* karta pastki qismi: sana + narx bir qatorda */
+  .card .spx { gap: 0 !important; }
+  .card .spx > span + span { margin-left: 10px; padding-left: 10px; border-left: 1px solid rgba(255,255,255,.22); }
+  .card .gline { display: block; height: 1px; margin: 2px 0; background: linear-gradient(90deg, #E9B44C 0%, rgba(233,180,76,.7) 70%, rgba(233,180,76,0) 100%); }
+  .card .bot { display: flex; align-items: center; gap: 6px; }
+  .card .bot .pdue { flex: 1 1 auto; min-width: 0; color: #fff; font-weight: 500; font-size: 11.5px; white-space: nowrap; overflow: hidden; }
+  .card .bot .pdue .lc { color: #F0C065; flex: none; }
+  .card .bot > span:empty { flex: 1 1 auto; }
+  .card .bot .price { flex: 0 0 auto; font-size: 13px !important; padding: 4px 10px; }
+  .card .bot .price.ask { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px !important;
+    padding: 5px 10px; border: 1.5px solid #E9B44C; color: #F0C065 !important; }
+  .card .bot .price.ask .lc { width: 16px; height: 16px; }
+  .card .go { width: 28px; height: 28px; }
+  .card { grid-template-columns: 33% 1fr !important; }
+  .card .ph { aspect-ratio: 1 / 1.02 !important; }
+  .card .bot { gap: 5px; }
+  .card .bot .pdue { gap: 4px; font-size: 11px; }
+  .card .bot .pdue .lc { width: 13px; height: 13px; }
+  .card .bot .price { font-size: 12.5px !important; padding: 4px 9px; }
+  .card .bot { gap: 4px; }
+  .card .bot .price { font-size: 12px !important; padding: 4px 8px; }
+  .card .bot .pdue { font-size: 11.5px; }
+  .card .go { width: 26px; height: 26px; }
+  .card .go .lc { width: 14px; height: 14px; }
+  .card .body { padding-left: 9px !important; padding-right: 4px !important; }
+  /* strelka yo'q, "Narx so'rov bo'yicha" narx bilan bir o'lchamda, rasm to'rtburchak */
+  .card .go { display: none !important; }
+  .card .bot { justify-content: space-between; }
+  .card .bot .price.ask { flex: 0 0 auto; font-size: 12px !important; padding: 4px 8px; border-width: 1px; gap: 5px; }
+  .card .bot .price.ask .lc { width: 14px; height: 14px; }
+  .card { grid-template-columns: 38% 1fr !important; align-items: center; }
+  .card .ph { aspect-ratio: 4 / 3 !important; }
+  .card .body { padding-right: 6px !important; }
+  /* to'liq sana sig'ishi uchun */
+  .card { grid-template-columns: 35% 1fr !important; }
+  .card .bot .pdue { font-size: 11px; gap: 3px; }
+  .card .bot .price, .card .bot .price.ask { font-size: 11.5px !important; padding: 4px 8px; }
+  .card .bot .price.ask .lc { width: 13px; height: 13px; }
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Open+Sans:wght@500;600&family=Cormorant+Garamond:ital,wght@1,600&display=swap">
 </head>
 <body>
 
 <header id="hdr">
   <div class="hero" id="hero">
     <div class="brandbox">
-      <img class="logoimg" src="logo.png" alt="DACHA.LUX">
+      <div class="brand"><img class="brandmark" src="logo-mark.png" alt=""><i class="brandline"></i><div class="brandtxt">DACHA<span>LUX</span></div><div class="brandsub">Barcha dachalar bir joyda</div></div>
     </div>
     <button id="adminBtn" class="adminbtn hidden" type="button"></button>
     <div class="langsw" id="langSw"><button type="button" data-l="uz">UZ</button><button type="button" data-l="ru">RU</button></div>
@@ -666,7 +818,7 @@
       <label class="sel" id="selArea"><i data-ic="land"></i><select id="fArea">
         <option value="">Maydon</option><option value="0-4">4 sotixgacha</option><option value="4-6">4–6 sotix</option>
         <option value="6-10">6–10 sotix</option><option value="10-20">10–20 sotix</option><option value="20-">20+ sotix</option></select></label>
-      <label class="sel"><i data-ic="coins"></i><select id="fPrice">
+      <label class="sel"><i data-ic="stack"></i><select id="fPrice">
         <option value="">Narx</option><option value="0-1000000">1 mln gacha</option><option value="1000000-2000000">1–2 mln</option>
         <option value="2000000-3000000">2–3 mln</option><option value="3000000-5000000">3–5 mln</option><option value="5000000-">5 mln+</option></select></label>
       <label class="sel" id="selCap"><i data-ic="bed"></i><select id="fCap">
@@ -730,6 +882,7 @@
         <label class="f"><span>💰 Ish kuni narxi (1 sutka)</span><input class="in" name="narx_ish_kuni" type="number" inputmode="numeric" placeholder="2000000"></label>
         <label class="f"><span>💰 Dam olish kuni narxi</span><input class="in" name="narx_dam_olish" type="number" inputmode="numeric" placeholder="3000000"></label>
       </div>
+      <label class="f"><span>📅 Narx qaysi sanagacha amal qiladi</span><input class="in" name="narx_muddati" type="date"></label>
       <div class="two">
         <label class="f"><span>Valyuta</span><select class="in" name="valyuta"><option value="UZS">so'm</option><option value="USD">$ (dollar)</option></select></label>
         <label class="f"><span>👥 Sig'imi (necha kishi)</span><input class="in" name="sigim" placeholder="20-25"></label>
@@ -822,9 +975,9 @@ const RU = {
   "Karobka holatda": "Коробка", "O'rta remont": "Средний ремонт", "Yevro remont": "Евроремонт",
   Maktab: "Школа", "Bog'cha": "Детский сад", Magazin: "Магазин",
   // interfeys
-  "Dacha ijarasi": "Аренда дач", Hudud: "Район", Xonalar: "Комнаты", "1 xona": "1 комната", "2 xona": "2 комнаты",
+  "Dacha ijarasi": "Аренда дач", "Barcha dachalar bir joyda": "Все дачи в одном месте", Hudud: "Район", Xonalar: "Комнаты", "1 xona": "1 комната", "2 xona": "2 комнаты",
   "3 xona": "3 комнаты", "4+ xona": "4+ комнат", Maydon: "Площадь", "4 sotixgacha": "до 4 соток", "4–6 sotix": "4–6 соток",
-  "6–10 sotix": "6–10 соток", "10–20 sotix": "10–20 соток", "20+ sotix": "20+ соток", "Narx (ish kuni)": "Цена (будни)", Narx: "Цена", "10 kishigacha": "до 10 чел.", "10–20 kishi": "10–20 чел.", "20–30 kishi": "20–30 чел.", "30–50 kishi": "30–50 чел.", "50+ kishi": "50+ чел.", "1 mln gacha": "до 1 млн", "1–2 mln": "1–2 млн", "2–3 mln": "2–3 млн",
+  "6–10 sotix": "6–10 соток", "10–20 sotix": "10–20 соток", "20+ sotix": "20+ соток", "Narx (ish kuni)": "Цена (будни)", "Narxni so'rang": "Уточните цену", "Narx so'rov bo'yicha": "Цена по запросу", Narx: "Цена", "10 kishigacha": "до 10 чел.", "10–20 kishi": "10–20 чел.", "20–30 kishi": "20–30 чел.", "30–50 kishi": "30–50 чел.", "50+ kishi": "50+ чел.", "1 mln gacha": "до 1 млн", "1–2 mln": "1–2 млн", "2–3 mln": "2–3 млн",
   "3–5 mln": "3–5 млн", "5 mln+": "5 млн+", "Ish kuni": "Будни", "Dam olish kuni": "Выходные", "Sig'imi": "Вместимость", Zallar: "Залы",
   "♡ Saqlangan e'lonlar": "♡ Избранное", "Yangilari avval": "Сначала новые", "Arzonroq avval": "Сначала дешевле",
   "Qimmatroq avval": "Сначала дороже", "Yuklanmoqda…": "Загрузка…", "📞 Biz bilan bog'lanish": "📞 Связаться с нами",
@@ -917,6 +1070,10 @@ const LC = {
   store: '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2 2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/>',
   "map-pin": '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
   sliders: '<path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/>',
+  chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M8 12h.01"/><path d="M12 12h.01"/><path d="M16 12h.01"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  stack: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/>',
   coins: '<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
   "arrow-up-down": '<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',
   heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
@@ -992,6 +1149,18 @@ const priceTxt = (e) => {
   if (a != null && b != null) return `${money(a, e.valyuta)} / ${money(b, e.valyuta)}`;
   return money(a ?? b, e.valyuta);
 };
+// Narx muddati: "15-dekabrgacha"; muddat o'tsa narx o'rniga "Narxni so'rang"
+const OYLAR = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
+const OYLAR_RU = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+const priceExpired = (e) => { if (!e.narx_muddati) return false; const d = new Date(e.narx_muddati + "T23:59:59"); return d < new Date(); };
+const dueTxt = (e) => {
+  if (!e.narx_muddati || priceExpired(e)) return "";
+  const d = new Date(e.narx_muddati + "T00:00:00");
+  const dm = String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0");
+  return LANG === "ru" ? `до ${d.getDate()} ${OYLAR_RU[d.getMonth()]}` : `${d.getDate()}-${OYLAR[d.getMonth()]}gacha`;
+};
+// narx yo'q yoki muddati o'tgan: "Narx so'rov bo'yicha"
+const noPrice = (e) => (e.narx_ish_kuni == null && e.narx_dam_olish == null) || priceExpired(e);
 const priceRows = (e) => [["Ish kuni", e.narx_ish_kuni], ["Dam olish kuni", e.narx_dam_olish]].filter(([, v]) => v != null);
 const money = (n, cur) => n == null ? t("Narx kelishiladi") :
   (cur === "UZS" ? Number(n).toLocaleString("en-US").replace(/,/g, " ") + (LANG === "ru" ? " сум" : " so'm") : "$ " + Number(n).toLocaleString("en-US").replace(/,/g, " "));
@@ -1289,10 +1458,13 @@ function renderList() {
         ${n ? `<span class="nph">${I("images")}${n}</span>` : ""}
       </div>
       <div class="body">
-        <div class="top"><span class="gbadge">${esc(t(e.turi))}</span>${loc ? `<span class="loc">${I("map-pin")}<span>${esc(loc)}</span></span>` : ""}</div>
+
         <div class="ttl">${esc(cardTitle(e))}</div>
-        <div class="spx">${cardSpecs(e)}</div>
-        <div class="bot"><span class="price">${esc(priceTxt(e))}</span><span class="go">${I("chevron-right")}</span></div>
+        <div class="spx">${cardSpecs(e)}${loc ? `<span class="loc2">${I("map-pin")}<span>${esc(loc)}</span></span>` : ""}</div>
+        <i class="gline"></i>
+        <div class="bot">${noPrice(e)
+          ? `<span></span><span class="price ask">${I("chat")}${esc(t("Narx so'rov bo'yicha"))}</span>`
+          : `${dueTxt(e) ? `<span class="pdue">${I("calendar")}${esc(dueTxt(e))}</span>` : `<span></span>`}<span class="price">${esc(priceTxt(e))}</span>`}<span class="go">${I("chevron-right")}</span></div>
       </div>
     </div>`;
   }).join("");
@@ -1301,8 +1473,8 @@ const cardTitle = (e) => e.nomi || rooms(e);
 function cardSpecs(e) {
   const out = [];
   const R = LANG === "ru";
-  if (e.yotoqxona) out.push(["bed", R ? `${e.yotoqxona} спал.` : `${e.yotoqxona} xona`]);
-  else if (e.xonalar) out.push(["bed", R ? `${e.xonalar} комн.` : `${e.xonalar} xona`]);
+  // xona o'rniga odam sig'imi
+  if (e.sigim) out.push(["users", R ? `${String(e.sigim).trim()} чел.` : `${String(e.sigim).trim()} kishi`]);
   const m2 = e.umumiy_maydon ? Number(e.umumiy_maydon) : (e.maydon_birlik !== "sotix" && e.maydon ? Number(e.maydon) : 0);
   if (m2) out.push(["area", `${m2} m²`]);
   if (e.maydon_birlik === "sotix" && e.maydon) out.push(["land", area(e)]);
@@ -1950,7 +2122,7 @@ function startEdit(e) {
   curType = "Dacha";
   const form = $("#form");
   const set = (name, v) => { const el = form.elements[name]; if (el) el.value = v == null ? "" : String(v).replace(/\.0+$/, ""); };
-  ["hudud", "manzil", "moljal", "narx_ish_kuni", "narx_dam_olish", "sigim", "dacha_kodi", "egasi_tel", "izoh", "valyuta", "xonalar", "yotoqxona", "mehmonxona", "maydon", "umumiy_maydon",
+  ["hudud", "manzil", "moljal", "narx_ish_kuni", "narx_dam_olish", "narx_muddati", "sigim", "dacha_kodi", "egasi_tel", "izoh", "valyuta", "xonalar", "yotoqxona", "mehmonxona", "maydon", "umumiy_maydon",
     "eni", "uzunasi", "qavat", "qavatlar_soni", "basseyn_ochiq", "basseyn_yopiq", "kompyuter", "tavsif", "telefon", "nomi", "sanuzel"].forEach((k) => set(k, e[k]));
   form.elements.telefon.value = phoneMask(e.telefon);
   if (!e.valyuta) set("valyuta", "USD");
@@ -2038,7 +2210,7 @@ function syncMainButton() {
     const e = items.find((x) => x.id === detailId);
     mb.hide();
   } else if (currentView === "admin" && adminTab === "new") {
-    mb.setParams({ text: editId ? "💾 O'zgarishlarni saqlash" : "✅ E'lonni joylash", color: "#079EFF", text_color: "#FFFFFF", is_visible: true }); mb.onClick(submitForm);
+    mb.setParams({ text: editId ? "💾 O'zgarishlarni saqlash" : "✅ E'lonni joylash", color: "#E9B44C", text_color: "#141414", is_visible: true }); mb.onClick(submitForm);
   } else {
     mb.hide();
   }
