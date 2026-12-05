@@ -650,6 +650,47 @@
     line-height: 1; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.55); }
   .brandtxt span { color: #E8B94F; margin-left: 6px; }
   .brandsub { position: relative; margin-top: 7px; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: rgba(255,255,255,.75); }
+  /* ===== Foydalanuvchi dizayni: oltin chiziqli banner ===== */
+  header#hdr { position: relative; margin: 10px 10px 4px; padding: 0 12px 14px; border-radius: 22px; overflow: hidden;
+    background: #0e0f11; border: 1px solid rgba(232,185,79,.16); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  header#hdr::before, header#hdr::after { content: ""; position: absolute; bottom: -78px; width: 230px; height: 130px; border-radius: 50%;
+    border-top: 2px solid rgba(240,190,90,.85); box-shadow: 0 -6px 22px -4px rgba(232,185,79,.45); pointer-events: none; }
+  header#hdr::before { left: -120px; transform: rotate(28deg); }
+  header#hdr::after { right: -120px; transform: rotate(-28deg); }
+  #hdr .hero { margin: 0 -12px; height: 104px; padding: 26px 14px 0;
+    background: linear-gradient(90deg, #0e0f11 0%, rgba(14,15,17,.97) 42%, rgba(14,15,17,.25) 68%, rgba(14,15,17,.55) 100%),
+      linear-gradient(0deg, #0e0f11 0%, rgba(14,15,17,0) 45%), url("hero.jpg") 70% 42% / auto 150% no-repeat, #0e0f11; }
+  .brand { padding: 2px 0 0 76px; }
+  .brandmark { left: 0; height: 52px; }
+  .brandline { position: absolute; left: 63px; top: 4px; bottom: 2px; width: 1px; background: rgba(255,255,255,.28); }
+  .brandtxt { font-family: Montserrat, sans-serif; font-weight: 700; font-size: 25px; letter-spacing: 2.5px; text-shadow: none; }
+  .brandtxt span { color: #E9B44C; margin-left: 4px; }
+  .brandsub { margin-top: 8px; font-family: Montserrat, sans-serif; font-weight: 600; font-size: 13px; letter-spacing: .2px; text-transform: none; color: #F1F1F1; }
+  #hdr .langsw { top: 18px; background: rgba(14,15,17,.85); border: 1px solid rgba(232,185,79,.35); }
+  #hdr .langsw button { color: #D9D9D9; }
+  #hdr .langsw button.on { background: linear-gradient(180deg, #F0C065, #D9A13C) !important; color: #141414 !important; }
+  #hdr .filters { position: relative; z-index: 1; padding-top: 12px; gap: 7px; grid-template-columns: 1fr 1fr 1fr 44px !important; }
+  #hdr .filters .sel { height: 42px; border-radius: 21px; border: 1px solid rgba(232,185,79,.75); background: rgba(14,15,17,.7);
+    padding-left: 11px !important; gap: 6px; }
+  #hdr .filters .sel > svg { display: block !important; width: 17px; height: 17px; color: #fff; stroke: #fff; }
+  #hdr .filters select { padding: 0 20px 0 2px !important; font-weight: 600; font-size: clamp(12px, 3.4vw, 14px) !important; }
+  #hdr .sel::after { border-color: #fff; }
+  #hdr .sel.on { border-color: #F0C065; box-shadow: 0 0 0 2px rgba(232,185,79,.2); }
+  #hdr .sortbtn { width: 44px; height: 42px; border-radius: 14px; border: 1px solid rgba(232,185,79,.75); background: rgba(14,15,17,.7); }
+  #hdr .sortbtn.on { color: #F0C065; border-color: #F0C065; }
+  #hdr .sortbtn.on::after { background: #F0C065; }
+  @media (max-width: 370px) { #hdr .filters .sel > svg { display: none !important; } }
+  #hdr .filters { gap: 6px; grid-template-columns: 1fr 1fr 1fr 40px !important; }
+  #hdr .filters .sel { padding-left: 10px !important; gap: 5px; }
+  #hdr .filters .sel > svg { width: 15px; height: 15px; }
+  #hdr .filters select { padding: 0 17px 0 0 !important; font-size: 13px !important; text-overflow: clip; }
+  #hdr .sel::after { right: 9px; width: 6px; height: 6px; }
+  #hdr .sortbtn { width: 40px; }
+  header#hdr::before, header#hdr::after { bottom: -96px; width: 170px; height: 120px; }
+  header#hdr::before { left: -96px; transform: rotate(32deg); }
+  header#hdr::after { right: -96px; transform: rotate(-32deg); }
+  #hdr .hero { background: linear-gradient(90deg, #0e0f11 0%, rgba(14,15,17,.97) 40%, rgba(14,15,17,.2) 70%, rgba(14,15,17,.35) 100%),
+      linear-gradient(0deg, #0e0f11 0%, rgba(14,15,17,0) 45%), url("hero.jpg") right 40% / cover no-repeat, #0e0f11; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&family=Playfair+Display:wght@700&family=Cinzel:wght@600;700&family=Raleway:wght@500;800&family=Cormorant+Garamond:wght@700&family=Josefin+Sans:wght@600;700&display=swap">
 </head>
@@ -658,7 +699,7 @@
 <header id="hdr">
   <div class="hero" id="hero">
     <div class="brandbox">
-      <div class="brand"><img class="brandmark" src="logo-mark.png" alt=""><div class="brandtxt">DACHA<span>LUX</span></div><div class="brandsub">Barcha dachalar bir joyda</div></div>
+      <div class="brand"><img class="brandmark" src="logo-mark.png" alt=""><i class="brandline"></i><div class="brandtxt">DACHA<span>LUX</span></div><div class="brandsub">Barcha dachalar bir joyda</div></div>
     </div>
     <button id="adminBtn" class="adminbtn hidden" type="button"></button>
     <div class="langsw" id="langSw"><button type="button" data-l="uz">UZ</button><button type="button" data-l="ru">RU</button></div>
@@ -674,7 +715,7 @@
       <label class="sel" id="selArea"><i data-ic="land"></i><select id="fArea">
         <option value="">Maydon</option><option value="0-4">4 sotixgacha</option><option value="4-6">4–6 sotix</option>
         <option value="6-10">6–10 sotix</option><option value="10-20">10–20 sotix</option><option value="20-">20+ sotix</option></select></label>
-      <label class="sel"><i data-ic="coins"></i><select id="fPrice">
+      <label class="sel"><i data-ic="stack"></i><select id="fPrice">
         <option value="">Narx</option><option value="0-1000000">1 mln gacha</option><option value="1000000-2000000">1–2 mln</option>
         <option value="2000000-3000000">2–3 mln</option><option value="3000000-5000000">3–5 mln</option><option value="5000000-">5 mln+</option></select></label>
       <label class="sel" id="selCap"><i data-ic="bed"></i><select id="fCap">
@@ -925,6 +966,7 @@ const LC = {
   store: '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2 2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/>',
   "map-pin": '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
   sliders: '<path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/>',
+  stack: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/>',
   coins: '<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
   "arrow-up-down": '<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',
   heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
