@@ -756,6 +756,31 @@
   .card .spx .loc2 > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .card .spx .loc2 { overflow: hidden; }
   .card .spx .loc2 > span { display: block; flex: 1 1 auto; min-width: 0; }
+  /* karta pastki qismi: sana + narx bir qatorda */
+  .card .spx { gap: 0 !important; }
+  .card .spx > span + span { margin-left: 10px; padding-left: 10px; border-left: 1px solid rgba(255,255,255,.22); }
+  .card .gline { display: block; height: 1px; margin: 2px 0; background: linear-gradient(90deg, #E9B44C 0%, rgba(233,180,76,.7) 70%, rgba(233,180,76,0) 100%); }
+  .card .bot { display: flex; align-items: center; gap: 6px; }
+  .card .bot .pdue { flex: 1 1 auto; min-width: 0; color: #fff; font-weight: 500; font-size: 11.5px; white-space: nowrap; overflow: hidden; }
+  .card .bot .pdue .lc { color: #F0C065; flex: none; }
+  .card .bot > span:empty { flex: 1 1 auto; }
+  .card .bot .price { flex: 0 0 auto; font-size: 13px !important; padding: 4px 10px; }
+  .card .bot .price.ask { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px !important;
+    padding: 5px 10px; border: 1.5px solid #E9B44C; color: #F0C065 !important; }
+  .card .bot .price.ask .lc { width: 16px; height: 16px; }
+  .card .go { width: 28px; height: 28px; }
+  .card { grid-template-columns: 33% 1fr !important; }
+  .card .ph { aspect-ratio: 1 / 1.02 !important; }
+  .card .bot { gap: 5px; }
+  .card .bot .pdue { gap: 4px; font-size: 11px; }
+  .card .bot .pdue .lc { width: 13px; height: 13px; }
+  .card .bot .price { font-size: 12.5px !important; padding: 4px 9px; }
+  .card .bot { gap: 4px; }
+  .card .bot .price { font-size: 12px !important; padding: 4px 8px; }
+  .card .bot .pdue { font-size: 11.5px; }
+  .card .go { width: 26px; height: 26px; }
+  .card .go .lc { width: 14px; height: 14px; }
+  .card .body { padding-left: 9px !important; padding-right: 4px !important; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&family=Playfair+Display:wght@700&family=Cinzel:wght@600;700&family=Raleway:wght@500;800&family=Cormorant+Garamond:wght@700&family=Josefin+Sans:wght@600;700&family=Open+Sans:wght@500;600&family=Felipa&family=Cormorant+Garamond:ital,wght@1,600&family=Great+Vibes&display=swap">
 </head>
@@ -939,7 +964,7 @@ const RU = {
   // interfeys
   "Dacha ijarasi": "Аренда дач", "Barcha dachalar bir joyda": "Все дачи в одном месте", Hudud: "Район", Xonalar: "Комнаты", "1 xona": "1 комната", "2 xona": "2 комнаты",
   "3 xona": "3 комнаты", "4+ xona": "4+ комнат", Maydon: "Площадь", "4 sotixgacha": "до 4 соток", "4–6 sotix": "4–6 соток",
-  "6–10 sotix": "6–10 соток", "10–20 sotix": "10–20 соток", "20+ sotix": "20+ соток", "Narx (ish kuni)": "Цена (будни)", "Narxni so'rang": "Уточните цену", Narx: "Цена", "10 kishigacha": "до 10 чел.", "10–20 kishi": "10–20 чел.", "20–30 kishi": "20–30 чел.", "30–50 kishi": "30–50 чел.", "50+ kishi": "50+ чел.", "1 mln gacha": "до 1 млн", "1–2 mln": "1–2 млн", "2–3 mln": "2–3 млн",
+  "6–10 sotix": "6–10 соток", "10–20 sotix": "10–20 соток", "20+ sotix": "20+ соток", "Narx (ish kuni)": "Цена (будни)", "Narxni so'rang": "Уточните цену", "Narx so'rov bo'yicha": "Цена по запросу", Narx: "Цена", "10 kishigacha": "до 10 чел.", "10–20 kishi": "10–20 чел.", "20–30 kishi": "20–30 чел.", "30–50 kishi": "30–50 чел.", "50+ kishi": "50+ чел.", "1 mln gacha": "до 1 млн", "1–2 mln": "1–2 млн", "2–3 mln": "2–3 млн",
   "3–5 mln": "3–5 млн", "5 mln+": "5 млн+", "Ish kuni": "Будни", "Dam olish kuni": "Выходные", "Sig'imi": "Вместимость", Zallar: "Залы",
   "♡ Saqlangan e'lonlar": "♡ Избранное", "Yangilari avval": "Сначала новые", "Arzonroq avval": "Сначала дешевле",
   "Qimmatroq avval": "Сначала дороже", "Yuklanmoqda…": "Загрузка…", "📞 Biz bilan bog'lanish": "📞 Связаться с нами",
@@ -1032,6 +1057,7 @@ const LC = {
   store: '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2 2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/>',
   "map-pin": '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
   sliders: '<path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/>',
+  chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M8 12h.01"/><path d="M12 12h.01"/><path d="M16 12h.01"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   stack: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/>',
@@ -1117,8 +1143,11 @@ const priceExpired = (e) => { if (!e.narx_muddati) return false; const d = new D
 const dueTxt = (e) => {
   if (!e.narx_muddati || priceExpired(e)) return "";
   const d = new Date(e.narx_muddati + "T00:00:00");
-  return LANG === "ru" ? `до ${d.getDate()} ${OYLAR_RU[d.getMonth()]}` : `${d.getDate()}-${OYLAR[d.getMonth()]}gacha`;
+  const dm = String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0");
+  return LANG === "ru" ? `до ${dm}` : `${dm} gacha`; // qisqa: telefonda narx bilan bir qatorga sig'adi
 };
+// narx yo'q yoki muddati o'tgan: "Narx so'rov bo'yicha"
+const noPrice = (e) => (e.narx_ish_kuni == null && e.narx_dam_olish == null) || priceExpired(e);
 const priceRows = (e) => [["Ish kuni", e.narx_ish_kuni], ["Dam olish kuni", e.narx_dam_olish]].filter(([, v]) => v != null);
 const money = (n, cur) => n == null ? t("Narx kelishiladi") :
   (cur === "UZS" ? Number(n).toLocaleString("en-US").replace(/,/g, " ") + (LANG === "ru" ? " сум" : " so'm") : "$ " + Number(n).toLocaleString("en-US").replace(/,/g, " "));
@@ -1419,8 +1448,10 @@ function renderList() {
 
         <div class="ttl">${esc(cardTitle(e))}</div>
         <div class="spx">${cardSpecs(e)}${loc ? `<span class="loc2">${I("map-pin")}<span>${esc(loc)}</span></span>` : ""}</div>
-        <div class="bot"><span class="price${priceExpired(e) ? " ask" : ""}">${esc(priceExpired(e) ? t("Narxni so'rang") : priceTxt(e))}</span><span class="go">${I("chevron-right")}</span></div>
-        ${dueTxt(e) ? `<div class="pdue">${I("calendar")}${esc(dueTxt(e))}</div>` : ""}
+        <i class="gline"></i>
+        <div class="bot">${noPrice(e)
+          ? `<span class="price ask">${I("chat")}${esc(t("Narx so'rov bo'yicha"))}</span>`
+          : `${dueTxt(e) ? `<span class="pdue">${I("calendar")}${esc(dueTxt(e))}</span>` : `<span></span>`}<span class="price">${esc(priceTxt(e))}</span>`}<span class="go">${I("chevron-right")}</span></div>
       </div>
     </div>`;
   }).join("");
