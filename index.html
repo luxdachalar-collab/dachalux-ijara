@@ -642,6 +642,14 @@
   .dsheet .box { background: #1A1C1F; }
   .badge, .nph, .gcount, .gmain .gc, .gmain .gx { background: rgba(20,21,24,.75); }
   .kv .r, .kv.full { border-color: rgba(46,49,54,.8); }
+  /* ===== Logo: DACHA LUX yozuvi, orqasida xira LD belgisi ===== */
+  .brand { position: relative; display: inline-block; padding: 8px 0 0 4px; }
+  .brandmark { position: absolute; left: 50%; top: 50%; height: 112px; width: auto; transform: translate(-50%, -50%); opacity: .16; pointer-events: none; }
+  .hero { padding-top: 34px; height: 136px; }
+  .brandtxt { position: relative; font-family: Montserrat, -apple-system, sans-serif; font-weight: 800; font-size: 34px; letter-spacing: 2px;
+    line-height: 1; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.55); }
+  .brandtxt span { color: #E8B94F; margin-left: 6px; }
+  .brandsub { position: relative; margin-top: 8px; font-size: 13px; letter-spacing: 3px; text-transform: uppercase; color: rgba(255,255,255,.75); }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap">
 </head>
@@ -650,7 +658,7 @@
 <header id="hdr">
   <div class="hero" id="hero">
     <div class="brandbox">
-      <img class="logoimg" src="logo.png" alt="DACHA.LUX">
+      <div class="brand"><img class="brandmark" src="logo-mark.png" alt=""><div class="brandtxt">DACHA<span>LUX</span></div><div class="brandsub">Dacha ijarasi</div></div>
     </div>
     <button id="adminBtn" class="adminbtn hidden" type="button"></button>
     <div class="langsw" id="langSw"><button type="button" data-l="uz">UZ</button><button type="button" data-l="ru">RU</button></div>
