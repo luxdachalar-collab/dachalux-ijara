@@ -743,6 +743,9 @@
   .brandsub { font-family: "Cormorant Garamond", serif; font-style: italic; font-weight: 600; font-size: 15px; letter-spacing: .2px; }
   .brandtxt { letter-spacing: -.3px; }
   .brandsub { font-size: 13px; color: rgba(230,230,230,.6); margin-top: 4px; }
+  .card .pdue { display: inline-flex; align-items: center; gap: 5px; color: #F0C065; font-size: 12px; font-weight: 600; }
+  .card .pdue .lc { width: 14px; height: 14px; }
+  .card .price.ask { background: transparent; color: #F0C065 !important; border: 1px solid rgba(232,185,79,.6); box-shadow: none; font-size: 14px !important; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&family=Playfair+Display:wght@700&family=Cinzel:wght@600;700&family=Raleway:wght@500;800&family=Cormorant+Garamond:wght@700&family=Josefin+Sans:wght@600;700&family=Open+Sans:wght@500;600&family=Felipa&family=Cormorant+Garamond:ital,wght@1,600&family=Great+Vibes&display=swap">
 </head>
@@ -831,6 +834,7 @@
         <label class="f"><span>💰 Ish kuni narxi (1 sutka)</span><input class="in" name="narx_ish_kuni" type="number" inputmode="numeric" placeholder="2000000"></label>
         <label class="f"><span>💰 Dam olish kuni narxi</span><input class="in" name="narx_dam_olish" type="number" inputmode="numeric" placeholder="3000000"></label>
       </div>
+      <label class="f"><span>📅 Narx qaysi sanagacha amal qiladi</span><input class="in" name="narx_muddati" type="date"></label>
       <div class="two">
         <label class="f"><span>Valyuta</span><select class="in" name="valyuta"><option value="UZS">so'm</option><option value="USD">$ (dollar)</option></select></label>
         <label class="f"><span>👥 Sig'imi (necha kishi)</span><input class="in" name="sigim" placeholder="20-25"></label>
@@ -925,7 +929,7 @@ const RU = {
   // interfeys
   "Dacha ijarasi": "Аренда дач", "Barcha dachalar bir joyda": "Все дачи в одном месте", Hudud: "Район", Xonalar: "Комнаты", "1 xona": "1 комната", "2 xona": "2 комнаты",
   "3 xona": "3 комнаты", "4+ xona": "4+ комнат", Maydon: "Площадь", "4 sotixgacha": "до 4 соток", "4–6 sotix": "4–6 соток",
-  "6–10 sotix": "6–10 соток", "10–20 sotix": "10–20 соток", "20+ sotix": "20+ соток", "Narx (ish kuni)": "Цена (будни)", Narx: "Цена", "10 kishigacha": "до 10 чел.", "10–20 kishi": "10–20 чел.", "20–30 kishi": "20–30 чел.", "30–50 kishi": "30–50 чел.", "50+ kishi": "50+ чел.", "1 mln gacha": "до 1 млн", "1–2 mln": "1–2 млн", "2–3 mln": "2–3 млн",
+  "6–10 sotix": "6–10 соток", "10–20 sotix": "10–20 соток", "20+ sotix": "20+ соток", "Narx (ish kuni)": "Цена (будни)", "Narxni so'rang": "Уточните цену", Narx: "Цена", "10 kishigacha": "до 10 чел.", "10–20 kishi": "10–20 чел.", "20–30 kishi": "20–30 чел.", "30–50 kishi": "30–50 чел.", "50+ kishi": "50+ чел.", "1 mln gacha": "до 1 млн", "1–2 mln": "1–2 млн", "2–3 mln": "2–3 млн",
   "3–5 mln": "3–5 млн", "5 mln+": "5 млн+", "Ish kuni": "Будни", "Dam olish kuni": "Выходные", "Sig'imi": "Вместимость", Zallar: "Залы",
   "♡ Saqlangan e'lonlar": "♡ Избранное", "Yangilari avval": "Сначала новые", "Arzonroq avval": "Сначала дешевле",
   "Qimmatroq avval": "Сначала дороже", "Yuklanmoqda…": "Загрузка…", "📞 Biz bilan bog'lanish": "📞 Связаться с нами",
@@ -1018,6 +1022,7 @@ const LC = {
   store: '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2 2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/>',
   "map-pin": '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
   sliders: '<path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   stack: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/>',
   coins: '<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
@@ -1094,6 +1099,15 @@ const priceTxt = (e) => {
   if (a == null && b == null) return t("Narx kelishiladi");
   if (a != null && b != null) return `${money(a, e.valyuta)} / ${money(b, e.valyuta)}`;
   return money(a ?? b, e.valyuta);
+};
+// Narx muddati: "15-dekabrgacha"; muddat o'tsa narx o'rniga "Narxni so'rang"
+const OYLAR = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
+const OYLAR_RU = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+const priceExpired = (e) => { if (!e.narx_muddati) return false; const d = new Date(e.narx_muddati + "T23:59:59"); return d < new Date(); };
+const dueTxt = (e) => {
+  if (!e.narx_muddati || priceExpired(e)) return "";
+  const d = new Date(e.narx_muddati + "T00:00:00");
+  return LANG === "ru" ? `до ${d.getDate()} ${OYLAR_RU[d.getMonth()]}` : `${d.getDate()}-${OYLAR[d.getMonth()]}gacha`;
 };
 const priceRows = (e) => [["Ish kuni", e.narx_ish_kuni], ["Dam olish kuni", e.narx_dam_olish]].filter(([, v]) => v != null);
 const money = (n, cur) => n == null ? t("Narx kelishiladi") :
@@ -1395,7 +1409,8 @@ function renderList() {
         <div class="top"><span class="gbadge">${esc(t(e.turi))}</span>${loc ? `<span class="loc">${I("map-pin")}<span>${esc(loc)}</span></span>` : ""}</div>
         <div class="ttl">${esc(cardTitle(e))}</div>
         <div class="spx">${cardSpecs(e)}</div>
-        <div class="bot"><span class="price">${esc(priceTxt(e))}</span><span class="go">${I("chevron-right")}</span></div>
+        <div class="bot"><span class="price${priceExpired(e) ? " ask" : ""}">${esc(priceExpired(e) ? t("Narxni so'rang") : priceTxt(e))}</span><span class="go">${I("chevron-right")}</span></div>
+        ${dueTxt(e) ? `<div class="pdue">${I("calendar")}${esc(dueTxt(e))}</div>` : ""}
       </div>
     </div>`;
   }).join("");
@@ -2053,7 +2068,7 @@ function startEdit(e) {
   curType = "Dacha";
   const form = $("#form");
   const set = (name, v) => { const el = form.elements[name]; if (el) el.value = v == null ? "" : String(v).replace(/\.0+$/, ""); };
-  ["hudud", "manzil", "moljal", "narx_ish_kuni", "narx_dam_olish", "sigim", "dacha_kodi", "egasi_tel", "izoh", "valyuta", "xonalar", "yotoqxona", "mehmonxona", "maydon", "umumiy_maydon",
+  ["hudud", "manzil", "moljal", "narx_ish_kuni", "narx_dam_olish", "narx_muddati", "sigim", "dacha_kodi", "egasi_tel", "izoh", "valyuta", "xonalar", "yotoqxona", "mehmonxona", "maydon", "umumiy_maydon",
     "eni", "uzunasi", "qavat", "qavatlar_soni", "basseyn_ochiq", "basseyn_yopiq", "kompyuter", "tavsif", "telefon", "nomi", "sanuzel"].forEach((k) => set(k, e[k]));
   form.elements.telefon.value = phoneMask(e.telefon);
   if (!e.valyuta) set("valyuta", "USD");
