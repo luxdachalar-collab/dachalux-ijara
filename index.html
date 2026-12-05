@@ -789,6 +789,11 @@
   .card { grid-template-columns: 38% 1fr !important; align-items: center; }
   .card .ph { aspect-ratio: 4 / 3 !important; }
   .card .body { padding-right: 6px !important; }
+  /* to'liq sana sig'ishi uchun */
+  .card { grid-template-columns: 35% 1fr !important; }
+  .card .bot .pdue { font-size: 11px; gap: 3px; }
+  .card .bot .price, .card .bot .price.ask { font-size: 11.5px !important; padding: 4px 8px; }
+  .card .bot .price.ask .lc { width: 13px; height: 13px; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&family=Playfair+Display:wght@700&family=Cinzel:wght@600;700&family=Raleway:wght@500;800&family=Cormorant+Garamond:wght@700&family=Josefin+Sans:wght@600;700&family=Open+Sans:wght@500;600&family=Felipa&family=Cormorant+Garamond:ital,wght@1,600&family=Great+Vibes&display=swap">
 </head>
@@ -1152,7 +1157,7 @@ const dueTxt = (e) => {
   if (!e.narx_muddati || priceExpired(e)) return "";
   const d = new Date(e.narx_muddati + "T00:00:00");
   const dm = String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0");
-  return LANG === "ru" ? `до ${dm}` : `${dm} gacha`; // qisqa: telefonda narx bilan bir qatorga sig'adi
+  return LANG === "ru" ? `до ${d.getDate()} ${OYLAR_RU[d.getMonth()]}` : `${d.getDate()}-${OYLAR[d.getMonth()]}gacha`;
 };
 // narx yo'q yoki muddati o'tgan: "Narx so'rov bo'yicha"
 const noPrice = (e) => (e.narx_ish_kuni == null && e.narx_dam_olish == null) || priceExpired(e);
@@ -1458,7 +1463,7 @@ function renderList() {
         <div class="spx">${cardSpecs(e)}${loc ? `<span class="loc2">${I("map-pin")}<span>${esc(loc)}</span></span>` : ""}</div>
         <i class="gline"></i>
         <div class="bot">${noPrice(e)
-          ? `<span class="price ask">${I("chat")}${esc(t("Narx so'rov bo'yicha"))}</span>`
+          ? `<span></span><span class="price ask">${I("chat")}${esc(t("Narx so'rov bo'yicha"))}</span>`
           : `${dueTxt(e) ? `<span class="pdue">${I("calendar")}${esc(dueTxt(e))}</span>` : `<span></span>`}<span class="price">${esc(priceTxt(e))}</span>`}<span class="go">${I("chevron-right")}</span></div>
       </div>
     </div>`;
