@@ -851,20 +851,14 @@
   #hdr .hero::before { z-index: 0 !important; }
   .hdrdeco { z-index: 1 !important; }
   #hdr .brand, #hdr .langsw, #hdr .adminbtn, #hdr #catalogFilters { z-index: 2 !important; }
-  #hdr .hero::before { left: 44% !important; right: 6% !important; opacity: 1; }
-  #hdr .hero::before { left: 38% !important; right: 0 !important; top: 0 !important; bottom: -24px !important;
-    background-size: auto 100% !important; background-position: 75% 0 !important;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 28%, #000 88%, transparent 100%), linear-gradient(180deg, #000 0%, #000 60%, transparent 100%) !important;
-    mask-image: linear-gradient(90deg, transparent 0%, #000 28%, #000 88%, transparent 100%), linear-gradient(180deg, #000 0%, #000 60%, transparent 100%) !important; }
-  #hdr .hero::before { background-position: -62px 0 !important; }
-  #hdr .hero::before { background-position: 0 0 !important; left: 30% !important; right: 12% !important;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 30%, #000 70%, transparent 100%), linear-gradient(180deg, #000 0%, #000 60%, transparent 100%) !important;
-    mask-image: linear-gradient(90deg, transparent 0%, #000 30%, #000 70%, transparent 100%), linear-gradient(180deg, #000 0%, #000 60%, transparent 100%) !important;
-    background-size: cover !important; }
-  #hdr .hero::before { background-position: -57px 0 !important; }
-  #hdr .hero::before { right: 22% !important;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 30%, #000 75%, transparent 100%), linear-gradient(180deg, #000 0%, #000 60%, transparent 100%) !important;
-    mask-image: linear-gradient(90deg, transparent 0%, #000 30%, #000 75%, transparent 100%), linear-gradient(180deg, #000 0%, #000 60%, transparent 100%) !important; }
+  .hdrdeco path { stroke-width: 2; }
+  .hdrdeco { z-index: 3 !important; }
+  /* tog' rasmi: o'ng-yuqori qismda, chapga va pastga xiralashadi */
+  #hdr .hero::before { left: 34% !important; right: 0 !important; top: 0 !important; bottom: -30px !important; opacity: 1;
+    background: url("mountain.jpg?v=2") 40% 30% / cover no-repeat !important; border-top-right-radius: 18px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 32%, #000 72%, rgba(0,0,0,.35) 100%), linear-gradient(180deg, #000 0%, #000 50%, transparent 92%) !important;
+    mask-image: linear-gradient(90deg, transparent 0%, #000 32%, #000 72%, rgba(0,0,0,.35) 100%), linear-gradient(180deg, #000 0%, #000 50%, transparent 92%) !important;
+    -webkit-mask-composite: source-in; mask-composite: intersect; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Open+Sans:wght@500;600&family=Cormorant+Garamond:ital,wght@1,600&display=swap">
 </head>
@@ -873,11 +867,11 @@
 <header id="hdr">
   <svg class="hdrdeco" viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">
       <defs>
-        <linearGradient id="gsw" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6CF7A" stop-opacity=".1"/><stop offset=".35" stop-color="#F0C065"/><stop offset="1" stop-color="#E9B44C" stop-opacity="0"/></linearGradient>
+        <linearGradient id="gsw" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6CF7A" stop-opacity=".9"/><stop offset=".45" stop-color="#F0C065"/><stop offset="1" stop-color="#E9B44C" stop-opacity="0"/></linearGradient>
         <linearGradient id="gbl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F0C065"/><stop offset=".6" stop-color="#E9B44C" stop-opacity=".5"/><stop offset="1" stop-color="#E9B44C" stop-opacity="0"/></linearGradient>
         <linearGradient id="gbr" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#F0C065"/><stop offset="1" stop-color="#E9B44C" stop-opacity="0"/></linearGradient>
       </defs>
-      <path d="M398 3 C 375 30, 330 52, 285 60" stroke="url(#gsw)" />
+      <path d="M398 4 C 399 52, 392 66, 352 68 C 310 70, 255 67, 210 63" stroke="url(#gsw)" />
       <path d="M1 62 C 12 88, 60 98, 190 99" stroke="url(#gbl)" />
       <path d="M399 70 C 394 90, 370 98, 320 99" stroke="url(#gbr)" />
     </svg>
