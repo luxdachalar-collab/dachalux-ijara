@@ -873,16 +873,10 @@
       </div>
 
       <div class="f hidden"><span>Turi *</span><div class="seg" id="segType"></div></div>
-      <div class="two">
-        <label class="f"><span>Dacha nomi</span><input class="in" name="nomi" maxlength="60" placeholder="Masalan: RESTO"></label>
-        <label class="f"><span>Dacha kodi</span><input class="in" name="dacha_kodi" maxlength="30" placeholder="RESTO"></label>
-      </div>
+      <label class="f"><span>Dacha nomi</span><input class="in" name="nomi" maxlength="60" placeholder="Masalan: RESTO"></label>
 
       <label class="f"><span>Hudud *</span><select class="in" name="hudud" id="hudud" required></select></label>
-      <div class="two">
-        <label class="f"><span>Manzil</span><input class="in" name="manzil" placeholder="Ko'cha, uy raqami"></label>
-        <label class="f"><span>Mo'ljal</span><input class="in" name="moljal" placeholder="Korzinka yonida"></label>
-      </div>
+      <label class="f"><span>Mo'ljal</span><input class="in" name="moljal" placeholder="Korzinka yonida"></label>
       <div class="two">
         <label class="f"><span>💰 Ish kuni narxi (1 sutka)</span><input class="in" name="narx_ish_kuni" type="number" inputmode="numeric" placeholder="2000000"></label>
         <label class="f"><span>💰 Dam olish kuni narxi</span><input class="in" name="narx_dam_olish" type="number" inputmode="numeric" placeholder="3000000"></label>
@@ -914,7 +908,7 @@
         <label class="f" id="floorField"><span>Qavat</span><input class="in" name="qavat" type="number" inputmode="numeric" placeholder="3"></label>
         <label class="f" id="floorsField"><span>Qavatlar soni</span><input class="in" name="qavatlar_soni" type="number" inputmode="numeric" placeholder="9"></label>
       </div>
-      <div class="f"><span>Kommunikatsiya</span><div class="tags" data-name="kommunikatsiya" data-set="sharoitlar" data-multi="1"></div></div>
+      <div class="f hidden"><span>Kommunikatsiya</span><div class="tags" data-name="kommunikatsiya" data-set="sharoitlar" data-multi="1"></div></div>
       <div class="f"><span>Sharoitlari</span><div class="tags" data-name="sharoitlar" data-multi="1"></div></div>
       <div class="two" id="poolRow">
         <label class="f" id="poolOpen"><span>🏊🏻‍♂️ Ochiq basseyn o'lchami</span><input class="in" name="basseyn_ochiq" placeholder="6×12 m"></label>
@@ -923,13 +917,13 @@
       <label class="f hidden" id="pcField"><span>🖥 Kompyuterlar soni</span><input class="in" name="kompyuter" type="number" inputmode="numeric" min="1" max="999" placeholder="10"></label>
       <div class="f hidden" id="isitishField"><span>Isitish tizimi</span><div class="tags" data-name="isitish" data-multi="1"></div></div>
       <div class="f hidden" id="remontField"><span>Remonti</span><div class="tags" data-name="remont"></div></div>
-      <div class="f"><span>Atrofida</span><div class="tags" data-name="atrofida" data-multi="1"></div></div>
+      <div class="f hidden"><span>Atrofida</span><div class="tags" data-name="atrofida" data-multi="1"></div></div>
       <label class="f"><span>Tavsif</span><textarea class="in" name="tavsif" placeholder="Ta'mir, hujjatlar, jihozlar, qulayliklar…"></textarea></label>
       <label class="f"><span>📞 DachaLux raqami (e'londa hammaga ko'rinadi)</span><input class="in" name="telefon" type="tel" inputmode="numeric" value="+998" placeholder="+998(90)-123-45-67"></label><div class="note hidden" id="telErr" style="color:#ff6b6b">Raqam to'liq emas: +998 dan keyin 9 ta raqam bo'lishi kerak</div>
       <label class="f"><span>🔒 Egasining raqami (faqat admin ko'radi)</span><input class="in" name="egasi_tel" type="tel" inputmode="tel" placeholder="+998(90)-123-45-67"></label>
-      <label class="f"><span>🔒 Ichki izoh (faqat admin ko'radi)</span><textarea class="in" name="izoh" placeholder="Egasi bilan kelishuv, eslatmalar…"></textarea></label>
+      <label class="f hidden"><span>🔒 Ichki izoh (faqat admin ko'radi)</span><textarea class="in" name="izoh" placeholder="Egasi bilan kelishuv, eslatmalar…"></textarea></label>
       <div class="f"><span>Qayerga joylansin</span><div class="tags" data-name="platformalar" data-multi="1"></div>
-        <div class="note">Telegram botda har doim chiqadi. Instagram va Facebook — DachaLux sahifasi ulangandan keyin avtomatik joylanadi.</div></div>
+        <div class="note">Telegram botda har doim chiqadi. Instagram va Facebook — DachaLux sahifasi ulangandan keyin avtomatik joylanadi. OLX — belgi sifatida saqlanadi, e'lonni OLX'ga o'zingiz joylaysiz.</div></div>
       <button type="submit" class="fallback-btn" id="submitFallback">E'lonni joylash</button>
     </form>
 
@@ -969,7 +963,7 @@ const LANG = (() => {
 const RU = {
   // turlar va hududlar
   Kvartira: "Квартира", Hovli: "Дом", Dacha: "Дача", Yer: "Участок", Noturar: "Нежилое",
-  "Bo'stonliq tumani": "Бостанлыкский район", "Xo'jakent": "Ходжикент", Humson: "Хумсан", Chorvoq: "Чарвак", Beshtut: "Бештут",
+  "Bo'stonliq tumani": "Бостанлыкский район", "Xo'jakent": "Ходжикент", Bochka: "Бочка", Humson: "Хумсан", Chorvoq: "Чарвак", Beshtut: "Бештут",
   Qoronqul: "Каранкуль", "G'azalkent": "Газалкент", Yusufxona: "Юсуфхона", Sijjak: "Сиджак",
   // sharoitlar
   Gaz: "Газ", Svet: "Свет", Suv: "Вода", Kanalizatsiya: "Канализация", Mebel: "Мебель", Parking: "Парковка", Lift: "Лифт",
@@ -1022,7 +1016,7 @@ const TAGS = {
   isitish: ["Gaz", "Svet", "Ko'mir kotel", "Teplovoy nasos", "Moyli kotel"],
   remont: ["Karobka holatda", "O'rta remont", "Yevro remont"],
   atrofida: ["Maktab", "Bog'cha", "Magazin", "Kafe", "Restoran", "Dorixona", "Aylanma yo'l"],
-  platformalar: ["Instagram", "Facebook"],
+  platformalar: ["Instagram", "Facebook", "OLX"],
 };
 const MAX_PHOTOS = 20;
 const BASE = ["Gaz", "Svet", "Suv", "Kanalizatsiya"];
@@ -1141,7 +1135,7 @@ function hydrateIcons(root = document) {
 const em = (x) => (EMO[x] ? EMO[x] + " " : "") + t(x);
 const emA = (x) => (EMO[x] ? EMO[x] + " " : "") + x;
 const REGIONS = {
-  "Bo'stonliq tumani": ["Xo'jakent", "Humson", "Chorvoq", "Beshtut", "Qoronqul", "G'azalkent", "Yusufxona", "Sijjak"],
+  "Bo'stonliq tumani": ["Bochka", "Humson", "Qoronqul", "Yusufxona", "Sijjak"],
 };
 
 const $ = (s, el = document) => el.querySelector(s);
