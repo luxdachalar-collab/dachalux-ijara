@@ -750,6 +750,12 @@
   @media (max-width: 360px) { .card .price { font-size: 13px !important; } }
   /* faqat dachalar: "Dacha" belgisi kerak emas */
   .card .gbadge, .dhead .tchip { display: none !important; }
+  /* nomi ostida: odam soni + hudud bir qatorda */
+  .card .spx { flex-wrap: nowrap; overflow: hidden; }
+  .card .spx .loc2 { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 4px; }
+  .card .spx .loc2 > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .spx .loc2 { overflow: hidden; }
+  .card .spx .loc2 > span { display: block; flex: 1 1 auto; min-width: 0; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&family=Playfair+Display:wght@700&family=Cinzel:wght@600;700&family=Raleway:wght@500;800&family=Cormorant+Garamond:wght@700&family=Josefin+Sans:wght@600;700&family=Open+Sans:wght@500;600&family=Felipa&family=Cormorant+Garamond:ital,wght@1,600&family=Great+Vibes&display=swap">
 </head>
@@ -1410,9 +1416,9 @@ function renderList() {
         ${n ? `<span class="nph">${I("images")}${n}</span>` : ""}
       </div>
       <div class="body">
-        <div class="top"><span class="gbadge">${esc(t(e.turi))}</span>${loc ? `<span class="loc">${I("map-pin")}<span>${esc(loc)}</span></span>` : ""}</div>
+
         <div class="ttl">${esc(cardTitle(e))}</div>
-        <div class="spx">${cardSpecs(e)}</div>
+        <div class="spx">${cardSpecs(e)}${loc ? `<span class="loc2">${I("map-pin")}<span>${esc(loc)}</span></span>` : ""}</div>
         <div class="bot"><span class="price${priceExpired(e) ? " ask" : ""}">${esc(priceExpired(e) ? t("Narxni so'rang") : priceTxt(e))}</span><span class="go">${I("chevron-right")}</span></div>
         ${dueTxt(e) ? `<div class="pdue">${I("calendar")}${esc(dueTxt(e))}</div>` : ""}
       </div>
