@@ -905,6 +905,14 @@
   /* sariq chiziqlar filtrlar orqasida */
   #hdr #catalogFilters { z-index: 7 !important; }
   #hdr .filters .sel, #hdr .sortbtn { background: rgba(8,10,14,.94) !important; }
+  /* filtrlar: telefonda kattaroq yozuv */
+  #hdr .filters .sel { height: 28px !important; border-radius: 14px !important; padding-left: 9px !important; gap: 5px !important; }
+  #hdr .filters .sel > svg { width: 15px !important; height: 15px !important; }
+  #hdr .filters select { font-size: 13.5px !important; font-weight: 600 !important; padding-right: 16px !important; }
+  #hdr .sortbtn { height: 28px !important; width: 34px !important; border-radius: 10px !important; }
+  #hdr .sortbtn .lc, #hdr .sortbtn svg { width: 15px !important; height: 15px !important; }
+  #hdr .filters { grid-template-columns: 1fr 1fr 1fr 34px !important; }
+  #hdr .sel::after { width: 5px !important; height: 5px !important; margin-top: -4px !important; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Open+Sans:wght@500;600&family=Cormorant+Garamond:ital,wght@1,600&display=swap">
 </head>
