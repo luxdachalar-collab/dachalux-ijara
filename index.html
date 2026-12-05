@@ -709,15 +709,27 @@
   .cheart, .nph, .badge { background: rgba(14,15,17,.65) !important; }
   .f.dropover { outline-color: #E9B44C; }
   @keyframes pulse { 0%, 100% { border-color: var(--sep); } 30% { border-color: #F0C065; box-shadow: 0 0 0 3px rgba(232,185,79,.25); } }
+  /* sarlavha shrifti: foydalanuvchi dizayni bilan bir xil */
+  .brandtxt { font-family: Montserrat, sans-serif; font-weight: 700; font-size: 27px; letter-spacing: 1px; color: #fff;
+    background: linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 45%, #CFCFCF 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .brandtxt span { margin-left: 0; background: linear-gradient(180deg, #F6CF7A 0%, #E9B44C 55%, #C98F2C 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  .brandsub { font-family: "Open Sans", -apple-system, sans-serif; font-weight: 500; font-size: 14.5px; letter-spacing: 0; color: #E6E6E6; margin-top: 6px; }
+  .brandline { background: linear-gradient(180deg, rgba(232,185,79,0), rgba(232,185,79,.45), rgba(232,185,79,0)); }
+  header#hdr::before, header#hdr::after { display: none; }
+  .brandtxt { font-size: 24px; }
+  .brandsub { font-size: 13.5px; }
+  #hdr .langsw { padding: 2px; }
+  #hdr .langsw button { font-size: 12px; padding: 5px 11px; }
+  #hdr .filters select { font-weight: 500; }
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&family=Playfair+Display:wght@700&family=Cinzel:wght@600;700&family=Raleway:wght@500;800&family=Cormorant+Garamond:wght@700&family=Josefin+Sans:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&family=Playfair+Display:wght@700&family=Cinzel:wght@600;700&family=Raleway:wght@500;800&family=Cormorant+Garamond:wght@700&family=Josefin+Sans:wght@600;700&family=Open+Sans:wght@500;600&display=swap">
 </head>
 <body>
 
 <header id="hdr">
   <div class="hero" id="hero">
     <div class="brandbox">
-      <div class="brand"><img class="brandmark" src="logo-mark.png" alt=""><i class="brandline"></i><div class="brandtxt">DACHA<span>LUX</span></div><div class="brandsub">Barcha dachalar bir joyda</div></div>
+      <div class="brand"><img class="brandmark" src="logo-mark.png" alt=""><i class="brandline"></i><div class="brandtxt">DACHA <span>LUX</span></div><div class="brandsub">Barcha dachalar bir joyda</div></div>
     </div>
     <button id="adminBtn" class="adminbtn hidden" type="button"></button>
     <div class="langsw" id="langSw"><button type="button" data-l="uz">UZ</button><button type="button" data-l="ru">RU</button></div>
