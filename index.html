@@ -822,6 +822,14 @@
   #hdr .sel::after { right: 8px; width: 4px; height: 4px; margin-top: -3px; border-width: 1.5px; }
   #hdr .sortbtn .lc, #hdr .sortbtn svg { width: 13px; height: 13px; }
   header#hdr { padding-bottom: 8px; }
+  /* dacha rasmi butun banner fonida, o'ng tomonda to'liq ko'rinadi */
+  #hdr { position: relative; }
+  #hdr .hero::before { left: 34% !important; right: -12px !important; top: 0 !important; bottom: -48px !important;
+    background: url("hero.jpg") 40% 30% / cover no-repeat !important; filter: saturate(.75) brightness(.95) !important;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 35%, #000 100%), linear-gradient(180deg, #000 0%, #000 70%, transparent 100%) !important;
+    mask-image: linear-gradient(90deg, transparent 0%, #000 35%, #000 100%), linear-gradient(180deg, #000 0%, #000 70%, transparent 100%) !important;
+    -webkit-mask-composite: source-in; mask-composite: intersect; }
+  #hdr .langsw, #hdr .adminbtn { background: rgba(10,11,13,.55) !important; backdrop-filter: blur(3px); }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Open+Sans:wght@500;600&family=Cormorant+Garamond:ital,wght@1,600&display=swap">
 </head>
