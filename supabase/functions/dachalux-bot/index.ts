@@ -341,7 +341,9 @@ function shareCaption(e: any, l: Lang): string {
   if (dueExpired(e)) L.push(`💰 <b>${ru ? "Цена по запросу" : "Narx so'rov bo'yicha"}</b>`);
   else {
     const due = dueTxt(e, ru);
-    for (const p of narxLines(e, ru)) L.push(`💰 <b>${esc(p)}</b>` + (due && !/kelishuv|договор|so'rov|запрос/.test(p) ? ` (${esc(due)})` : ""));
+    const ps = narxLines(e, ru);
+    for (const p of ps) L.push(`💰 <b>${esc(p)}</b>`);
+    if (due && ps.some((p) => !/kelishuv|договор|so'rov|запрос/.test(p))) L.push(`🗓 ${esc(due)}`);
   }
   L.push("");
   const row = (em: string, k: string, v: unknown) => { if (v !== null && v !== undefined && v !== "" && v !== 0) L.push(`${em} ${k}: ${esc(String(v))}`); };
@@ -368,6 +370,7 @@ function shareCaption(e: any, l: Lang): string {
       L.push(`${SH_EMOJI[t] ?? "✅"} ${esc(tr(t) + extra)}`);
     }
   }
+  L.push("", `📸 <a href="https://t.me/${BOT_USERNAME}?startapp=e${e.id}">${ru ? "Все фото" : "Barcha rasmlar"}</a>`);
   if (e.telefon) L.push("", `📞 ${esc(ph(e.telefon))}`);
   let out = L.join("\n");
   if (out.length > 1000) out = out.slice(0, 997) + "…";
