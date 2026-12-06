@@ -345,6 +345,7 @@ function shareCaption(e: any, l: Lang): string {
     for (const p of ps) L.push(`💰 <b>${esc(p)}</b>`);
     if (due && ps.some((p) => !/kelishuv|договор|so'rov|запрос/.test(p))) L.push(`🗓 ${esc(due)}`);
   }
+  L.push(`📸 <a href="https://t.me/${BOT_USERNAME}?startapp=e${e.id}">${ru ? "Все фото" : "Barcha rasmlar"}</a>`);
   L.push("");
   const row = (em: string, k: string, v: unknown) => { if (v !== null && v !== undefined && v !== "" && v !== 0) L.push(`${em} ${k}: ${esc(String(v))}`); };
   row("👥", ru ? "Вместимость" : "Sig'imi", e.sigim && `${e.sigim} ${ru ? "чел." : "kishi"}`);
@@ -370,7 +371,6 @@ function shareCaption(e: any, l: Lang): string {
       L.push(`${SH_EMOJI[t] ?? "✅"} ${esc(tr(t) + extra)}`);
     }
   }
-  L.push("", `📸 <a href="https://t.me/${BOT_USERNAME}?startapp=e${e.id}">${ru ? "Все фото" : "Barcha rasmlar"}</a>`);
   if (e.telefon) L.push("", `📞 ${esc(ph(e.telefon))}`);
   let out = L.join("\n");
   if (out.length > 1000) out = out.slice(0, 997) + "…";
