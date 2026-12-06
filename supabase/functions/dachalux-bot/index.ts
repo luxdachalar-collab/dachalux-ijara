@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "4"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "5"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -316,27 +316,96 @@ async function pageToken(): Promise<string | null> {
 
 const BASE_TAGS = ["Gaz", "Svet", "Suv", "Kanalizatsiya"];
 // Do'stga ulashish uchun qisqa post (Telegram rasm izohi 1024 belgigacha)
+const OY_UZ = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
+const OY_RU = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+const todayTash = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
+const dueExpired = (e: any) => !!e.narx_muddati && String(e.narx_muddati) < todayTash();
+const dueTxt = (e: any, ru = false) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(e.narx_muddati ?? ""));
+  if (!m || dueExpired(e)) return "";
+  const d = Number(m[3]), mo = Number(m[2]) - 1;
+  return ru ? `до ${d} ${OY_RU[mo]}` : `${d}-${OY_UZ[mo]}gacha`;
+};
+// Har bir sharoit o'z emojisi bilan; saunalar bitta qatorda
+const SH_EMOJI: Record<string, string> = {
+  "Ochiq basseyn": "🏊", "Yopiq basseyn": "🏊‍♂️", "Mangal / Barbeku": "🔥", PlayStation: "🎮", WiFi: "📶", Karaoke: "🎤",
+  Mebel: "🛋", Parking: "🚗", Bilyard: "🎱", "Stol tennisi": "🏓", "Futbol uchun maydon": "⚽️", "Mini golf": "⛳️",
+  Kompyuterlar: "💻", Tapchan: "🪑", Terassa: "🌿", "Qo'riqlash": "🛡", "Bolalar maydonchasi": "🛝", Manzara: "🏞", Lift: "🛗",
+};
 function shareCaption(e: any, l: Lang): string {
   const ru = l === "ru";
+  const tr = (x: string) => (ru ? RU_W[x] ?? x : x);
   const L: string[] = [];
   L.push(`🏡 <b>${esc(e.nomi || (ru ? "Дача" : "Dacha"))}</b>`);
-  if (e.hudud) L.push(`📍 ${esc(e.hudud)}${e.manzil ? ", " + esc(e.manzil) : ""}`);
-  for (const p of narxLines(e, ru)) L.push(`💰 <b>${esc(p)}</b>`);
+  if (e.hudud) L.push(`📍 ${esc(tr(e.hudud))}${e.manzil ? ", " + esc(e.manzil) : ""}`);
+  if (dueExpired(e)) L.push(`💰 <b>${ru ? "Цена по запросу" : "Narx so'rov bo'yicha"}</b>`);
+  else {
+    const due = dueTxt(e, ru);
+    for (const p of narxLines(e, ru)) L.push(`💰 <b>${esc(p)}</b>` + (due && !/kelishuv|договор|so'rov|запрос/.test(p) ? ` (${esc(due)})` : ""));
+  }
   L.push("");
-  const row = (k: string, v: unknown) => { if (v !== null && v !== undefined && v !== "") L.push(`▫️ ${k}: ${esc(String(v))}`); };
-  row(ru ? "Вместимость" : "Sig'imi", e.sigim && `${e.sigim} ${ru ? "чел." : "kishi"}`);
-  row(ru ? "Спальни" : "Yotoqxonalar", e.yotoqxona);
-  row(ru ? "Залы" : "Zallar", e.mehmonxona);
-  row(ru ? "Площадь" : "Maydoni", e.maydon && `${e.maydon} ${e.maydon_birlik === "sotix" ? (ru ? "сот." : "sotix") : "m²"}`);
+  const row = (em: string, k: string, v: unknown) => { if (v !== null && v !== undefined && v !== "" && v !== 0) L.push(`${em} ${k}: ${esc(String(v))}`); };
+  row("👥", ru ? "Вместимость" : "Sig'imi", e.sigim && `${e.sigim} ${ru ? "чел." : "kishi"}`);
+  row("🛏", ru ? "Спальни" : "Yotoqxonalar", e.yotoqxona);
+  row("🏠", ru ? "Залы" : "Zallar", e.mehmonxona);
+  row("📐", ru ? "Площадь" : "Maydoni", e.maydon && `${e.maydon} ${e.maydon_birlik === "sotix" ? (ru ? "сот." : "sotix") : "m²"}`);
   const sh: string[] = e.sharoitlar || [];
   const kom = sh.filter((t) => BASE_TAGS.includes(t));
   const rest = sh.filter((t) => !BASE_TAGS.includes(t));
-  if (kom.length) L.push("", "⚡️ " + esc(kom.join(", ")));
-  if (rest.length) L.push("✅ " + esc(rest.map((t) => (t === "Kompyuterlar" && e.kompyuter ? `${t} (${e.kompyuter} ${ru ? "шт." : "ta"})` : t)).join(", ")));
+  if (kom.length) L.push("", "⚡️ " + esc(kom.map(tr).join(", ")));
+  if (rest.length) {
+    L.push("");
+    const saunas = rest.filter((t) => t.startsWith("Sauna:")).map((t) => t.replace("Sauna:", "").trim());
+    let saunaDone = false;
+    for (const t of rest) {
+      if (t.startsWith("Sauna:")) {
+        if (!saunaDone) L.push(`🧖 ${ru ? "Сауна" : "Sauna"}: ` + esc(saunas.map((x) => (ru ? (x === "Turk" ? "хаммам" : x === "Fin" ? "финская" : x) : x)).join(", ")));
+        saunaDone = true;
+        continue;
+      }
+      const extra = t === "Ochiq basseyn" && e.basseyn_ochiq ? ` (${e.basseyn_ochiq})` : t === "Yopiq basseyn" && e.basseyn_yopiq ? ` (${e.basseyn_yopiq})` :
+        t === "Kompyuterlar" && e.kompyuter ? ` (${e.kompyuter} ${ru ? "шт." : "ta"})` : "";
+      L.push(`${SH_EMOJI[t] ?? "✅"} ${esc(tr(t) + extra)}`);
+    }
+  }
   if (e.telefon) L.push("", `📞 ${esc(ph(e.telefon))}`);
   let out = L.join("\n");
   if (out.length > 1000) out = out.slice(0, 997) + "…";
   return out;
+}
+// Rasmni Telegram'ga bir marta yuklab, file_id saqlanadi — ulashilgan postda rasm to'liq chiqadi
+async function photoFileId(url: string): Promise<string | null> {
+  const k = "fid:" + url;
+  const { data } = await db.from("bot_sozlamalar").select("qiymat").eq("kalit", k).maybeSingle();
+  if (data?.qiymat) return data.qiymat;
+  const chat = ADMIN_IDS[0];
+  if (!chat) return null;
+  const r = await tg("sendPhoto", { chat_id: chat, photo: url, disable_notification: true });
+  if (!r?.ok) return null;
+  const sizes = r.result.photo || [];
+  const fid = sizes.length ? sizes[sizes.length - 1].file_id : null;
+  await tg("deleteMessage", { chat_id: chat, message_id: r.result.message_id });
+  if (fid) await db.from("bot_sozlamalar").upsert({ kalit: k, qiymat: fid });
+  return fid;
+}
+// JPEG/PNG o'lchamini aniqlash (Telegram rasmni to'liq ko'rsatishi uchun)
+async function imgSize(url: string): Promise<{ w: number; h: number } | null> {
+  try {
+    const r = await fetch(url, { headers: { Range: "bytes=0-131071" } });
+    const b = new Uint8Array(await r.arrayBuffer());
+    if (b[0] === 0x89 && b[1] === 0x50) { const v = new DataView(b.buffer); return { w: v.getUint32(16), h: v.getUint32(20) }; }
+    if (b[0] !== 0xff || b[1] !== 0xd8) return null;
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1];
+      if (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7) || m === 0xff) { i += m === 0xff ? 1 : 2; continue; }
+      const len = (b[i + 2] << 8) | b[i + 3];
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { h: (b[i + 5] << 8) | b[i + 6], w: (b[i + 7] << 8) | b[i + 8] };
+      i += 2 + len;
+    }
+  } catch (_) { /* o'lcham topilmasa ham post yuboriladi */ }
+  return null;
 }
 // Ruscha tarjimalar (Mini App'dagi RU lug'atidan)
 const RU_W: Record<string, string> = {
@@ -745,8 +814,12 @@ async function api(req: Request, name: string) {
     const photo = (e.rasmlar || [])[0];
     const btn = { inline_keyboard: [[{ text: l === "ru" ? "🏡 Подробнее" : "🏡 Batafsil ko'rish", url: `https://t.me/${BOT_USERNAME}?startapp=e${e.id}` }]] };
     const caption = shareCaption(e, l);
-    const result = photo
-      ? { type: "photo", id: "e" + e.id + "_" + Date.now(), photo_url: photo, thumbnail_url: photo, caption, parse_mode: "HTML", reply_markup: btn }
+    const fid = photo ? await photoFileId(photo).catch(() => null) : null;
+    const sz = photo && !fid ? await imgSize(photo) : null;
+    const result = fid
+      ? { type: "photo", id: "e" + e.id + "_" + Date.now(), photo_file_id: fid, caption, parse_mode: "HTML", reply_markup: btn }
+      : photo
+      ? { type: "photo", id: "e" + e.id + "_" + Date.now(), photo_url: photo, thumbnail_url: photo, ...(sz ? { photo_width: sz.w, photo_height: sz.h } : {}), caption, parse_mode: "HTML", reply_markup: btn }
       : { type: "article", id: "e" + e.id + "_" + Date.now(), title: e.nomi || "Dacha", input_message_content: { message_text: caption, parse_mode: "HTML" }, reply_markup: btn };
     const r = await tg("savePreparedInlineMessage", { user_id: user.id, result, allow_user_chats: true, allow_bot_chats: true, allow_group_chats: true, allow_channel_chats: true });
     if (!r?.ok) return json({ error: r?.description || "share" }, 500);

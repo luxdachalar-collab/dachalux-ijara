@@ -586,8 +586,8 @@
   .dhead .dtl { grid-column: 1 / -1; }
   .dhead .pcap { grid-column: 1 / -1; justify-self: start !important; width: fit-content; max-width: 100%; display: flex; flex-wrap: wrap; gap: 2px 14px; }
   .blk { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 13px 14px; margin-top: 10px; }
-  .blk h3 { margin: 0 0 9px; display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 800; color: #fff; text-transform: none; letter-spacing: 0; }
-  .blk h3 .lc { width: 21px; height: 21px; color: var(--gold2); }
+  .blk h3 { margin: 0 0 9px; display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 800; color: #fff; text-transform: none; letter-spacing: 0; }
+  .blk h3 .lc { width: 23px; height: 23px; color: var(--gold2); }
   .stats { display: grid; padding: 12px 4px; }
   .stats > div { text-align: center; padding: 0 4px; min-width: 0; }
   .stats > div + div { border-left: 1px solid var(--line); }
@@ -597,7 +597,7 @@
   .kv { display: grid; grid-template-columns: 1fr 1fr; }
   .kv .col + .col { border-left: 1px solid var(--line); padding-left: 12px; }
   .kv .col:first-child { padding-right: 12px; }
-  .kv .r { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(38,57,76,.7); font-size: 14px; }
+  .kv .r { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid rgba(38,57,76,.7); font-size: 15.5px; }
   .kv .r:last-child { border-bottom: 0; }
   .kv .r span { color: var(--hint); }
   .kv .r b { text-align: right; font-weight: 700; color: #fff; }
@@ -605,7 +605,7 @@
   .kv.full { grid-template-columns: 1fr; margin-top: 2px; border-top: 1px solid rgba(38,57,76,.7); }
   .caps { display: flex; flex-wrap: wrap; gap: 8px; }
   .caps span { display: inline-flex; align-items: center; gap: 7px; background: var(--bg2); border: 1px solid var(--line); border-radius: 18px;
-    padding: 7px 13px; font-size: 14px; color: #fff; }
+    padding: 8px 14px; font-size: 15px; color: #fff; }
   .caps .lc { width: 18px; height: 18px; color: var(--gold2); stroke-width: 1.8; }
   /* kommunikatsiya: doim bitta qatorda */
   .caps.one { flex-wrap: nowrap; gap: 6px; }
@@ -613,13 +613,13 @@
   .caps.one .lc { width: 15px; height: 15px; flex: none; }
   @media (max-width: 360px) { .caps.one { gap: 4px; } .caps.one span { padding: 6px 4px; font-size: 11px; gap: 3px; } .caps.one .lc { width: 13px; height: 13px; } }
   .desc { white-space: pre-wrap; font-size: 14.5px; color: #DCE7F2; }
-  .favbig { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 14px; padding: 13px;
-    border: 1.5px solid var(--gold); border-radius: 26px; background: transparent; color: var(--gold2); font-weight: 700; font-size: 17px; }
-  .favbig .lc { width: 23px; height: 23px; }
+  .favbig { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 12px; padding: 9px;
+    border: 1.5px solid var(--gold); border-radius: 26px; background: transparent; color: var(--gold2); font-weight: 700; font-size: 15px; }
+  .favbig .lc { width: 19px; height: 19px; }
   .favbig.on .lc { fill: var(--gold); stroke: var(--gold); }
-  .callbig { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; margin-top: 10px; padding: 14px;
-    border: 0; border-radius: 26px; background: var(--gold); color: #fff; font-weight: 800; font-size: 19px; }
-  .callbig .lc { width: 23px; height: 23px; }
+  .callbig { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; margin-top: 10px; padding: 10px;
+    border: 0; border-radius: 26px; background: var(--gold); color: #fff; font-weight: 800; font-size: 16px; }
+  .callbig .lc { width: 19px; height: 19px; }
   @media (max-width: 360px) { .pcap { font-size: 18px; padding: 9px 13px; } .dtitle { font-size: 20px; } .stats b { font-size: 15px; } }
 
   /* tur tugmalari: dumaloq, ko'k gradient (C uslubi) */
@@ -653,8 +653,8 @@
   .caps:not(.one) { gap: 5px; }
   .caps.measure span { flex: none !important; }
   .caps.sh span { flex: 1 1 auto; justify-content: center; }
-  .caps:not(.one) span { padding: 6px 8px; font-size: 12.5px; border-radius: 15px; white-space: nowrap; }
-  @media (max-width: 360px) { .card .price { font-size: 14.5px !important; padding: 4px 10px; } .caps:not(.one) span { padding: 5px 6px; font-size: 11.5px; } }
+  .caps:not(.one) span { padding: 8px 14px; font-size: 15px; border-radius: 15px; white-space: nowrap; }
+  @media (max-width: 360px) { .card .price { font-size: 14.5px !important; padding: 4px 10px; } .caps:not(.one) span { padding: 6px 8px; font-size: 13.5px; } }
   /* ===== 5-TZ: logo, Dacha tugmasi yo'q, qoraga yaqin rang ===== */
   #typeChips { display: none !important; }
   .logoimg { display: block; height: 84px; width: auto; margin-top: -10px; filter: drop-shadow(0 2px 6px rgba(0,0,0,.5)); }
