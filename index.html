@@ -916,14 +916,10 @@
   #hdr .sortbtn .lc, #hdr .sortbtn svg { width: 15px !important; height: 15px !important; }
   #hdr .filters { grid-template-columns: 1fr 1fr 1fr 34px !important; }
   #hdr .sel::after { width: 5px !important; height: 5px !important; margin-top: -4px !important; }
-  /* E'lon kartasi: rasm kattaroq (46%), sig'im va hudud ustma-ust, sana va narx pastda */
-  .card { grid-template-columns: 46% 1fr !important; }
-  .card .ph { aspect-ratio: 1 / 0.92 !important; }
-  .card .ttl { font-size: 15px; }
-  .card .spx { flex-wrap: wrap !important; row-gap: 4px !important; }
-  .card .spx > span + span { margin-left: 0; padding-left: 0; border-left: 0; }
-  .card .spx > span { width: 100%; }
-  .card .bot { flex-direction: column; align-items: flex-start !important; gap: 6px !important; }
+  /* E'lon kartasi: faqat rasm kattaroq, matnlar o'sha-o'sha */
+  .card { grid-template-columns: 39% 1fr !important; }
+  .card .ph { aspect-ratio: 1 / 0.95 !important; }
+  @media (max-width: 400px) { .card { grid-template-columns: 36% 1fr !important; } }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Open+Sans:wght@500;600&family=Cormorant+Garamond:ital,wght@1,600&display=swap">
 </head>
