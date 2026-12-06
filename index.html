@@ -933,6 +933,21 @@
   .card { grid-template-columns: 42% 1fr !important; }
   .card .ph { aspect-ratio: 4 / 3 !important; }
   @media (max-width: 400px) { .card { grid-template-columns: 36% 1fr !important; } }
+  /* Rasm burchaklari to'g'ri (yumaloq emas) */
+  .card .ph, .gmain { border-radius: 0 !important; }
+  /* Sharoitlar: saunalar juft */
+  .caps.sh .pair { display: flex; gap: 8px; flex: 1 1 auto; }
+  .caps.measure .pair { flex: none !important; }
+  /* Bosh sahifa kartasi: yozuvlar kattaroq, sana narx tagida */
+  .card .ttl { font-size: 17.5px !important; }
+  .card .spx { font-size: 14px !important; }
+  .card .spx .lc { width: 17px !important; height: 17px !important; }
+  .card .bot { flex-direction: column !important; align-items: center !important; justify-content: flex-start !important; gap: 4px !important; }
+  .card .bot .price { font-size: 13.5px !important; padding: 4px 11px !important; }
+  .card .bot .price.ask { flex: 0 0 auto !important; font-size: 12px !important; padding: 3px 10px !important; gap: 4px !important; }
+  .card .bot .price.ask .lc { width: 13px !important; height: 13px !important; }
+  .card .bot .pdue { flex: 0 0 auto !important; font-size: 12px !important; gap: 4px !important; overflow: visible; }
+  .card .bot .pdue .lc { width: 13px !important; height: 13px !important; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Open+Sans:wght@500;600&family=Cormorant+Garamond:ital,wght@1,600&display=swap">
 </head>
@@ -1609,10 +1624,20 @@ function renderList() {
         <i class="gline"></i>
         <div class="bot">${noPrice(e)
           ? `<span></span><span class="price ask">${I("chat")}${esc(t("Narx so'rov bo'yicha"))}</span>`
-          : `${dueTxt(e) ? `<span class="pdue">${I("calendar")}${esc(dueTxt(e))}</span>` : `<span></span>`}<span class="price">${esc(cardPrice(e))}</span>`}<span class="go">${I("chevron-right")}</span></div>
+          : `<span class="price">${esc(cardPrice(e))}</span>${dueTxt(e) ? `<span class="pdue">${I("calendar")}${esc(dueTxt(e))}</span>` : ""}`}<span class="go">${I("chevron-right")}</span></div>
       </div>
     </div>`;
   }).join("");
+}
+// Sharoitlar: "Sauna: Turk" va "Sauna: Fin" doim yonma-yon
+function capsHtml(e, rest) {
+  const S = ["Sauna: Turk", "Sauna: Fin"], both = S.every((x) => rest.includes(x));
+  const out = [];
+  rest.forEach((x) => {
+    if (both && S.includes(x)) { if (x === rest.find((y) => S.includes(y))) out.push(`<div class="pair">${S.map((y) => `<span>${esc(tagTxt(e, y))}</span>`).join("")}</div>`); return; }
+    out.push(`<span>${esc(tagTxt(e, x))}</span>`);
+  });
+  return out.join("");
 }
 const cardTitle = (e) => e.nomi || rooms(e);
 function cardSpecs(e) {
@@ -1719,7 +1744,7 @@ function openDetail(id) {
       ${L.length || Rr.length ? `<div class="kv"><div class="col">${L.map(kvrow).join("")}</div><div class="col">${Rr.map(kvrow).join("")}</div></div>` : ""}
       ${full.length ? `<div class="kv full">${full.map(kvrow).join("")}</div>` : ""}</div>` : ""}
     ${kom.length ? `<div class="blk"><h3>${I("zap")}${t("Kommunikatsiya")}</h3><div class="caps one">${kom.map((x) => `<span>${tagI(x)}${esc(t(x))}</span>`).join("")}</div></div>` : ""}
-    ${rest.length ? `<div class="blk"><h3>${I("sofa")}${t("Sharoitlar")}</h3><div class="caps sh">${rest.map((x) => `<span>${esc(tagTxt(e, x))}</span>`).join("")}</div></div>` : ""}
+    ${rest.length ? `<div class="blk"><h3>${I("sofa")}${t("Sharoitlar")}</h3><div class="caps sh">${capsHtml(e, rest)}</div></div>` : ""}
     ${(e.atrofida || []).length ? `<div class="blk"><h3>${I("map-pin")}${t("Atrofida")}</h3><div class="caps">${e.atrofida.map((x) => `<span>${esc(t(x))}</span>`).join("")}</div></div>` : ""}
     ${e.tavsif ? `<div class="blk"><h3>${I("file-text")}${t("Tavsif")}</h3><div class="desc">${esc(e.tavsif)}</div></div>` : ""}
     <button class="favbig heart ${fav ? "on" : ""}" id="favBtn">${I("heart")}<span>${fav ? t("Saqlangan") : t("Saqlab qo'yish")}</span></button>
