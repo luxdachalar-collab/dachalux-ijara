@@ -1039,7 +1039,6 @@
 <main>
   <section id="vCatalog">
     <div class="listhead"><div class="count" id="count"></div></div>
-    <div class="famnote" id="famNote">Barcha dachalar faqat oila va ulfatlar uchun</div>
     <div class="sechead"><h2 id="secTitle">So'nggi e'lonlar</h2><button type="button" class="seeall hidden" id="seeAll"><span>Barchasini ko'rish</span><i data-ic="arrow-right"></i></button></div>
     <div id="list"><div class="loader">Yuklanmoqda…</div></div>
   </section>
@@ -1091,6 +1090,11 @@
         <label class="f"><span>Valyuta</span><select class="in" name="valyuta"><option value="UZS">so'm</option><option value="USD">$ (dollar)</option></select></label>
         <label class="f"><span>👥 Sig'imi (necha kishi)</span><input class="in" name="sigim" placeholder="20-25"></label>
       </div>
+      <div class="f"><span>👨‍👩‍👧‍👦 Kimlar uchun</span><input type="hidden" name="mehmon_turi">
+        <div class="ptoggles" id="mehmonTog" style="margin-top:4px">
+          <button type="button" class="ptog" data-mt="oila_ulfat">Oila va ulfatlar uchun</button>
+          <button type="button" class="ptog" data-mt="oila">Faqat oilaviy mehmonlar uchun</button>
+        </div></div>
       <div class="two" id="roomsRow">
         <label class="f" id="roomsField"><span>Xonalar</span><input class="in" name="xonalar" type="number" inputmode="numeric" placeholder="3"></label>
       </div>
@@ -1186,7 +1190,7 @@ const RU = {
   "6–10 sotix": "6–10 соток", "10–20 sotix": "10–20 соток", "20+ sotix": "20+ соток", "Narx (ish kuni)": "Цена (будни)", "Narxni so'rang": "Уточните цену", "Narx so'rov bo'yicha": "Цена по запросу", Narx: "Цена", "10 kishigacha": "до 10 чел.", "10–20 kishi": "10–20 чел.", "20–30 kishi": "20–30 чел.", "30–50 kishi": "30–50 чел.", "50+ kishi": "50+ чел.", "1 mln gacha": "до 1 млн", "1–2 mln": "1–2 млн", "2–3 mln": "2–3 млн",
   "3–5 mln": "3–5 млн", "5 mln+": "5 млн+", "1–3 mln": "1–3 млн", "5–10 mln": "5–10 млн", "10 mln+": "10 млн+",
   "10–15 kishi": "10–15 чел.", "15–20 kishi": "15–20 чел.", "20–25 kishi": "20–25 чел.", "30+ kishi": "30+ чел.",
-  ALKOGOLSIZ: "БЕЗ АЛКОГОЛЯ", "Barcha dachalar faqat oila va ulfatlar uchun": "Все дачи только для семей и друзей", "Ish kuni": "Будни", "Dam olish kuni": "Выходные", "Sig'imi": "Вместимость", Zallar: "Залы",
+  ALKOGOLSIZ: "БЕЗ АЛКОГОЛЯ", "Kimlar uchun": "Для кого", "Oila va ulfatlar uchun": "Для семей и друзей", "Faqat oilaviy mehmonlar uchun": "Только для семейных гостей", "Ish kuni": "Будни", "Dam olish kuni": "Выходные", "Sig'imi": "Вместимость", Zallar: "Залы",
   "♡ Saqlangan e'lonlar": "♡ Избранное", "Yangilari avval": "Сначала новые", "Arzonroq avval": "Сначала дешевле",
   "Qimmatroq avval": "Сначала дороже", "Yuklanmoqda…": "Загрузка…", "📞 Biz bilan bog'lanish": "📞 Связаться с нами",
   "Savolingiz bormi yoki dacha tanlashda yordam kerakmi? Bizga yozing yoki qo'ng'iroq qiling.": "Есть вопросы или нужна помощь с выбором? Напишите или позвоните нам.",
@@ -1702,6 +1706,7 @@ function capsHtml(e, rest) {
   return out.join("");
 }
 const cardTitle = (e) => e.nomi || rooms(e);
+const MEHMON = { oila_ulfat: "Oila va ulfatlar uchun", oila: "Faqat oilaviy mehmonlar uchun" };
 // Video havolasi: bitta maydon (bazada video_instagram ustunida saqlanadi; eski yozuvlar uchun video_youtube ham o'qiladi)
 const videos = (e) => { const u = String(e.video_instagram || e.video_youtube || ""); return /^https?:\/\//.test(u) ? [["Video", u]] : []; };
 const openUrl = (u) => { if (tg?.openLink && inTelegram) tg.openLink(u); else window.open(u, "_blank"); };
@@ -1800,7 +1805,7 @@ function openDetail(id) {
   // asosiy ma'lumotlar: ikki ustun
   const L = [["Sig'imi", e.sigim], ["Yotoqxona", e.yotoqxona], ["Zallar", e.mehmonxona]].filter(([, v]) => v !== "" && v != null);
   const Rr = [["Qavatlar soni", e.qavatlar_soni], ["Sanuzellar", e.sanuzel], ["Maydon", area(e)]].filter(([, v]) => v !== "" && v != null);
-  const full = [["Manzil", e.manzil], ["Mo'ljal", e.moljal]].filter(([, v]) => v);
+  const full = [["Kimlar uchun", MEHMON[e.mehmon_turi] ? t(MEHMON[e.mehmon_turi]) : ""], ["Manzil", e.manzil], ["Mo'ljal", e.moljal]].filter(([, v]) => v);
   const kvrow = ([k, v]) => `<div class="r"><span>${t(k)}</span><b>${esc(v)}</b></div>`;
   const sh = e.sharoitlar || [];
   const kom = sh.filter((x) => BASE.includes(x));
@@ -2436,9 +2441,19 @@ document.querySelectorAll("#form .money-in").forEach((inp) => inp.addEventListen
   let i = 0, seen = 0; while (i < v.length && seen < digitsBefore) { if (/\d/.test(v[i])) seen++; i++; }
   try { inp.setSelectionRange(i, i); } catch (_) {}
 }));
+// Kimlar uchun: bittasi tanlanadi, qayta bosilsa bekor qilinadi
+function syncMehmon() {
+  const v = $("#form").elements.mehmon_turi.value;
+  document.querySelectorAll("#mehmonTog .ptog").forEach((b) => { b.classList.toggle("on", b.dataset.mt === v); b.setAttribute("aria-pressed", b.dataset.mt === v); });
+}
+$("#mehmonTog").addEventListener("click", (ev) => {
+  const b = ev.target.closest(".ptog"); if (!b) return; haptic();
+  const el = $("#form").elements.mehmon_turi; el.value = el.value === b.dataset.mt ? "" : b.dataset.mt; syncMehmon();
+});
 function resetForm() {
   editId = null;
   $("#form").reset();
+  $("#form").elements.mehmon_turi.value = ""; syncMehmon();
   priceMode.kel = false; priceMode.sorov = false; syncPriceUi();
   $("#form").elements.telefon.value = "+998"; $("#telErr").classList.add("hidden");
   photos.forEach((p) => { if (!p.remote) URL.revokeObjectURL(p.url); });
@@ -2462,6 +2477,7 @@ function startEdit(e) {
   ["hudud", "manzil", "moljal", "narx_ish_kuni", "narx_dam_olish", "narx_muddati", "sigim", "dacha_kodi", "egasi_tel", "izoh", "valyuta", "xonalar", "yotoqxona", "mehmonxona", "maydon", "umumiy_maydon",
     "eni", "uzunasi", "qavat", "qavatlar_soni", "basseyn_ochiq", "basseyn_yopiq", "kompyuter", "tavsif", "telefon", "nomi", "sanuzel"].forEach((k) => set(k, e[k]));
   set("video", e.video_instagram || e.video_youtube);
+  set("mehmon_turi", e.mehmon_turi); syncMehmon();
   form.elements.telefon.value = phoneMask(e.telefon);
   form.elements.narx_ish_kuni.value = spaced(e.narx_ish_kuni); form.elements.narx_dam_olish.value = spaced(e.narx_dam_olish);
   priceMode.kel = !!e.dam_kelishuv;

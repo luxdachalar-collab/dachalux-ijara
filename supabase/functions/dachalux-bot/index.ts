@@ -12,11 +12,11 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "8"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "9"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
-const PUBLIC_FIELDS = "id,turi,nomi,dacha_kodi,hudud,manzil,moljal,narx_ish_kuni,narx_dam_olish,narx_muddati,dam_kelishuv,valyuta,sigim,yotoqxona,mehmonxona,sanuzel,maydon,maydon_birlik,umumiy_maydon,qavatlar_soni,sharoitlar,basseyn_ochiq,basseyn_yopiq,kompyuter,atrofida,tavsif,telefon,rasmlar,platformalar,yaratilgan,video_instagram,video_youtube";
+const PUBLIC_FIELDS = "id,turi,nomi,dacha_kodi,hudud,manzil,moljal,narx_ish_kuni,narx_dam_olish,narx_muddati,dam_kelishuv,valyuta,sigim,yotoqxona,mehmonxona,sanuzel,maydon,maydon_birlik,umumiy_maydon,qavatlar_soni,sharoitlar,basseyn_ochiq,basseyn_yopiq,kompyuter,atrofida,tavsif,telefon,rasmlar,platformalar,yaratilgan,video_instagram,video_youtube,mehmon_turi";
 const STATUSES = ["faol", "yashirin"];
 
 const CORS = {
@@ -371,7 +371,9 @@ function shareCaption(e: any, l: Lang): string {
       L.push(`${SH_EMOJI[t] ?? "✅"} ${esc(tr(t) + extra)}`);
     }
   }
-  L.push("", ru ? "🚫 <b>Без алкоголя</b>" : "🚫 <b>Alkogolsiz</b>", ru ? "👨‍👩‍👧‍👦 <b>Только для семей и друзей</b>" : "👨‍👩‍👧‍👦 <b>Faqat oila va ulfatlar uchun</b>");
+  L.push("", ru ? "🚫 <b>Без алкоголя</b>" : "🚫 <b>Alkogolsiz</b>");
+  const MEH: Record<string, [string, string]> = { oila_ulfat: ["Oila va ulfatlar uchun", "Для семей и друзей"], oila: ["Faqat oilaviy mehmonlar uchun", "Только для семейных гостей"] };
+  if (MEH[e.mehmon_turi]) L.push(`👨‍👩‍👧‍👦 <b>${MEH[e.mehmon_turi][ru ? 1 : 0]}</b>`);
   if (e.telefon) L.push("", `📞 ${esc(ph(e.telefon))}`);
   let out = L.join("\n");
   if (out.length > 1000) out = out.slice(0, 997) + "…";
@@ -951,6 +953,7 @@ async function api(req: Request, name: string) {
       // bitta "Video havolasi" maydoni (YouTube, Instagram yoki boshqa) — video_instagram ustunida saqlanadi
       video_instagram: /^https?:\/\/\S+$/.test(String(form.get("video") ?? "").trim()) ? String(form.get("video")).trim() : null,
       video_youtube: null,
+      mehmon_turi: ["oila_ulfat", "oila"].includes(String(form.get("mehmon_turi") ?? "")) ? String(form.get("mehmon_turi")) : null,
       telefon: str(form.get("telefon")),
       egasi_tel: str(form.get("egasi_tel")),
       izoh: str(form.get("izoh")),
