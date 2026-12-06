@@ -24,6 +24,11 @@
     font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   button, input, select, textarea { font: inherit; color: inherit; }
   .hidden { display: none !important; }
+  /* To'liq ekran (Telegram fullscreen): tepadagi soat/batareya va ✕ ··· tugmalari ostida qolmaslik uchun */
+  :root { --tgtop: 0px; }
+  body { padding-top: var(--tgtop); }
+  .viewer .vclose { top: calc(14px + var(--tgtop)); }
+  .viewer .vcount { top: calc(22px + var(--tgtop)); }
 
   header { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 12px 14px 10px;
     border-bottom: 1px solid var(--sep); }
@@ -2578,9 +2583,27 @@ function syncMainButton() {
 tg?.BackButton.onClick(() => (viewerOpen ? closeViewer() : show("catalog")));
 $("#adminBtn").addEventListener("click", () => { haptic(); if (currentView === "admin") goHome(); else show("admin"); });
 
+/* ---------- To'liq ekran (faqat telefonda, Bot API 8.0+) ---------- */
+function applyTgTop() {
+  const fs = !!tg?.isFullscreen;
+  const a = fs ? (tg?.safeAreaInset?.top || 0) : 0;
+  const b = fs ? (tg?.contentSafeAreaInset?.top || 0) : 0;
+  document.documentElement.style.setProperty("--tgtop", (a + b) + "px");
+}
+function setupFullscreen() {
+  if (!tg || !inTelegram) return;
+  const mobile = tg.platform === "ios" || tg.platform === "android";
+  try {
+    ["fullscreenChanged", "safeAreaChanged", "contentSafeAreaChanged", "viewportChanged"].forEach((e) => tg.onEvent?.(e, applyTgTop));
+    if (mobile && tg.requestFullscreen && tg.isVersionAtLeast?.("8.0") && !tg.isFullscreen) tg.requestFullscreen();
+  } catch (_) { /* eski Telegram: oddiy expand() yetadi */ }
+  applyTgTop();
+}
+
 /* ---------- Ishga tushirish ---------- */
 (async function init() {
   tg?.ready(); tg?.expand();
+  setupFullscreen();
   try { tg?.disableVerticalSwipes?.(); } catch (_) { /* */ } // rasm surganda Mini App pastga tushib ketmasin
   try { tg?.setHeaderColor("#081522"); tg?.setBackgroundColor("#081522"); tg?.setBottomBarColor?.("#081522"); } catch (_) { /* */ }
   hydrateIcons();
