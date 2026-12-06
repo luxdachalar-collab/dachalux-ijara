@@ -101,6 +101,9 @@
   .tags { display: flex; flex-wrap: wrap; gap: 6px; }
   .tags button { border: 1px solid var(--sep); background: var(--card); padding: 8px 12px; border-radius: 999px; font-weight: 600; font-size: 13px; }
   .tags button.on { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
+  .ptoggles { display: flex; flex-wrap: wrap; gap: 8px; margin: -2px 0 12px; }
+  .ptog { border: 1px solid rgba(232,185,79,.45); background: transparent; color: #F0C065; padding: 8px 12px; border-radius: 999px; font-weight: 600; font-size: 13px; }
+  .ptog.on { background: linear-gradient(145deg, #F0C065, #D9A13C); color: #141414; border-color: #E3B65A; }
   .vtags { display: flex; flex-wrap: wrap; gap: 6px; }
   .vtags span { background: var(--bg2); padding: 6px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; }
   .heart svg { fill: none; stroke: currentColor; stroke-width: 2; transition: transform .15s; }
@@ -913,6 +916,14 @@
   #hdr .sortbtn .lc, #hdr .sortbtn svg { width: 15px !important; height: 15px !important; }
   #hdr .filters { grid-template-columns: 1fr 1fr 1fr 34px !important; }
   #hdr .sel::after { width: 5px !important; height: 5px !important; margin-top: -4px !important; }
+  /* E'lon kartasi: rasm kattaroq (46%), sig'im va hudud ustma-ust, sana va narx pastda */
+  .card { grid-template-columns: 46% 1fr !important; }
+  .card .ph { aspect-ratio: 1 / 0.92 !important; }
+  .card .ttl { font-size: 15px; }
+  .card .spx { flex-wrap: wrap !important; row-gap: 4px !important; }
+  .card .spx > span + span { margin-left: 0; padding-left: 0; border-left: 0; }
+  .card .spx > span { width: 100%; }
+  .card .bot { flex-direction: column; align-items: flex-start !important; gap: 6px !important; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Open+Sans:wght@500;600&family=Cormorant+Garamond:ital,wght@1,600&display=swap">
 </head>
@@ -999,11 +1010,15 @@
 
       <label class="f"><span>Hudud *</span><select class="in" name="hudud" id="hudud" required></select></label>
       <label class="f"><span>Mo'ljal</span><input class="in" name="moljal" placeholder="Korzinka yonida"></label>
-      <div class="two">
-        <label class="f"><span>💰 Ish kuni narxi (1 sutka)</span><input class="in" name="narx_ish_kuni" type="number" inputmode="numeric" placeholder="2000000"></label>
-        <label class="f"><span>💰 Dam olish kuni narxi</span><input class="in" name="narx_dam_olish" type="number" inputmode="numeric" placeholder="3000000"></label>
+      <div class="two" id="priceRow">
+        <label class="f"><span>💰 Ish kuni narxi (1 sutka)</span><input class="in money-in" name="narx_ish_kuni" type="text" inputmode="numeric" autocomplete="off" placeholder="2 000 000"></label>
+        <label class="f" id="weekendField"><span>💰 Dam olish kuni narxi</span><input class="in money-in" name="narx_dam_olish" type="text" inputmode="numeric" autocomplete="off" placeholder="3 000 000"></label>
       </div>
-      <label class="f"><span>📅 Narx qaysi sanagacha amal qiladi</span><input class="in" name="narx_muddati" type="date"></label>
+      <div class="ptoggles">
+        <button type="button" id="tKelishuv" class="ptog" aria-pressed="false">🤝 Dam olish kunlari: kelishuv asosida</button>
+        <button type="button" id="tSorov" class="ptog" aria-pressed="false">💬 Narx so'rov asosida</button>
+      </div>
+      <label class="f" id="dueField"><span>📅 Narx qaysi sanagacha amal qiladi</span><input class="in" name="narx_muddati" type="date"></label>
       <div class="two">
         <label class="f"><span>Valyuta</span><select class="in" name="valyuta"><option value="UZS">so'm</option><option value="USD">$ (dollar)</option></select></label>
         <label class="f"><span>👥 Sig'imi (necha kishi)</span><input class="in" name="sigim" placeholder="20-25"></label>
@@ -1110,7 +1125,7 @@ const RU = {
   Eni: "Ширина", Uzunasi: "Длина", Qavat: "Этаж", "Qavatlar soni": "Этажность", Remonti: "Ремонт", "E'lon raqami": "Номер объявления",
   "Ma'lumotlar": "Информация", Kommunikatsiya: "Коммуникации", Sharoitlari: "Удобства", "Isitish tizimi": "Отопление",
   Atrofida: "Рядом", Tavsif: "Описание", Aloqa: "Контакты", Telefon: "Телефон", Saqlangan: "В избранном", "Saqlab qo'yish": "В избранное",
-  "📞 Qiziqaman": "📞 Интересует", "Narx kelishiladi": "Цена договорная",
+  "📞 Qiziqaman": "📞 Интересует", "Narx kelishiladi": "Цена договорная", "Kelishuv asosida": "Договорная", Tapchan: "Топчан", Terassa: "Терраса",
   "Iltimos, botda 📞 Bog'lanish tugmasini bosing.": "Пожалуйста, нажмите в боте кнопку 📞 Связаться.",
   "✅ Rahmat! Operatorimiz tez orada siz bilan bog'lanadi.": "✅ Спасибо! Наш оператор скоро свяжется с вами.",
   "Iltimos, e'lonni Telegram bot orqali oching.": "Пожалуйста, откройте объявление через Telegram-бот.",
@@ -1147,7 +1162,7 @@ const SHAROIT = {
   Hovli: [...BASE, "Mebel", "Qo'riqlash", "Bolalar maydonchasi"],
   Dacha: [...BASE, "Mebel", "Parking", "Qo'riqlash", "Bolalar maydonchasi", "Manzara", "Ochiq basseyn", "Yopiq basseyn",
     "Sauna: Turk", "Sauna: Fin", "Mangal / Barbeku", "PlayStation", "Kompyuterlar", "WiFi", "Bilyard", "Stol tennisi", "Karaoke",
-    "Futbol uchun maydon", "Mini golf"],
+    "Futbol uchun maydon", "Mini golf", "Tapchan", "Terassa"],
   Yer: [...BASE, "Parking", "Bolalar maydonchasi"],
   Noturar: [...BASE, "Mebel", "Parking", "Bolalar maydonchasi"],
 };
@@ -1159,7 +1174,7 @@ const EMO = {
   Gaz: "🔥", Svet: "💡", Suv: "💧", Kanalizatsiya: "🚰", Parking: "🅿️", Lift: "🛗", "Qo'riqlash": "🛡️", "Bolalar maydonchasi": "🛝",
   Manzara: "🏔", "Ochiq basseyn": "🏊🏻‍♂️", "Yopiq basseyn": "🏊🏻‍♂️", "Sauna: Turk": "🧖🏻", "Sauna: Fin": "🧖🏻",
   "Mangal / Barbeku": "🧱", PlayStation: "🎮", Kompyuterlar: "🖥", WiFi: "📶", Bilyard: "🎱", "Stol tennisi": "🏓", Karaoke: "🎤",
-  "Futbol uchun maydon": "⚽️", "Mini golf": "⛳",
+  "Futbol uchun maydon": "⚽️", "Mini golf": "⛳", Tapchan: "🛏", Terassa: "☀️",
   "Ko'mir kotel": "🪨", "Teplovoy nasos": "🌡️", "Moyli kotel": "🛢️",
   "Karobka holatda": "🧱", "O'rta remont": "🛠️", "Yevro remont": "✨",
   Maktab: "🏫", "Bog'cha": "🧸", Magazin: "🛒", Kafe: "☕", Restoran: "🍽", Dorixona: "💊", "Aylanma yo'l": "🛣",
@@ -1265,11 +1280,13 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const ishKuni = (e) => e.narx_ish_kuni ?? e.narx_dam_olish ?? null; // saralash va filtr uchun
 // Ish kuni / dam olish kuni narxi (ikkalasi bo'lsa — ikkalasi ko'rinadi)
 const priceTxt = (e) => {
-  const a = e.narx_ish_kuni, b = e.narx_dam_olish;
-  if (a == null && b == null) return t("Narx kelishiladi");
+  const a = e.narx_ish_kuni, b = e.dam_kelishuv ? null : e.narx_dam_olish;
+  if (a == null && b == null) return t(e.dam_kelishuv ? "Kelishuv asosida" : "Narx so'rov bo'yicha");
   if (a != null && b != null) return `${money(a, e.valyuta)} / ${money(b, e.valyuta)}`;
   return money(a ?? b, e.valyuta);
 };
+// Kartada bitta narx (ish kuni); ikkalasi detal sahifada ko'rinadi
+const cardPrice = (e) => e.narx_ish_kuni != null ? money(e.narx_ish_kuni, e.valyuta) : priceTxt(e);
 // Narx muddati: "15-dekabrgacha"; muddat o'tsa narx o'rniga "Narxni so'rang"
 const OYLAR = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
 const OYLAR_RU = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
@@ -1281,8 +1298,12 @@ const dueTxt = (e) => {
   return LANG === "ru" ? `до ${d.getDate()} ${OYLAR_RU[d.getMonth()]}` : `${d.getDate()}-${OYLAR[d.getMonth()]}gacha`;
 };
 // narx yo'q yoki muddati o'tgan: "Narx so'rov bo'yicha"
-const noPrice = (e) => (e.narx_ish_kuni == null && e.narx_dam_olish == null) || priceExpired(e);
-const priceRows = (e) => [["Ish kuni", e.narx_ish_kuni], ["Dam olish kuni", e.narx_dam_olish]].filter(([, v]) => v != null);
+const noPrice = (e) => (e.narx_ish_kuni == null && e.narx_dam_olish == null && !e.dam_kelishuv) || priceExpired(e);
+// dam olish kuni "Kelishuv asosida" bo'lsa — narx o'rniga shu yozuv
+const priceRows = (e) => [["Ish kuni", e.narx_ish_kuni], ["Dam olish kuni", e.dam_kelishuv ? "__kel" : e.narx_dam_olish]].filter(([, v]) => v != null);
+const rowVal = (v, cur) => v === "__kel" ? t("Kelishuv asosida") : money(v, cur);
+// Admin forma: narxni 2 000 000 ko'rinishida yozish
+const spaced = (v) => { const d = String(v ?? "").replace(/\.0+$/, "").replace(/\D/g, "").replace(/^0+(?=\d)/, ""); return d.replace(/\B(?=(\d{3})+(?!\d))/g, " "); };
 const money = (n, cur) => n == null ? t("Narx kelishiladi") :
   (cur === "UZS" ? Number(n).toLocaleString("en-US").replace(/,/g, " ") + (LANG === "ru" ? " сум" : " so'm") : "$ " + Number(n).toLocaleString("en-US").replace(/,/g, " "));
 const area = (e) => e.maydon ? `${Number(e.maydon)} ${e.maydon_birlik === "sotix" ? (LANG === "ru" ? "сот." : "sotix") : "m²"}` : "";
@@ -1579,7 +1600,7 @@ function renderList() {
         <i class="gline"></i>
         <div class="bot">${noPrice(e)
           ? `<span></span><span class="price ask">${I("chat")}${esc(t("Narx so'rov bo'yicha"))}</span>`
-          : `${dueTxt(e) ? `<span class="pdue">${I("calendar")}${esc(dueTxt(e))}</span>` : `<span></span>`}<span class="price">${esc(priceTxt(e))}</span>`}<span class="go">${I("chevron-right")}</span></div>
+          : `${dueTxt(e) ? `<span class="pdue">${I("calendar")}${esc(dueTxt(e))}</span>` : `<span></span>`}<span class="price">${esc(cardPrice(e))}</span>`}<span class="go">${I("chevron-right")}</span></div>
       </div>
     </div>`;
   }).join("");
@@ -1590,11 +1611,7 @@ function cardSpecs(e) {
   const R = LANG === "ru";
   // xona o'rniga odam sig'imi
   if (e.sigim) out.push(["users", R ? `${String(e.sigim).trim()} чел.` : `${String(e.sigim).trim()} kishi`]);
-  const m2 = e.umumiy_maydon ? Number(e.umumiy_maydon) : (e.maydon_birlik !== "sotix" && e.maydon ? Number(e.maydon) : 0);
-  if (m2) out.push(["area", `${m2} m²`]);
-  if (e.maydon_birlik === "sotix" && e.maydon) out.push(["land", area(e)]);
-  else if (floorTxt(e)) out.push(["building", floorTxt(e)]);
-  if (e.eni && e.uzunasi && out.length < 3) out.push(["area", `${Number(e.eni)}×${Number(e.uzunasi)} m`]);
+  // kartada maydon (sotix / m²) ko'rsatilmaydi: faqat sig'im va hudud
   return out.slice(0, 3).map(([ic, txt]) => `<span>${I(ic)}${esc(txt)}</span>`).join("");
 }
 $("#seeAll").addEventListener("click", () => { haptic(); goHome(); });
@@ -1687,7 +1704,7 @@ function openDetail(id) {
       <button class="sharebtn" id="dMore">${I("send")}<span>${t("Ulashish")}</span></button>
       <div class="dtl"><h1 class="dtitle">${esc(cardTitle(e))}</h1>
         ${e.hudud ? `<div class="dloc">${I("map-pin")}${esc(t(e.hudud))}</div>` : ""}</div>
-      <div class="pcap">${priceRows(e).length ? priceRows(e).map(([k, v]) => `<div><small>${t(k)}:</small> ${money(v, e.valyuta)}</div>`).join("") : t("Narx kelishiladi")}</div>
+      <div class="pcap">${!noPrice(e) && priceRows(e).length ? priceRows(e).map(([k, v]) => `<div><small>${t(k)}:</small> ${rowVal(v, e.valyuta)}</div>`).join("") : t("Narx so'rov bo'yicha")}</div>
     </div>
     ${stats.length ? `<div class="blk stats" style="grid-template-columns:repeat(${stats.length},1fr)">${stats.map(([ic, v, l]) => `<div>${I(ic)}<b>${esc(v)}</b><small>${esc(l)}</small></div>`).join("")}</div>` : ""}
     ${L.length || Rr.length || full.length ? `<div class="blk"><h3>${I("file-text")}${t("Asosiy ma'lumotlar")}</h3>
@@ -2068,7 +2085,7 @@ $("#file").addEventListener("change", async (ev) => { await addFiles(ev.target.f
 /* ---------- Instagram/Facebook muqovasi: 1-rasm + "IJARAGA | АРЕНДА" + narx + logo ---------- */
 const COVER_LOGO = "data:image/jpeg;base64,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";
 const loadImg = (src, cors) => new Promise((ok, no) => { const i = new Image(); if (cors) i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = no; i.src = src; });
-async function makeCover(p, narx, val) {
+async function makeCover(p, narx, val, kel) {
   try { await document.fonts.load("800 40px Montserrat"); } catch (_) {}
   const img = await loadImg(p.remote ? p.remote + (p.remote.includes("?") ? "&" : "?") + "cv=1" : p.url, !!p.remote);
   const sc = Math.min(1, 1440 / img.naturalWidth);
@@ -2090,7 +2107,7 @@ async function makeCover(p, narx, val) {
   let y = y0;
   const f1 = fit("IJARAGA  |  АРЕНДА", 46 * u); g.fillStyle = "#fff"; g.fillText("IJARAGA  |  АРЕНДА", W / 2, y);
   y += f1 + 22 * u;
-  const t2 = price || "KELISHILADI | ДОГОВОРНАЯ";
+  const t2 = price || (kel ? "KELISHUV ASOSIDA | ДОГОВОРНАЯ" : "NARX SO'ROV BO'YICHA");
   fit(t2, (price ? 96 : 56) * u); g.fillStyle = "#E3B65A"; g.fillText(t2, W / 2, y);
   const logo = await loadImg(COVER_LOGO), ls = 150 * u, m = 30 * u;
   const lx = W - 0.03 * S - ls, ly = 0.1 * S; // o'ng yuqori burchak, Instagram "1/20" hisoblagichi ostida
@@ -2110,6 +2127,10 @@ async function submitForm() {
   if (tl && tl < 9) { $("#telErr").classList.remove("hidden"); form.elements.telefon.focus(); return alertMsg("Telefon raqam to'liq emas 📞"); }
   fd.set("telefon", tl ? phoneMask(fd.get("telefon")) : "");
   form.querySelectorAll(".f.hidden input, .two.hidden input").forEach((i) => i.name && fd.delete(i.name));
+  ["narx_ish_kuni", "narx_dam_olish"].forEach((k) => { if (fd.has(k)) fd.set(k, String(fd.get(k)).replace(/\D/g, "")); });
+  if (priceMode.sorov) ["narx_ish_kuni", "narx_dam_olish", "narx_muddati"].forEach((k) => fd.set(k, ""));
+  if (priceMode.kel) fd.set("narx_dam_olish", "");
+  fd.set("dam_kelishuv", priceMode.kel ? "1" : "0");
   fd.set("sharoitlar", JSON.stringify([...picked.sharoitlar]));
   fd.set("remont", curType === "Yer" ? "" : [...picked.remont][0] || "");
   fd.set("atrofida", JSON.stringify([...picked.atrofida]));
@@ -2124,7 +2145,7 @@ async function submitForm() {
   fd.set("order", JSON.stringify(order));
   // Instagram/Facebook uchun yozuvli muqova (botdagi rasmlar toza qoladi)
   if (picked.platformalar.has("Instagram") || picked.platformalar.has("Facebook")) {
-    try { fd.append("muqova", await makeCover(photos[0], fd.get("narx_ish_kuni") || fd.get("narx_dam_olish"), fd.get("valyuta")), "muqova.jpg"); } catch (err) { console.warn("muqova", err); }
+    try { fd.append("muqova", await makeCover(photos[0], fd.get("narx_ish_kuni") || fd.get("narx_dam_olish"), fd.get("valyuta"), priceMode.kel), "muqova.jpg"); } catch (err) { console.warn("muqova", err); }
   }
   if (editId) {
     fd.set("id", editId);
@@ -2215,9 +2236,31 @@ document.querySelector(".tabs").addEventListener("click", (ev) => {
 /* ---------- Tahrirlash va o'chirish ---------- */
 let editId = null;
 let mineItems = [];
+const priceMode = { kel: false, sorov: false };
+function syncPriceUi() {
+  const f = $("#form");
+  $("#tKelishuv").classList.toggle("on", priceMode.kel); $("#tKelishuv").setAttribute("aria-pressed", priceMode.kel);
+  $("#tSorov").classList.toggle("on", priceMode.sorov); $("#tSorov").setAttribute("aria-pressed", priceMode.sorov);
+  $("#tKelishuv").classList.toggle("hidden", priceMode.sorov);
+  $("#priceRow").classList.toggle("hidden", priceMode.sorov);
+  $("#dueField").classList.toggle("hidden", priceMode.sorov);
+  $("#weekendField").classList.toggle("hidden", priceMode.kel);
+  if (priceMode.kel) f.elements.narx_dam_olish.value = "";
+  if (priceMode.sorov) { f.elements.narx_ish_kuni.value = ""; f.elements.narx_dam_olish.value = ""; f.elements.narx_muddati.value = ""; }
+}
+$("#tKelishuv").addEventListener("click", () => { haptic(); priceMode.kel = !priceMode.kel; if (priceMode.kel) priceMode.sorov = false; syncPriceUi(); });
+$("#tSorov").addEventListener("click", () => { haptic(); priceMode.sorov = !priceMode.sorov; if (priceMode.sorov) priceMode.kel = false; syncPriceUi(); });
+document.querySelectorAll("#form .money-in").forEach((inp) => inp.addEventListener("input", () => {
+  const pos = inp.selectionStart ?? inp.value.length;
+  const digitsBefore = inp.value.slice(0, pos).replace(/\D/g, "").length;
+  const v = spaced(inp.value); inp.value = v;
+  let i = 0, seen = 0; while (i < v.length && seen < digitsBefore) { if (/\d/.test(v[i])) seen++; i++; }
+  try { inp.setSelectionRange(i, i); } catch (_) {}
+}));
 function resetForm() {
   editId = null;
   $("#form").reset();
+  priceMode.kel = false; priceMode.sorov = false; syncPriceUi();
   $("#form").elements.telefon.value = "+998"; $("#telErr").classList.add("hidden");
   photos.forEach((p) => { if (!p.remote) URL.revokeObjectURL(p.url); });
   photos = []; renderPhotos(); curType = "Dacha";
@@ -2240,6 +2283,10 @@ function startEdit(e) {
   ["hudud", "manzil", "moljal", "narx_ish_kuni", "narx_dam_olish", "narx_muddati", "sigim", "dacha_kodi", "egasi_tel", "izoh", "valyuta", "xonalar", "yotoqxona", "mehmonxona", "maydon", "umumiy_maydon",
     "eni", "uzunasi", "qavat", "qavatlar_soni", "basseyn_ochiq", "basseyn_yopiq", "kompyuter", "tavsif", "telefon", "nomi", "sanuzel"].forEach((k) => set(k, e[k]));
   form.elements.telefon.value = phoneMask(e.telefon);
+  form.elements.narx_ish_kuni.value = spaced(e.narx_ish_kuni); form.elements.narx_dam_olish.value = spaced(e.narx_dam_olish);
+  priceMode.kel = !!e.dam_kelishuv;
+  priceMode.sorov = !e.dam_kelishuv && e.narx_ish_kuni == null && e.narx_dam_olish == null;
+  syncPriceUi();
   if (!e.valyuta) set("valyuta", "USD");
   (e.sharoitlar || []).forEach((t) => picked.sharoitlar.add(t));
   if (e.remont) picked.remont.add(e.remont);
