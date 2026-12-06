@@ -555,6 +555,104 @@ async function cronKey(): Promise<string | null> {
   return data?.qiymat || null;
 }
 
+// ---------- Narxlar Google Sheets jadvalidan ----------
+// Jadval ustunlari: № | Nomi | Hudud | Ish kuni narxi | Dam olish kuni narxi | Qaysi sanagacha
+// Narx katakchasi: 2 000 000 yoki "kelishuv" (dam olish kuni) yoki "so'rov"/bo'sh. Nomi va Hudud faqat ko'rish uchun.
+async function getSet(k: string): Promise<string | null> {
+  const { data } = await db.from("bot_sozlamalar").select("qiymat").eq("kalit", k).maybeSingle();
+  return data?.qiymat ?? null;
+}
+async function setSet(k: string, v: string | null) {
+  if (v == null) await db.from("bot_sozlamalar").delete().eq("kalit", k);
+  else await db.from("bot_sozlamalar").upsert({ kalit: k, qiymat: v });
+}
+function csvUrl(u: string): string | null {
+  if (!/^https:\/\/docs\.google\.com\/spreadsheets\//.test(u)) return null;
+  if (/\/d\/e\//.test(u)) { // "Internetda chop etish" havolasi
+    const x = new URL(u); x.pathname = x.pathname.replace(/\/pub(html)?$/, "/pub"); x.searchParams.set("output", "csv"); return x.toString();
+  }
+  const m = u.match(/\/d\/([\w-]+)/); if (!m) return null;
+  const gid = u.match(/[#&?]gid=(\d+)/)?.[1] ?? "0";
+  return `https://docs.google.com/spreadsheets/d/${m[1]}/export?format=csv&gid=${gid}`;
+}
+function parseCsv(t: string): string[][] {
+  const rows: string[][] = []; let row: string[] = [], cell = "", q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+const low = (v: string) => v.toLowerCase().replace(/[`'ʻʼ’‘]/g, "").trim();
+const sheetPrice = (v: string) => { const d = v.trim().replace(/[.,]\d{1,2}$/, "").replace(/\D/g, ""); const n = Number(d); return d && n > 0 ? n : null; };
+function sheetDate(v: string): string | null {
+  const s = v.trim(); if (!s) return null;
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  let y: number, mo: number, d: number;
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})/))) {
+    const a = +m[1], b = +m[2]; y = +m[3] < 100 ? 2000 + +m[3] : +m[3];
+    // "." — kun.oy.yil; "/" — Google AQSh ko'rinishi oy/kun/yil (agar 12 dan katta bo'lsa — kun/oy)
+    if (s.includes("/") && a <= 12) { mo = a; d = b; } else { d = a; mo = b; }
+  } else return null;
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  return `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+let sheetBusy: Promise<any> | null = null;
+let sheetLast = 0;
+async function syncSheet(force = false): Promise<{ error?: string; saved?: number; rows?: number }> {
+  if (!force && Date.now() - sheetLast < 60_000) return {};
+  if (sheetBusy) return sheetBusy;
+  sheetLast = Date.now();
+  sheetBusy = (async () => {
+    const url = await getSet("narx_sheet_url");
+    if (!url) return {};
+    const src = csvUrl(url);
+    if (!src) return { error: "Havola noto'g'ri" };
+    try {
+      const r = await fetch(src + "&_=" + Date.now(), { redirect: "follow" });
+      const text = await r.text();
+      if (!r.ok || /^\s*<(!doctype|html)/i.test(text)) throw new Error("Jadval ochilmadi. Jadvalda: Kirish huquqi → \"Havolasi bor hamma\" (ko'rish) qiling");
+      const rows = parseCsv(text);
+      const head = (rows[0] || []).map(low);
+      const col = (re: RegExp, def: number) => { const i = head.findIndex((h) => re.test(h)); return i >= 0 ? i : def; };
+      const cId = col(/^(№|#|n$|no$|id$|raqam|kod)/, 0), cA = col(/ish kuni/, 3), cB = col(/dam olish/, 4), cD = col(/sana|muddat/, 5);
+      const snap: Record<string, string> = JSON.parse((await getSet("narx_sheet_snap")) || "{}");
+      const next: Record<string, string> = {};
+      let saved = 0, count = 0;
+      for (const row of rows.slice(1)) {
+        const id = Number(String(row[cId] ?? "").replace(/\D/g, ""));
+        if (!id) continue;
+        count++;
+        const av = String(row[cA] ?? ""), bv = String(row[cB] ?? "");
+        const kel = /kelish|договор/.test(low(bv));
+        const a = sheetPrice(av), b = kel ? null : sheetPrice(bv);
+        const sorov = a == null && b == null && !kel;
+        const upd = { narx_ish_kuni: a, narx_dam_olish: b, dam_kelishuv: kel, narx_muddati: sorov ? null : sheetDate(String(row[cD] ?? "")) };
+        const key = JSON.stringify(upd);
+        next[id] = key;
+        if (snap[id] === key) continue; // jadvalda o'zgarmagan qator — formadagi tahrirni bosib ketmaymiz
+        const { error } = await db.from(TABLE).update(upd).eq("id", id);
+        if (!error) saved++;
+      }
+      await setSet("narx_sheet_snap", JSON.stringify(next));
+      await setSet("narx_sheet_vaqt", new Date().toISOString());
+      await setSet("narx_sheet_xato", null);
+      return { saved, rows: count };
+    } catch (e) {
+      const msg = (e as Error).message.slice(0, 300);
+      await setSet("narx_sheet_xato", msg);
+      return { error: msg };
+    }
+  })();
+  try { return await sheetBusy; } finally { sheetBusy = null; }
+}
+
 // ---------- Mini App API ----------
 const num = (v: unknown) => {
   if (v == null || v === "") return null;
@@ -571,6 +669,8 @@ const arr = (v: unknown): string[] => {
 
 async function api(req: Request, name: string) {
   if (name === "list") {
+    // Jadvaldagi narxlar (daqiqasiga ko'pi bilan 1 marta; 4 soniyadan oshsa kutmaymiz)
+    await Promise.race([syncSheet().catch(() => undefined), new Promise((r) => setTimeout(r, 4000))]);
     const { data, error } = await db.from(TABLE).select(PUBLIC_FIELDS).eq("holat", "faol")
       .order("id", { ascending: false }).limit(500);
     if (error) return json({ error: error.message }, 500);
@@ -678,27 +778,23 @@ async function api(req: Request, name: string) {
     return json({ ok: true });
   }
 
-  if (name === "narxlar") {
-    // "Narxlar" sahifasi: bir nechta dachaning narxi va muddatini birdan saqlash
-    const list: any[] = Array.isArray(body.items) ? body.items.slice(0, 500) : [];
-    let saved = 0;
-    const fail: number[] = [];
-    for (const it of list) {
-      const id = Number(it?.id);
-      if (!id) continue;
-      const kel = !!it.dam_kelishuv;
-      const sorov = !!it.sorov;
-      const muddat = String(it.narx_muddati ?? "");
-      const row = {
-        narx_ish_kuni: sorov ? null : num(it.narx_ish_kuni),
-        narx_dam_olish: sorov || kel ? null : num(it.narx_dam_olish),
-        dam_kelishuv: sorov ? false : kel,
-        narx_muddati: !sorov && /^\d{4}-\d{2}-\d{2}$/.test(muddat) ? muddat : null,
-      };
-      const { error } = await db.from(TABLE).update(row).eq("id", id);
-      if (error) fail.push(id); else saved++;
-    }
-    return json({ ok: !fail.length, saved, fail });
+  if (name === "sheet_get") {
+    // Narxlar jadvali: ulangan havola va jadvalga qo'yish uchun hozirgi narxlar
+    const { data } = await db.from(TABLE).select("id,nomi,hudud,holat,narx_ish_kuni,narx_dam_olish,dam_kelishuv,narx_muddati").order("id", { ascending: true }).limit(500);
+    return json({ url: await getSet("narx_sheet_url"), vaqt: await getSet("narx_sheet_vaqt"), xato: await getSet("narx_sheet_xato"), items: data || [] });
+  }
+  if (name === "sheet_set") {
+    const raw = String(body.url ?? "").trim();
+    if (raw && !csvUrl(raw)) return json({ error: "Bu Google Sheets havolasi emas" }, 400);
+    await setSet("narx_sheet_url", raw || null);
+    await setSet("narx_sheet_snap", null); // yangi jadval: birinchi o'qishda hamma qator qo'llanadi
+    if (!raw) return json({ ok: true });
+    const r = await syncSheet(true);
+    return r.error ? json({ error: r.error }, 400) : json({ ok: true, ...r });
+  }
+  if (name === "sheet_sync") {
+    const r = await syncSheet(true);
+    return r.error ? json({ error: r.error }, 400) : json({ ok: true, ...r });
   }
 
   if ((name === "create" || name === "update") && form) {

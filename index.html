@@ -342,30 +342,17 @@
   .editbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: rgba(7,158,255,.12);
     border: 1px solid rgba(7,158,255,.4); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
   .mine .acts button.del { color: #ff6b81; }
-  /* ===== Narxlar sahifasi ===== */
-  .nxtop { background: var(--card); border: 1px solid rgba(232,185,79,.35); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
-  .nxtop .nxh { font-size: 13px; color: var(--hint); margin-bottom: 6px; }
-  .nxtop .nxall { display: flex; gap: 6px; }
-  .nxtop .nxall .in { flex: 1; padding: 8px 10px; }
-  .nxtop .nxall button { border: 0; border-radius: 10px; padding: 0 12px; font-weight: 700; font-size: 13px; background: var(--gold); color: #080A0C; }
-  .nx { background: var(--card); border: 1px solid rgba(146,146,146,.25); border-radius: 12px; padding: 10px; margin-bottom: 10px; }
-  .nx.ch { border-color: var(--gold); }
-  .nx .nxhd { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-  .nx .th { width: 40px; height: 40px; border-radius: 8px; background: var(--sep) center/cover; flex: none; }
-  .nx .nxt { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .nx .nxt small { display: block; color: var(--hint); font-size: 12px; }
-  .nx .nxst { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; flex: none; }
-  .nx .nxst.ok { background: rgba(31,157,85,.15); color: #3ecf7f; }
-  .nx .nxst.old { background: rgba(214,69,69,.18); color: #ff6b6b; }
-  .nx .nxst.sr { background: rgba(232,185,79,.12); color: var(--gold2); }
-  .nx .two { margin-bottom: 6px; }
-  .nx .f { margin: 0; }
-  .nx .f span { font-size: 11.5px; }
-  .nx .in { padding: 8px 10px; }
-  .nx .ptoggles { margin: 2px 0 6px; }
-  .nx .ptog { padding: 6px 10px; font-size: 12px; }
-  .nx .nxdue { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--hint); }
-  .nx .nxdue .in { flex: 1; }
+  /* ===== Narxlar (Google Sheets) ===== */
+  .sh { background: var(--card); border: 1px solid rgba(232,185,79,.35); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  .sh .shh { font-weight: 700; font-size: 15px; color: var(--gold2); margin-bottom: 6px; }
+  .sh .shs { font-size: 12.5px; color: var(--hint); margin-bottom: 8px; }
+  .sh .shs.ok { color: #3ecf7f; }
+  .sh .shs.bad { color: #ff6b6b; }
+  .sh .f { margin-bottom: 0; }
+  .sh .shb { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .sh .shb button { flex: 1; min-width: 120px; border: 1px solid rgba(232,185,79,.45); background: transparent; color: #F0C065; border-radius: 10px; padding: 10px; font-weight: 700; font-size: 13px; }
+  .sh .shb button.gold { background: linear-gradient(145deg, #F0C065, #D9A13C); color: #141414; border-color: #E3B65A; }
+  .sh .note b { color: #fff; }
 
   /* ===== UYTAKLIF — Premium Black & Gold ===== */
   :root { --bg: #080A0C; --bg2: #191B1E; --card: #111315; --text: #FFFFFF; --hint: #B8B8B8; --sep: rgba(146,146,146,.55);
@@ -1128,7 +1115,6 @@
 
     <div id="mineList" class="hidden"></div>
     <div id="narxList" class="hidden"></div>
-    <button type="button" class="fallback-btn hidden" id="narxSave">💾 Narxlarni saqlash</button>
   </section>
 </main>
 
@@ -2282,118 +2268,71 @@ $("#mineList").addEventListener("click", async (ev) => {
   } catch (e) { alertMsg("Xatolik: " + e.message); }
 });
 
-/* ---------- Narxlar: hamma dachaning narxi bitta sahifada ---------- */
-let narxItems = [];
-const nxState = new Map(); // id -> { a, b, kel, sorov, due }
-const nxOrig = new Map();
-const nxSnap = (e) => ({ a: spaced(e.narx_ish_kuni), b: e.dam_kelishuv ? "" : spaced(e.narx_dam_olish), kel: !!e.dam_kelishuv,
-  sorov: !e.dam_kelishuv && e.narx_ish_kuni == null && e.narx_dam_olish == null, due: e.narx_muddati || "" });
-const nxChanged = (id) => JSON.stringify(nxState.get(id)) !== JSON.stringify(nxOrig.get(id));
-const nxBadge = (s) => {
-  if (s.sorov) return `<span class="nxst sr">So'rov bo'yicha</span>`;
-  if (s.due && priceExpired({ narx_muddati: s.due })) return `<span class="nxst old">Muddati o'tgan</span>`;
-  return s.due ? `<span class="nxst ok">${esc(dueTxt({ narx_muddati: s.due }))}</span>` : "";
-};
-function nxRow(e) {
-  const s = nxState.get(e.id);
-  return `<div class="nx${nxChanged(e.id) ? " ch" : ""}" data-nx="${e.id}">
-    <div class="nxhd"><div class="th" style="background-image:url('${esc((e.rasmlar || [])[0] || "")}')"></div>
-      <div class="nxt"><b>#${e.id}</b>${e.nomi ? " · " + esc(e.nomi) : ""}<small>📍 ${esc(e.hudud || "")}${e.holat !== "faol" ? " · " + esc(e.holat) : ""}</small></div>
-      <span class="nxb">${nxBadge(s)}</span></div>
-    <div class="two${s.sorov ? " hidden" : ""}">
-      <label class="f"><span>💰 Ish kuni</span><input class="in money-in" data-k="a" type="text" inputmode="numeric" autocomplete="off" placeholder="2 000 000" value="${esc(s.a)}"></label>
-      <label class="f${s.kel ? " hidden" : ""}"><span>💰 Dam olish kuni</span><input class="in money-in" data-k="b" type="text" inputmode="numeric" autocomplete="off" placeholder="3 000 000" value="${esc(s.b)}"></label>
-    </div>
-    <div class="ptoggles">
-      <button type="button" class="ptog${s.kel ? " on" : ""}${s.sorov ? " hidden" : ""}" data-t="kel">🤝 Dam olish: kelishuv</button>
-      <button type="button" class="ptog${s.sorov ? " on" : ""}" data-t="sorov">💬 So'rov asosida</button>
-    </div>
-    <label class="nxdue${s.sorov ? " hidden" : ""}"><span>📅 Qaysi sanagacha</span><input class="in" data-k="due" type="date" value="${esc(s.due)}"></label>
-  </div>`;
+/* ---------- Narxlar: Google Sheets jadvali ---------- */
+let sheetInfo = null;
+const sheetCell = (v) => v == null ? "" : String(v);
+const dmy = (d) => d ? d.slice(8, 10) + "." + d.slice(5, 7) + "." + d.slice(0, 4) : "";
+function sheetTsv(list) {
+  const head = ["№", "Nomi", "Hudud", "Ish kuni narxi", "Dam olish kuni narxi", "Qaysi sanagacha"];
+  const rows = list.map((e) => {
+    const sorov = !e.dam_kelishuv && e.narx_ish_kuni == null && e.narx_dam_olish == null;
+    return [e.id, (e.nomi || "").replace(/\s+/g, " "), e.hudud || "", sorov ? "so'rov" : spaced(e.narx_ish_kuni),
+      e.dam_kelishuv ? "kelishuv" : spaced(e.narx_dam_olish), dmy(e.narx_muddati)].map(sheetCell).join("\t");
+  });
+  return [head.join("\t"), ...rows].join("\n");
 }
-function renderNarx() {
-  const n = narxItems.filter((e) => nxChanged(e.id)).length;
-  $("#narxList").innerHTML = narxItems.length ? `
-    <div class="nxtop"><div class="nxh">📅 Hamma dachaga bitta sana qo'yish (so'rov asosidagilardan tashqari)</div>
-      <div class="nxall"><input class="in" id="nxAllDue" type="date"><button type="button" id="nxAllBtn">Qo'yish</button></div></div>
-    ${narxItems.map(nxRow).join("")}` : `<div class="empty"><b>💰</b>Hali e'lon yo'q.</div>`;
-  nxCount(n);
-}
-function nxCount(n = narxItems.filter((e) => nxChanged(e.id)).length) {
-  const txt = n ? `💾 Narxlarni saqlash (${n} ta)` : "💾 Narxlarni saqlash";
-  $("#narxSave").textContent = txt;
-  $("#narxSave").classList.toggle("hidden", inTelegram || adminTab !== "narx");
-  if (tg && currentView === "admin" && adminTab === "narx") tg.MainButton.setParams({ text: txt });
+const ago = (iso) => { if (!iso) return "hali o'qilmagan"; const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  return m < 1 ? "hozirgina" : m < 60 ? `${m} daqiqa oldin` : m < 1440 ? `${Math.round(m / 60)} soat oldin` : new Date(iso).toLocaleString("ru-RU"); };
+function renderSheet() {
+  const d = sheetInfo || {};
+  $("#narxList").innerHTML = `
+    <div class="sh">
+      <div class="shh">📊 Narxlar Google Sheets jadvalida</div>
+      <div class="shs ${d.url ? (d.xato ? "bad" : "ok") : ""}">${d.url ? (d.xato ? "⚠️ " + esc(d.xato) : "✅ Jadval ulangan · oxirgi o'qish: " + esc(ago(d.vaqt))) : "Jadval hali ulanmagan"}</div>
+      <label class="f"><span>Jadval havolasi (Google Sheets)</span><input class="in" id="shUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/..." value="${esc(d.url || "")}"></label>
+      <div class="shb">
+        <button type="button" class="gold" id="shSave">🔗 Ulash</button>
+        ${d.url ? `<button type="button" id="shSync">🔄 Hozir yangilash</button><button type="button" id="shOpen">↗️ Jadvalni ochish</button>` : ""}
+      </div>
+    </div>
+    <div class="sh">
+      <div class="shh">📋 Jadvalni to'ldirish</div>
+      <div class="note">Tugmani bosing, keyin jadvalda A1 katakchani tanlab, joylang (Ctrl+V / ⌘+V). Hamma dachalar hozirgi narxlari bilan tushadi. Yangi dacha qo'shsangiz, jadvalga yangi qator yozing (№ — dacha raqami).</div>
+      <div class="shb"><button type="button" class="gold" id="shCopy">📋 Ro'yxatni nusxalash (${(d.items || []).length} ta)</button></div>
+    </div>
+    <div class="sh">
+      <div class="shh">✍️ Jadvalda qanday yoziladi</div>
+      <div class="note">• Narx: <b>2 000 000</b><br>• Dam olish kuni kelishuv bo'lsa: <b>kelishuv</b><br>• Narx so'rov bo'yicha bo'lsa: narxlarni bo'sh qoldiring yoki <b>so'rov</b><br>• Sana: <b>31.12.2026</b> — shu kundan keyin o'zi "Narx so'rov bo'yicha" chiqadi<br>• Nomi va Hudud ustunlari faqat siz uchun, ular o'zgarmaydi.<br>Mini App jadvalni har daqiqada tekshiradi.</div>
+    </div>`;
 }
 async function loadNarx() {
   $("#narxList").innerHTML = `<div class="loader">Yuklanmoqda…</div>`;
-  try {
-    const d = await call("admin_list", {});
-    narxItems = (d.items || []).slice().sort((x, y) => x.id - y.id);
-    nxState.clear(); nxOrig.clear();
-    narxItems.forEach((e) => { nxState.set(e.id, nxSnap(e)); nxOrig.set(e.id, nxSnap(e)); });
-    renderNarx();
-  } catch (e) {
-    $("#narxList").innerHTML = `<div class="empty">Xatolik: ${esc(e.message)}</div>`;
-  }
+  try { sheetInfo = await call("sheet_get", {}); renderSheet(); }
+  catch (e) { $("#narxList").innerHTML = `<div class="empty">Xatolik: ${esc(e.message)}</div>`; }
 }
-function nxRefresh(card, id) {
-  card.classList.toggle("ch", nxChanged(id));
-  card.querySelector(".nxb").innerHTML = nxBadge(nxState.get(id));
-  nxCount();
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (_) { /* */ }
+  const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (_) { /* */ }
+  ta.remove(); return ok;
 }
-$("#narxList").addEventListener("input", (ev) => {
-  const inp = ev.target, card = inp.closest("[data-nx]");
-  if (!card) return;
-  const id = Number(card.dataset.nx), s = nxState.get(id);
-  if (inp.classList.contains("money-in")) {
-    const pos = inp.selectionStart ?? inp.value.length;
-    const before = inp.value.slice(0, pos).replace(/\D/g, "").length;
-    const v = spaced(inp.value); inp.value = v;
-    let i = 0, seen = 0; while (i < v.length && seen < before) { if (/\d/.test(v[i])) seen++; i++; }
-    try { inp.setSelectionRange(i, i); } catch (_) {}
-  }
-  s[inp.dataset.k] = inp.value;
-  nxRefresh(card, id);
-});
-$("#narxList").addEventListener("click", (ev) => {
-  if (ev.target.closest("#nxAllBtn")) {
-    const v = $("#nxAllDue").value;
-    if (!v) return alertMsg("Avval sanani tanlang");
-    haptic();
-    narxItems.forEach((e) => { const s = nxState.get(e.id); if (!s.sorov) s.due = v; });
-    return renderNarx();
-  }
-  const b = ev.target.closest("button[data-t]"); if (!b) return;
-  const card = b.closest("[data-nx]"), id = Number(card.dataset.nx), s = nxState.get(id);
+$("#narxList").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button"); if (!b) return;
   haptic();
-  if (b.dataset.t === "kel") { s.kel = !s.kel; if (s.kel) s.b = ""; }
-  else { s.sorov = !s.sorov; if (s.sorov) { s.kel = false; s.a = ""; s.b = ""; s.due = ""; } }
-  card.outerHTML = nxRow(narxItems.find((e) => e.id === id));
-  nxCount();
-});
-let nxSending = false;
-async function saveNarx() {
-  if (nxSending) return;
-  const ch = narxItems.filter((e) => nxChanged(e.id));
-  if (!ch.length) return alertMsg("O'zgartirilgan narx yo'q");
-  const bad = ch.find((e) => { const s = nxState.get(e.id); return !s.sorov && !s.a && !s.b && !s.kel; });
-  if (bad) return alertMsg(`#${bad.id}: narx yozing yoki "So'rov asosida"ni tanlang`);
-  nxSending = true; tg?.MainButton.showProgress(); $("#narxSave").disabled = true;
-  try {
-    const items = ch.map((e) => { const s = nxState.get(e.id);
-      return { id: e.id, narx_ish_kuni: s.a, narx_dam_olish: s.b, dam_kelishuv: s.kel, sorov: s.sorov, narx_muddati: s.due }; });
-    const d = await call("narxlar", { items });
-    haptic("heavy");
-    alertMsg(d.fail?.length ? `⚠️ ${d.saved} ta saqlandi, xato: #${d.fail.join(", #")}` : `✅ ${d.saved} ta dacha narxi yangilandi!`);
-    await loadNarx(); loadList();
-  } catch (e) {
-    alertMsg("Xatolik: " + e.message);
-  } finally {
-    nxSending = false; tg?.MainButton.hideProgress(); $("#narxSave").disabled = false;
+  if (b.id === "shCopy") {
+    const ok = await copyText(sheetTsv((sheetInfo?.items) || []));
+    return alertMsg(ok ? "✅ Nusxalandi. Endi jadvalda A1 katakchaga joylang." : "Nusxalab bo'lmadi");
   }
-}
-$("#narxSave").addEventListener("click", saveNarx);
+  if (b.id === "shOpen") { const u = sheetInfo?.url; if (u) (tg?.openLink ? tg.openLink(u) : window.open(u, "_blank")); return; }
+  const isSave = b.id === "shSave"; if (!isSave && b.id !== "shSync") return;
+  b.disabled = true; const old = b.textContent; b.textContent = "⏳ …";
+  try {
+    const r = isSave ? await call("sheet_set", { url: $("#shUrl").value.trim() }) : await call("sheet_sync", {});
+    alertMsg(r.rows != null ? `✅ Jadval o'qildi: ${r.rows} ta qator, ${r.saved} ta dacha narxi yangilandi.` : "✅ Saqlandi");
+    loadList();
+  } catch (e) { alertMsg("Xatolik: " + e.message); }
+  finally { b.disabled = false; b.textContent = old; loadNarx(); }
+});
 
 let adminTab = "new";
 function openTab(t) {
@@ -2546,20 +2485,17 @@ function show(view) {
 function syncMainButton() {
   if (!tg) return;
   const mb = tg.MainButton;
-  mb.offClick(mainAction); mb.offClick(submitForm); mb.offClick(saveNarx);
+  mb.offClick(mainAction); mb.offClick(submitForm);
   if (currentView === "detail") {
     const e = items.find((x) => x.id === detailId);
     mb.hide();
   } else if (currentView === "admin" && adminTab === "new") {
     mb.setParams({ text: editId ? "💾 O'zgarishlarni saqlash" : "✅ E'lonni joylash", color: "#E9B44C", text_color: "#141414", is_visible: true }); mb.onClick(submitForm);
-  } else if (currentView === "admin" && adminTab === "narx") {
-    mb.setParams({ text: "💾 Narxlarni saqlash", color: "#E9B44C", text_color: "#141414", is_visible: true }); mb.onClick(saveNarx); nxCount();
   } else {
     mb.hide();
   }
   if (currentView === "detail") tg.BackButton.show(); else tg.BackButton.hide();
   $("#submitFallback").classList.toggle("hidden", inTelegram);
-  $("#narxSave").classList.toggle("hidden", inTelegram || currentView !== "admin" || adminTab !== "narx");
 }
 tg?.BackButton.onClick(() => (viewerOpen ? closeViewer() : show("catalog")));
 $("#adminBtn").addEventListener("click", () => { haptic(); if (currentView === "admin") goHome(); else show("admin"); });
