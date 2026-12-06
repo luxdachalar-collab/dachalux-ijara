@@ -1123,8 +1123,7 @@
       <div class="f hidden" id="isitishField"><span>Isitish tizimi</span><div class="tags" data-name="isitish" data-multi="1"></div></div>
       <div class="f hidden" id="remontField"><span>Remonti</span><div class="tags" data-name="remont"></div></div>
       <div class="f hidden"><span>Atrofida</span><div class="tags" data-name="atrofida" data-multi="1"></div></div>
-      <label class="f"><span>🎬 Instagram video havolasi</span><input class="in" name="video_instagram" type="url" inputmode="url" placeholder="https://www.instagram.com/reel/..."></label>
-      <label class="f"><span>▶️ YouTube video havolasi</span><input class="in" name="video_youtube" type="url" inputmode="url" placeholder="https://youtu.be/..."></label>
+      <label class="f"><span>🎬 Video havolasi (YouTube, Instagram yoki boshqa)</span><input class="in" name="video" type="url" inputmode="url" placeholder="https://..."></label>
       <label class="f"><span>Tavsif</span><textarea class="in" name="tavsif" placeholder="Ta'mir, hujjatlar, jihozlar, qulayliklar…"></textarea></label>
       <label class="f"><span>📞 DachaLux raqami (e'londa hammaga ko'rinadi)</span><input class="in" name="telefon" type="tel" inputmode="numeric" value="+998" placeholder="+998(90)-123-45-67"></label><div class="note hidden" id="telErr" style="color:#ff6b6b">Raqam to'liq emas: +998 dan keyin 9 ta raqam bo'lishi kerak</div>
       <label class="f hidden"><span>🔒 Egasining raqami (faqat admin ko'radi)</span><input class="in" name="egasi_tel" type="tel" inputmode="tel" placeholder="+998(90)-123-45-67"></label>
@@ -1703,8 +1702,8 @@ function capsHtml(e, rest) {
   return out.join("");
 }
 const cardTitle = (e) => e.nomi || rooms(e);
-// Video havolalari (Instagram / YouTube): bittasi bo'lsa darhol ochiladi, ikkalasi bo'lsa tanlash oynasi
-const videos = (e) => [["Instagram", e.video_instagram], ["YouTube", e.video_youtube]].filter(([, u]) => /^https?:\/\//.test(String(u || "")));
+// Video havolasi: bitta maydon (bazada video_instagram ustunida saqlanadi; eski yozuvlar uchun video_youtube ham o'qiladi)
+const videos = (e) => { const u = String(e.video_instagram || e.video_youtube || ""); return /^https?:\/\//.test(u) ? [["Video", u]] : []; };
 const openUrl = (u) => { if (tg?.openLink && inTelegram) tg.openLink(u); else window.open(u, "_blank"); };
 function openVideo(e) {
   haptic();
@@ -2461,7 +2460,8 @@ function startEdit(e) {
   const form = $("#form");
   const set = (name, v) => { const el = form.elements[name]; if (el) el.value = v == null ? "" : String(v).replace(/\.0+$/, ""); };
   ["hudud", "manzil", "moljal", "narx_ish_kuni", "narx_dam_olish", "narx_muddati", "sigim", "dacha_kodi", "egasi_tel", "izoh", "valyuta", "xonalar", "yotoqxona", "mehmonxona", "maydon", "umumiy_maydon",
-    "eni", "uzunasi", "qavat", "qavatlar_soni", "basseyn_ochiq", "basseyn_yopiq", "kompyuter", "tavsif", "telefon", "nomi", "sanuzel", "video_instagram", "video_youtube"].forEach((k) => set(k, e[k]));
+    "eni", "uzunasi", "qavat", "qavatlar_soni", "basseyn_ochiq", "basseyn_yopiq", "kompyuter", "tavsif", "telefon", "nomi", "sanuzel"].forEach((k) => set(k, e[k]));
+  set("video", e.video_instagram || e.video_youtube);
   form.elements.telefon.value = phoneMask(e.telefon);
   form.elements.narx_ish_kuni.value = spaced(e.narx_ish_kuni); form.elements.narx_dam_olish.value = spaced(e.narx_dam_olish);
   priceMode.kel = !!e.dam_kelishuv;
