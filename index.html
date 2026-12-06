@@ -342,6 +342,17 @@
   .editbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: rgba(7,158,255,.12);
     border: 1px solid rgba(7,158,255,.4); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
   .mine .acts button.del { color: #ff6b81; }
+  /* ===== Narxlar (Google Sheets) ===== */
+  .sh { background: var(--card); border: 1px solid rgba(232,185,79,.35); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  .sh .shh { font-weight: 700; font-size: 15px; color: var(--gold2); margin-bottom: 6px; }
+  .sh .shs { font-size: 12.5px; color: var(--hint); margin-bottom: 8px; }
+  .sh .shs.ok { color: #3ecf7f; }
+  .sh .shs.bad { color: #ff6b6b; }
+  .sh .f { margin-bottom: 0; }
+  .sh .shb { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .sh .shb button { flex: 1; min-width: 120px; border: 1px solid rgba(232,185,79,.45); background: transparent; color: #F0C065; border-radius: 10px; padding: 10px; font-weight: 700; font-size: 13px; }
+  .sh .shb button.gold { background: linear-gradient(145deg, #F0C065, #D9A13C); color: #141414; border-color: #E3B65A; }
+  .sh .note b { color: #fff; }
 
   /* ===== UYTAKLIF — Premium Black & Gold ===== */
   :root { --bg: #080A0C; --bg2: #191B1E; --card: #111315; --text: #FFFFFF; --hint: #B8B8B8; --sep: rgba(146,146,146,.55);
@@ -1031,6 +1042,7 @@
     <div class="tabs">
       <button class="pill on" data-tab="new">➕ Yangi e'lon</button>
       <button class="pill" data-tab="mine">📋 E'lonlar</button>
+      <button class="pill" data-tab="narx">💰 Narxlar</button>
     </div>
 
     <div class="editbar hidden" id="editBar"><b></b><button type="button" class="pill" id="editCancel">✕ Bekor qilish</button></div>
@@ -1102,6 +1114,7 @@
     </form>
 
     <div id="mineList" class="hidden"></div>
+    <div id="narxList" class="hidden"></div>
   </section>
 </main>
 
@@ -2255,13 +2268,81 @@ $("#mineList").addEventListener("click", async (ev) => {
   } catch (e) { alertMsg("Xatolik: " + e.message); }
 });
 
+/* ---------- Narxlar: Google Sheets jadvali ---------- */
+let sheetInfo = null;
+const sheetCell = (v) => v == null ? "" : String(v);
+const dmy = (d) => d ? d.slice(8, 10) + "." + d.slice(5, 7) + "." + d.slice(0, 4) : "";
+function sheetTsv(list) {
+  const head = ["№", "Nomi", "Hudud", "Ish kuni narxi", "Dam olish kuni narxi", "Qaysi sanagacha"];
+  const rows = list.map((e) => {
+    const sorov = !e.dam_kelishuv && e.narx_ish_kuni == null && e.narx_dam_olish == null;
+    return [e.id, (e.nomi || "").replace(/\s+/g, " "), e.hudud || "", sorov ? "so'rov" : spaced(e.narx_ish_kuni),
+      e.dam_kelishuv ? "kelishuv" : spaced(e.narx_dam_olish), dmy(e.narx_muddati)].map(sheetCell).join("\t");
+  });
+  return [head.join("\t"), ...rows].join("\n");
+}
+const ago = (iso) => { if (!iso) return "hali o'qilmagan"; const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  return m < 1 ? "hozirgina" : m < 60 ? `${m} daqiqa oldin` : m < 1440 ? `${Math.round(m / 60)} soat oldin` : new Date(iso).toLocaleString("ru-RU"); };
+function renderSheet() {
+  const d = sheetInfo || {};
+  $("#narxList").innerHTML = `
+    <div class="sh">
+      <div class="shh">📊 Narxlar Google Sheets jadvalida</div>
+      <div class="shs ${d.url ? (d.xato ? "bad" : "ok") : ""}">${d.url ? (d.xato ? "⚠️ " + esc(d.xato) : "✅ Jadval ulangan · oxirgi o'qish: " + esc(ago(d.vaqt))) : "Jadval hali ulanmagan"}</div>
+      <label class="f"><span>Jadval havolasi (Google Sheets)</span><input class="in" id="shUrl" type="url" placeholder="https://docs.google.com/spreadsheets/d/..." value="${esc(d.url || "")}"></label>
+      <div class="shb">
+        <button type="button" class="gold" id="shSave">🔗 Ulash</button>
+        ${d.url ? `<button type="button" id="shSync">🔄 Hozir yangilash</button><button type="button" id="shOpen">↗️ Jadvalni ochish</button>` : ""}
+      </div>
+    </div>
+    <div class="sh">
+      <div class="shh">📋 Jadvalni to'ldirish</div>
+      <div class="note">Tugmani bosing, keyin jadvalda A1 katakchani tanlab, joylang (Ctrl+V / ⌘+V). Hamma dachalar hozirgi narxlari bilan tushadi. Yangi dacha qo'shsangiz, jadvalga yangi qator yozing (№ — dacha raqami).</div>
+      <div class="shb"><button type="button" class="gold" id="shCopy">📋 Ro'yxatni nusxalash (${(d.items || []).length} ta)</button></div>
+    </div>
+    <div class="sh">
+      <div class="shh">✍️ Jadvalda qanday yoziladi</div>
+      <div class="note">• Narx: <b>2 000 000</b><br>• Dam olish kuni kelishuv bo'lsa: <b>kelishuv</b><br>• Narx so'rov bo'yicha bo'lsa: narxlarni bo'sh qoldiring yoki <b>so'rov</b><br>• Sana: <b>31.12.2026</b> — shu kundan keyin o'zi "Narx so'rov bo'yicha" chiqadi<br>• Nomi va Hudud ustunlari faqat siz uchun, ular o'zgarmaydi.<br>Mini App jadvalni har daqiqada tekshiradi.</div>
+    </div>`;
+}
+async function loadNarx() {
+  $("#narxList").innerHTML = `<div class="loader">Yuklanmoqda…</div>`;
+  try { sheetInfo = await call("sheet_get", {}); renderSheet(); }
+  catch (e) { $("#narxList").innerHTML = `<div class="empty">Xatolik: ${esc(e.message)}</div>`; }
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (_) { /* */ }
+  const ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (_) { /* */ }
+  ta.remove(); return ok;
+}
+$("#narxList").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button"); if (!b) return;
+  haptic();
+  if (b.id === "shCopy") {
+    const ok = await copyText(sheetTsv((sheetInfo?.items) || []));
+    return alertMsg(ok ? "✅ Nusxalandi. Endi jadvalda A1 katakchaga joylang." : "Nusxalab bo'lmadi");
+  }
+  if (b.id === "shOpen") { const u = sheetInfo?.url; if (u) (tg?.openLink ? tg.openLink(u) : window.open(u, "_blank")); return; }
+  const isSave = b.id === "shSave"; if (!isSave && b.id !== "shSync") return;
+  b.disabled = true; const old = b.textContent; b.textContent = "⏳ …";
+  try {
+    const r = isSave ? await call("sheet_set", { url: $("#shUrl").value.trim() }) : await call("sheet_sync", {});
+    alertMsg(r.rows != null ? `✅ Jadval o'qildi: ${r.rows} ta qator, ${r.saved} ta dacha narxi yangilandi.` : "✅ Saqlandi");
+    loadList();
+  } catch (e) { alertMsg("Xatolik: " + e.message); }
+  finally { b.disabled = false; b.textContent = old; loadNarx(); }
+});
+
 let adminTab = "new";
 function openTab(t) {
   adminTab = t;
   document.querySelectorAll(".tabs .pill").forEach((x) => x.classList.toggle("on", x.dataset.tab === t));
   $("#form").classList.toggle("hidden", t !== "new");
   $("#mineList").classList.toggle("hidden", t !== "mine");
+  $("#narxList").classList.toggle("hidden", t !== "narx");
   if (t === "mine") loadMine();
+  if (t === "narx") loadNarx();
   window.scrollTo(0, 0);
   syncMainButton();
 }
