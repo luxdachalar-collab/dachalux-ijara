@@ -616,10 +616,11 @@
   .favbig { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 12px; padding: 9px;
     border: 1.5px solid var(--gold); border-radius: 26px; background: transparent; color: var(--gold2); font-weight: 700; font-size: 15px; }
   .favbig .lc { width: 19px; height: 19px; }
-  .noalc { display: inline-flex; align-items: center; gap: 5px; height: 30px; box-sizing: border-box; padding: 0 12px; border: 1.5px solid #E5484D; border-radius: 15px;
-    color: #FF6B6B; background: rgba(229,72,77,.10); font-size: 13px; font-weight: 800; letter-spacing: .4px; white-space: nowrap; }
-  .famnote { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 12px; padding: 9px 12px; border: 1px solid rgba(240,192,101,.55);
-    border-radius: 14px; background: rgba(240,192,101,.08); color: var(--gold2); font-size: 14px; font-weight: 700; text-align: center; }
+  .dhead .noalc, .dhead .sharebtn { min-width: 132px; justify-content: center; }
+  .dhead .noalc { display: inline-flex; align-items: center; gap: 5px; height: 30px; box-sizing: border-box; padding: 0 12px; border: 1px solid #E5484D; border-radius: 15px;
+    color: #FF6B6B; background: rgba(229,72,77,.10); font-size: 13px; font-weight: 700; line-height: 1; white-space: nowrap; }
+  .famnote { margin: 0 0 12px; padding: 2px 4px; color: #fff; font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600;
+    font-size: clamp(14px, 4.7vw, 20px); letter-spacing: .2px; line-height: 1.2; text-align: center; white-space: nowrap; }
   .frow { display: flex; gap: 10px; margin-top: 12px; } .frow > * { flex: 1 1 0; min-width: 0; margin-top: 0 !important; }
   .vidbtn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px; border: 1.5px solid var(--gold); border-radius: 26px;
     background: rgba(240,192,101,.12); color: var(--gold2); font-weight: 700; font-size: 15px; white-space: nowrap; }
@@ -988,7 +989,7 @@
   .card .bot .pdue .lc { color: #E9B44C !important; width: 14px !important; height: 14px !important; }
 </style>
 <link rel="preconnect" href="https://xmuatfimdtuhpaitnwnt.supabase.co" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Open+Sans:wght@500;600&family=Cormorant+Garamond:ital,wght@1,600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Open+Sans:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,600&display=swap">
 </head>
 <body>
 
@@ -1036,7 +1037,7 @@
 <main>
   <section id="vCatalog">
     <div class="listhead"><div class="count" id="count"></div></div>
-    <div class="famnote" id="famNote">👨‍👩‍👧‍👦 <span>Barcha dachalar faqat oila va ulfatlar uchun</span></div>
+    <div class="famnote" id="famNote">Barcha dachalar faqat oila va ulfatlar uchun</div>
     <div class="sechead"><h2 id="secTitle">So'nggi e'lonlar</h2><button type="button" class="seeall hidden" id="seeAll"><span>Barchasini ko'rish</span><i data-ic="arrow-right"></i></button></div>
     <div id="list"><div class="loader">Yuklanmoqda…</div></div>
   </section>
