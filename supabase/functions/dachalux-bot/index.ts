@@ -371,6 +371,7 @@ function shareCaption(e: any, l: Lang): string {
       L.push(`${SH_EMOJI[t] ?? "✅"} ${esc(tr(t) + extra)}`);
     }
   }
+  L.push("", ru ? "🚫 <b>Без алкоголя</b>" : "🚫 <b>Alkogolsiz</b>", ru ? "👨‍👩‍👧‍👦 <b>Только для семей и друзей</b>" : "👨‍👩‍👧‍👦 <b>Faqat oila va ulfatlar uchun</b>");
   if (e.telefon) L.push("", `📞 ${esc(ph(e.telefon))}`);
   let out = L.join("\n");
   if (out.length > 1000) out = out.slice(0, 997) + "…";
