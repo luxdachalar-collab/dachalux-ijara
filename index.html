@@ -536,6 +536,15 @@
   .gmain .gx { position: absolute; right: 12px; bottom: 12px; width: 38px; height: 38px; border-radius: 12px; background: rgba(8,21,34,.72);
     color: #fff; display: flex; align-items: center; justify-content: center; }
   .gmain .gx .lc { width: 19px; height: 19px; }
+  .gmain .gtrack { position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
+    scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
+  .gmain .gtrack::-webkit-scrollbar { display: none; }
+  .gmain .gslide { flex: 0 0 100%; height: 100%; scroll-snap-align: center; scroll-snap-stop: always; background: var(--bg2) center / cover no-repeat; }
+  .gmain .gc, .gmain .gx { z-index: 1; }
+  .gmain .gc { pointer-events: none; }
+  .gdots { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .gdots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.28); transition: all .2s; }
+  .gdots i.on { width: 18px; border-radius: 3px; background: #E8B94F; }
   .thumbs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; margin-top: 8px; }
   .thumbs button { aspect-ratio: 1.45; border-radius: 11px; border: 2px solid transparent; padding: 0; background: var(--bg2) center / cover no-repeat; }
   .thumbs button.on { border-color: var(--gold); }
@@ -561,6 +570,10 @@
   .sharebtn .lc { width: 17px; height: 17px; }
   .sharebtn:active { transform: scale(.96); }
   .pcap { background: var(--gold); color: #fff; font-weight: 800; font-size: 21px; padding: 10px 16px; border-radius: 26px; white-space: nowrap; }
+  .dhead .pcap { font-size: 14px !important; padding: 7px 12px !important; border-radius: 16px; line-height: 1.35; }
+  .dhead .pcap small { font-size: 12px; font-weight: 600; opacity: .8; }
+  .dhead .dtl { grid-column: 1 / -1; }
+  .dhead .pcap { grid-column: 1 / -1; justify-self: start !important; width: fit-content; max-width: 100%; display: flex; flex-wrap: wrap; gap: 2px 14px; }
   .blk { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 13px 14px; margin-top: 10px; }
   .blk h3 { margin: 0 0 9px; display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 800; color: #fff; text-transform: none; letter-spacing: 0; }
   .blk h3 .lc { width: 21px; height: 21px; color: var(--gold2); }
@@ -1682,8 +1695,6 @@ function openDetail(id) {
   const sh = e.sharoitlar || [];
   const kom = sh.filter((x) => BASE.includes(x));
   const rest = sh.filter((x) => !BASE.includes(x));
-  const thumbs = photos.length > 1 ? photos.slice(0, photos.length > 6 ? 5 : 6) : [];
-  const extra = photos.length > 6 ? photos.length - 5 : 0;
   const fav = favs.has(e.id);
   $("#vDetail").innerHTML = `
     <div class="dtop">
@@ -1691,10 +1702,11 @@ function openDetail(id) {
       <div class="dlogo"><b>DACHA<span>LUX</span></b><small>${t("Dacha ijarasi")}</small></div>
       <div class="rbtns"><button class="cbtnr heart ${fav ? "on" : ""}" id="dFav" aria-label="${t("Saqlab qo'yish")}">${I("heart")}</button></div>
     </div>
-    <div class="gmain" id="gmain" style="background-image:url('${esc(photos[0] || "")}')">
+    <div class="gmain" id="gmain">
+      <div class="gtrack" id="gtrack">${(photos.length ? photos : [""]).map((p, i) => `<div class="gslide" data-bg="${esc(p)}"${i < 2 && p ? ` style="background-image:url('${esc(p)}')"` : ""}></div>`).join("")}</div>
       ${photos.length ? `<span class="gc">${I("images")}<span id="gcount">1/${photos.length}</span></span><span class="gx">${I("expand")}</span>` : ""}
     </div>
-    ${thumbs.length ? `<div class="thumbs" id="thumbs">${thumbs.map((p, i) => `<button type="button" class="${i === 0 ? "on" : ""}" data-i="${i}" style="background-image:url('${esc(p)}')"></button>`).join("")}${extra ? `<button type="button" class="plus" data-i="5">+${extra}</button>` : ""}</div>` : ""}
+    ${photos.length > 1 ? `<div class="gdots" id="gdots">${photos.map((_, i) => `<i class="${i === 0 ? "on" : ""}"></i>`).join("")}</div>` : ""}
     <div class="dhead">
       <div class="dchips"><span class="tchip">${I(TYPE_IC[e.turi] || "house")}${esc(t(e.turi))}</span><span class="idchip">ID/${String(seqNo(e)).padStart(2, "0")}</span></div>
       <button class="sharebtn" id="dMore">${I("send")}<span>${t("Ulashish")}</span></button>
@@ -1713,27 +1725,18 @@ function openDetail(id) {
     <button class="favbig heart ${fav ? "on" : ""}" id="favBtn">${I("heart")}<span>${fav ? t("Saqlangan") : t("Saqlab qo'yish")}</span></button>
     <button class="callbig" id="callBtn">${e.telefon ? I("phone") + `<span>${esc(prettyPhone(e.telefon))}</span>` : `<span>${t("Qiziqaman")}</span>`}</button>
     <div style="height:16px"></div>`;
+  // Karusel: barmoq bilan yonga surish (scroll-snap), pastda nuqtalar
+  const track = $("#gtrack"), slides = [...track.children], dots = [...document.querySelectorAll("#gdots i")];
+  const loadAround = (i) => [i - 1, i, i + 1, i + 2].forEach((k) => { const s = slides[k]; if (s && s.dataset.bg && !s.style.backgroundImage) s.style.backgroundImage = `url('${s.dataset.bg}')`; });
   const setG = (i) => {
-    galIdx = i;
-    $("#gmain").style.backgroundImage = `url('${photos[i]}')`;
+    if (i === galIdx) return;
+    galIdx = i; loadAround(i);
     if ($("#gcount")) $("#gcount").textContent = `${i + 1}/${photos.length}`;
-    document.querySelectorAll("#thumbs button").forEach((b) => b.classList.toggle("on", Number(b.dataset.i) === i && !b.classList.contains("plus")));
+    dots.forEach((d, k) => d.classList.toggle("on", k === i));
   };
-  $("#thumbs")?.addEventListener("click", (ev) => {
-    const b = ev.target.closest("button[data-i]"); if (!b) return;
-    haptic();
-    if (b.classList.contains("plus")) return openViewer(photos, 5);
-    setG(Number(b.dataset.i));
-  });
-  // asosiy rasmni surish
-  let sx = null;
-  $("#gmain").addEventListener("touchstart", (ev) => { sx = ev.touches[0].clientX; }, { passive: true });
-  $("#gmain").addEventListener("touchend", (ev) => {
-    if (sx == null) return; const dx = ev.changedTouches[0].clientX - sx; sx = null;
-    if (Math.abs(dx) > 40 && photos.length > 1) { setG((galIdx + (dx < 0 ? 1 : -1) + photos.length) % photos.length); gmainSwiped = true; }
-  });
-  let gmainSwiped = false;
-  $("#gmain").addEventListener("click", () => { if (gmainSwiped) { gmainSwiped = false; return; } if (photos.length) openViewer(photos, galIdx); });
+  track.addEventListener("scroll", () => { const w = track.clientWidth || 1; setG(Math.max(0, Math.min(photos.length - 1, Math.round(track.scrollLeft / w)))); }, { passive: true });
+  track.addEventListener("click", () => { if (photos.length) openViewer(photos, galIdx); });
+  $("#gmain .gx")?.addEventListener("click", (ev) => { ev.stopPropagation(); openViewer(photos, galIdx); });
   $("#dBack").addEventListener("click", () => { haptic(); show("catalog"); });
   const syncFav = () => {
     const on = favs.has(id);
@@ -1993,7 +1996,7 @@ function dragEnd() {
   if (!drag) return;
   drag = null;
   document.body.classList.remove("dragging");
-  try { tg?.enableVerticalSwipes?.(); } catch (_) { /* */ }
+  /* vertikal surish butun ilovada o'chiq turadi (karusel uchun) */
   dragClickBlock = Date.now() + 400;
   renderPhotos();
 }
@@ -2381,6 +2384,7 @@ $("#adminBtn").addEventListener("click", () => { haptic(); if (currentView === "
 /* ---------- Ishga tushirish ---------- */
 (async function init() {
   tg?.ready(); tg?.expand();
+  try { tg?.disableVerticalSwipes?.(); } catch (_) { /* */ } // rasm surganda Mini App pastga tushib ketmasin
   try { tg?.setHeaderColor("#081522"); tg?.setBackgroundColor("#081522"); tg?.setBottomBarColor?.("#081522"); } catch (_) { /* */ }
   hydrateIcons();
   translateStatic();
