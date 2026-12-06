@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "DachaLux → Facebook profil yordamchi",
+  "version": "1.0.0",
+  "description": "DachaLux dacha ijarasi e'lonini shaxsiy Facebook profilingizdagi post oynasiga qo'yib beradi (matn + rasmlar). «Опубликовать»ni o'zingiz bosasiz.",
+  "content_scripts": [
+    {
+      "matches": ["https://www.facebook.com/*", "https://web.facebook.com/*", "https://facebook.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "host_permissions": ["https://xmuatfimdtuhpaitnwnt.supabase.co/*"]
+}
