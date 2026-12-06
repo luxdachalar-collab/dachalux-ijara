@@ -93,7 +93,7 @@ type Lang = "uz" | "ru";
 const TXT = {
   uz: {
     homes: "🏡 Dachalar", contact: "📞 Bog'lanish", lang: "🌐 Tilni o'zgartirish", back: "⬅️ Orqaga",
-    sendPhone: "📞 Raqamni yuborish", askPhone: "📞 Biz bilan bog'lanish:\n☎️ +998 99 777 02 22\n✈️ Telegram: @dachalux1\n\nYoki raqamingizni yuboring, operatorimiz o'zi qo'ng'iroq qiladi 👇",
+    sendPhone: "📞 Raqamni yuborish", askPhone: "📞 Biz bilan bog'lanish:\n☎️ +998 99 777 02 22\n✈️ Telegram: @dachalux1",
     thanks: "✅ Rahmat! Operatorimiz tez orada siz bilan bog'lanadi.",
     welcome: "Assalomu alaykum! 🏡 DachaLux botiga xush kelibsiz.\nIjaraga beriladigan dachalarni ko'rish uchun pastdagi tugmani bosing 👇",
     open: "🏡 Dachalarni ko'rish", orMenu: "Yoki menyudan tanlang:", menuBtn: "🏡 Dachalar",
@@ -101,7 +101,7 @@ const TXT = {
   },
   ru: {
     homes: "🏡 Дачи", contact: "📞 Связаться", lang: "🌐 Сменить язык", back: "⬅️ Назад",
-    sendPhone: "📞 Отправить номер", askPhone: "📞 Связаться с нами:\n☎️ +998 99 777 02 22\n✈️ Telegram: @dachalux1\n\nИли отправьте свой номер — оператор сам вам перезвонит 👇",
+    sendPhone: "📞 Отправить номер", askPhone: "📞 Связаться с нами:\n☎️ +998 99 777 02 22\n✈️ Telegram: @dachalux1",
     thanks: "✅ Спасибо! Наш оператор скоро свяжется с вами.",
     welcome: "Здравствуйте! 🏡 Добро пожаловать в бот DachaLux.\nЧтобы посмотреть дачи в аренду, нажмите кнопку ниже 👇",
     open: "🏡 Смотреть дачи", orMenu: "Или выберите в меню:", menuBtn: "🏡 Дачи",
@@ -265,7 +265,7 @@ async function reply(u: any, send: Send) {
   }
 
   if (isTxt(text, "contact")) {
-    return send("sendMessage", { chat_id: chat, text: TXT[l].askPhone, reply_markup: contactKeyboard(l) });
+    return send("sendMessage", { chat_id: chat, text: TXT[l].askPhone, reply_markup: menu });
   }
 
   return welcome(chat, from, l, send);
