@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "DachaLux → OLX yordamchi",
+  "version": "1.0.0",
+  "description": "DachaLux dacha ijarasi e'lonlarini OLX'ning «Посуточная аренда» bo'limiga to'ldirib beradi. «Опубликовать»ni o'zingiz bosasiz.",
+  "content_scripts": [
+    {
+      "matches": ["https://www.olx.uz/*", "https://olx.uz/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "host_permissions": ["https://xmuatfimdtuhpaitnwnt.supabase.co/*"]
+}
