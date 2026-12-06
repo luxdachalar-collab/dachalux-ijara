@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "2"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "3"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -676,6 +676,29 @@ async function api(req: Request, name: string) {
     // Yashirildi — postlar tarmoqlardan olinadi; qayta faol bo'lsa avtomatik qayta chiqmaydi
     later(holat !== "faol" ? removeFrom(Number(body.id), SOCIAL).then(() => undefined) : INSTANT ? autopost(Number(body.id)) : Promise.resolve());
     return json({ ok: true });
+  }
+
+  if (name === "narxlar") {
+    // "Narxlar" sahifasi: bir nechta dachaning narxi va muddatini birdan saqlash
+    const list: any[] = Array.isArray(body.items) ? body.items.slice(0, 500) : [];
+    let saved = 0;
+    const fail: number[] = [];
+    for (const it of list) {
+      const id = Number(it?.id);
+      if (!id) continue;
+      const kel = !!it.dam_kelishuv;
+      const sorov = !!it.sorov;
+      const muddat = String(it.narx_muddati ?? "");
+      const row = {
+        narx_ish_kuni: sorov ? null : num(it.narx_ish_kuni),
+        narx_dam_olish: sorov || kel ? null : num(it.narx_dam_olish),
+        dam_kelishuv: sorov ? false : kel,
+        narx_muddati: !sorov && /^\d{4}-\d{2}-\d{2}$/.test(muddat) ? muddat : null,
+      };
+      const { error } = await db.from(TABLE).update(row).eq("id", id);
+      if (error) fail.push(id); else saved++;
+    }
+    return json({ ok: !fail.length, saved, fail });
   }
 
   if ((name === "create" || name === "update") && form) {
