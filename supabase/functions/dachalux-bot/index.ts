@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "7"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "8"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -948,8 +948,9 @@ async function api(req: Request, name: string) {
       basseyn_yopiq: str(form.get("basseyn_yopiq")),
       kompyuter: num(form.get("kompyuter")),
       tavsif: str(form.get("tavsif")),
-      video_instagram: /^https?:\/\/\S+$/.test(String(form.get("video_instagram") ?? "").trim()) ? String(form.get("video_instagram")).trim() : null,
-      video_youtube: /^https?:\/\/\S+$/.test(String(form.get("video_youtube") ?? "").trim()) ? String(form.get("video_youtube")).trim() : null,
+      // bitta "Video havolasi" maydoni (YouTube, Instagram yoki boshqa) — video_instagram ustunida saqlanadi
+      video_instagram: /^https?:\/\/\S+$/.test(String(form.get("video") ?? "").trim()) ? String(form.get("video")).trim() : null,
+      video_youtube: null,
       telefon: str(form.get("telefon")),
       egasi_tel: str(form.get("egasi_tel")),
       izoh: str(form.get("izoh")),
