@@ -626,6 +626,10 @@
   .dhead .noalc { display: inline-flex; align-items: center; gap: 5px; height: 30px; box-sizing: border-box; padding: 0 12px; border: 1px solid #E5484D; border-radius: 15px;
     color: #FF6B6B; background: rgba(229,72,77,.10); font-size: 12.5px; font-weight: 700; line-height: 1; white-space: nowrap; }
   .dhead .noalc { border-width: 1.5px; }
+  /* kichikroq: ALKOGOLSIZ va Ulashish bir xil o'lchamda */
+  .dhead .noalc, .dhead .sharebtn { min-width: 112px; height: 28px !important; border-radius: 14px !important; padding: 0 10px !important; gap: 4px !important; }
+  .dhead .noalc { font-size: 11px; letter-spacing: .2px; }
+  .dhead .sharebtn { font-size: 12.5px !important; } .dhead .sharebtn .lc { width: 14px !important; height: 14px !important; }
   .famnote { margin: 0 0 12px; padding: 2px 4px; color: #fff; font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600;
     font-size: clamp(14px, 4.7vw, 20px); letter-spacing: .2px; line-height: 1.2; text-align: center; white-space: nowrap; }
   .frow { display: flex; gap: 10px; margin-top: 12px; } .frow > * { flex: 1 1 0; min-width: 0; margin-top: 0 !important; }
@@ -2588,7 +2592,8 @@ function applyTgTop() {
   const fs = !!tg?.isFullscreen;
   const a = fs ? (tg?.safeAreaInset?.top || 0) : 0;
   const b = fs ? (tg?.contentSafeAreaInset?.top || 0) : 0;
-  document.documentElement.style.setProperty("--tgtop", (a + b) + "px");
+  // +10px zaxira: Telegram'ning "Назад" / ⌄ ··· tugmalariga yopishib qolmasin
+  document.documentElement.style.setProperty("--tgtop", (fs ? a + b + 10 : 0) + "px");
 }
 function setupFullscreen() {
   if (!tg || !inTelegram) return;
