@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "3"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "4"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -640,6 +640,7 @@ async function syncSheet(force = false): Promise<{ error?: string; saved?: numbe
         const { error } = await db.from(TABLE).update(upd).eq("id", id);
         if (!error) saved++;
       }
+      if (saved) listCache = null; // narx o'zgardi — ro'yxat keshini yangilaymiz
       await setSet("narx_sheet_snap", JSON.stringify(next));
       await setSet("narx_sheet_vaqt", new Date().toISOString());
       await setSet("narx_sheet_xato", null);
@@ -667,14 +668,36 @@ const arr = (v: unknown): string[] => {
   } catch (_) { return []; }
 };
 
+// Ro'yxat keshi (xotirada, 15 soniya). Bir vaqtda kelgan so'rovlar bitta bazaga murojaatni kutadi.
+const LIST_TTL = 15_000;
+let listCache: { body: string; at: number } | null = null;
+let listBusy: Promise<string> | null = null;
+function listBody(fresh = false): Promise<string> {
+  if (!fresh && listCache && Date.now() - listCache.at < LIST_TTL) return Promise.resolve(listCache.body);
+  if (listBusy) return listBusy;
+  listBusy = (async () => {
+    try {
+      const { data, error } = await db.from(TABLE).select(PUBLIC_FIELDS).eq("holat", "faol")
+        .order("id", { ascending: false }).limit(500);
+      if (error) throw new Error(error.message);
+      const body = JSON.stringify({ items: data });
+      listCache = { body, at: Date.now() };
+      return body;
+    } finally { listBusy = null; }
+  })();
+  return listBusy;
+}
+const WRITES = ["status", "sheet_set", "sheet_sync", "create", "update", "delete"];
+
 async function api(req: Request, name: string) {
   if (name === "list") {
-    // Jadvaldagi narxlar (daqiqasiga ko'pi bilan 1 marta; 4 soniyadan oshsa kutmaymiz)
-    await Promise.race([syncSheet().catch(() => undefined), new Promise((r) => setTimeout(r, 4000))]);
-    const { data, error } = await db.from(TABLE).select(PUBLIC_FIELDS).eq("holat", "faol")
-      .order("id", { ascending: false }).limit(500);
-    if (error) return json({ error: error.message }, 500);
-    return json({ items: data });
+    // Jadvaldagi narxlar fonda yangilanadi (daqiqasiga ko'pi bilan 1 marta) — javobni kutdirmaydi
+    later(syncSheet());
+    try {
+      return new Response(await listBody(), { headers: { ...CORS, "content-type": "application/json" } });
+    } catch (e) {
+      return json({ error: (e as Error).message }, 500);
+    }
   }
 
   const ct = req.headers.get("content-type") ?? "";
@@ -689,6 +712,7 @@ async function api(req: Request, name: string) {
   const user = await verifyInit(String(body.initData ?? ""));
   if (!user) return json({ error: "auth" }, 401);
   const admin = isAdmin(user.id);
+  if (WRITES.includes(name)) listCache = null; // admin o'zgartirdi — keyingi ro'yxat yangidan o'qiladi
 
   if (name === "me") return json({ admin, first_name: user.first_name ?? "" });
 
@@ -919,10 +943,19 @@ Deno.serve(async (req) => {
   const url = new URL(req.url);
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
 
+  // Funksiyani "issiq" saqlash: pg_cron har 5 daqiqada chaqiradi (yengil)
+  if (url.searchParams.has("ping")) {
+    later(syncSheet());
+    later(listBody(true));
+    return new Response("pong", { headers: CORS });
+  }
+
   const apiName = url.searchParams.get("api");
   if (apiName) {
     try {
-      return await api(req, apiName);
+      const res = await api(req, apiName);
+      if (WRITES.includes(apiName)) listCache = null; // yozuv tugagandan keyin ham
+      return res;
     } catch (e) {
       console.error(e);
       return json({ error: String(e) }, 500);
