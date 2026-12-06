@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "6"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "7"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -371,6 +371,7 @@ function shareCaption(e: any, l: Lang): string {
       L.push(`${SH_EMOJI[t] ?? "✅"} ${esc(tr(t) + extra)}`);
     }
   }
+  L.push("", ru ? "🚫 <b>Без алкоголя</b>" : "🚫 <b>Alkogolsiz</b>", ru ? "👨‍👩‍👧‍👦 <b>Только для семей и друзей</b>" : "👨‍👩‍👧‍👦 <b>Faqat oila va ulfatlar uchun</b>");
   if (e.telefon) L.push("", `📞 ${esc(ph(e.telefon))}`);
   let out = L.join("\n");
   if (out.length > 1000) out = out.slice(0, 997) + "…";
