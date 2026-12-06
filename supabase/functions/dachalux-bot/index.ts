@@ -12,11 +12,11 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "1"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "2"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
-const PUBLIC_FIELDS = "id,turi,nomi,dacha_kodi,hudud,manzil,moljal,narx_ish_kuni,narx_dam_olish,narx_muddati,valyuta,sigim,yotoqxona,mehmonxona,sanuzel,maydon,maydon_birlik,umumiy_maydon,qavatlar_soni,sharoitlar,basseyn_ochiq,basseyn_yopiq,kompyuter,atrofida,tavsif,telefon,rasmlar,platformalar,yaratilgan";
+const PUBLIC_FIELDS = "id,turi,nomi,dacha_kodi,hudud,manzil,moljal,narx_ish_kuni,narx_dam_olish,narx_muddati,dam_kelishuv,valyuta,sigim,yotoqxona,mehmonxona,sanuzel,maydon,maydon_birlik,umumiy_maydon,qavatlar_soni,sharoitlar,basseyn_ochiq,basseyn_yopiq,kompyuter,atrofida,tavsif,telefon,rasmlar,platformalar,yaratilgan";
 const STATUSES = ["faol", "yashirin"];
 
 const CORS = {
@@ -77,8 +77,9 @@ const money = (n: unknown, val: unknown, ru = false) =>
 function narxLines(e: any, ru = false): string[] {
   const L: string[] = [];
   if (e.narx_ish_kuni != null) L.push(`${ru ? "Будни" : "Ish kuni"}: ${money(e.narx_ish_kuni, e.valyuta, ru)}`);
-  if (e.narx_dam_olish != null) L.push(`${ru ? "Выходные" : "Dam olish kuni"}: ${money(e.narx_dam_olish, e.valyuta, ru)}`);
-  if (!L.length) L.push(ru ? "Цена договорная" : "Narx kelishiladi");
+  if (e.dam_kelishuv) L.push(`${ru ? "Выходные" : "Dam olish kuni"}: ${ru ? "договорная" : "kelishuv asosida"}`);
+  else if (e.narx_dam_olish != null) L.push(`${ru ? "Выходные" : "Dam olish kuni"}: ${money(e.narx_dam_olish, e.valyuta, ru)}`);
+  if (!L.length) L.push(ru ? "Цена по запросу" : "Narx so'rov bo'yicha");
   return L;
 }
 
@@ -345,7 +346,7 @@ const RU_W: Record<string, string> = {
   Gaz: "Газ", Svet: "Свет", Suv: "Вода", Kanalizatsiya: "Канализация", Mebel: "Мебель", Parking: "Парковка", Lift: "Лифт",
   "Qo'riqlash": "Охрана", "Bolalar maydonchasi": "Детская площадка", Manzara: "Красивый вид", "Ochiq basseyn": "Открытый бассейн",
   "Yopiq basseyn": "Крытый бассейн", "Sauna: Turk": "Сауна: хаммам", "Sauna: Fin": "Сауна: финская", "Mangal / Barbeku": "Мангал / барбекю",
-  Bilyard: "Бильярд", "Stol tennisi": "Настольный теннис", Karaoke: "Караоке", "Futbol uchun maydon": "Футбольное поле", "Mini golf": "Мини-гольф", Kompyuterlar: "Компьютеры",
+  Bilyard: "Бильярд", "Stol tennisi": "Настольный теннис", Karaoke: "Караоке", "Futbol uchun maydon": "Футбольное поле", "Mini golf": "Мини-гольф", Kompyuterlar: "Компьютеры", Tapchan: "Топчан", Terassa: "Терраса",
   Maktab: "Школа", "Bog'cha": "Детский сад", Magazin: "Магазин", Kafe: "Кафе", Restoran: "Ресторан", Dorixona: "Аптека",
   "Aylanma yo'l": "Объездная дорога",
 };
@@ -594,7 +595,7 @@ async function api(req: Request, name: string) {
   if (name === "interest") {
     if (body.quiet) return json({ ok: true }); // qo'ng'iroq tugmasi: xabar yubormaymiz
     const id = Number(body.id);
-    const { data: e } = await db.from(TABLE).select("id,nomi,hudud,manzil,narx_ish_kuni,narx_dam_olish,valyuta,telefon,egasi_tel").eq("id", id).maybeSingle();
+    const { data: e } = await db.from(TABLE).select("id,nomi,hudud,manzil,narx_ish_kuni,narx_dam_olish,dam_kelishuv,valyuta,telefon,egasi_tel").eq("id", id).maybeSingle();
     if (!e) return json({ error: "notfound" }, 404);
     const fullName = [user.first_name, user.last_name].filter(Boolean).join(" ");
     await db.from("qiziqishlar").insert({ dacha_id: id, mijoz_tg_id: user.id, mijoz_ism: fullName });
@@ -635,7 +636,7 @@ async function api(req: Request, name: string) {
     let label = "DachaLux";
     const id = Number(body.id);
     if (id) {
-      const { data: e } = await db.from(TABLE).select("id,nomi,hudud,manzil,narx_ish_kuni,narx_dam_olish,valyuta,telefon,egasi_tel").eq("id", id).maybeSingle();
+      const { data: e } = await db.from(TABLE).select("id,nomi,hudud,manzil,narx_ish_kuni,narx_dam_olish,dam_kelishuv,valyuta,telefon,egasi_tel").eq("id", id).maybeSingle();
       if (!e?.telefon) return json({ error: "notfound" }, 404);
       phone = e.telefon;
       label = "DachaLux #" + e.id;
@@ -709,7 +710,8 @@ async function api(req: Request, name: string) {
       hudud: str(form.get("hudud")),
       manzil: str(form.get("manzil")),
       narx_ish_kuni: num(form.get("narx_ish_kuni")),
-      narx_dam_olish: num(form.get("narx_dam_olish")),
+      narx_dam_olish: String(form.get("dam_kelishuv") ?? "") === "1" ? null : num(form.get("narx_dam_olish")),
+      dam_kelishuv: String(form.get("dam_kelishuv") ?? "") === "1",
       // narx qaysi sanagacha amal qiladi (YYYY-MM-DD), bo'sh bo'lsa null
       narx_muddati: /^\d{4}-\d{2}-\d{2}$/.test(String(form.get("narx_muddati") ?? "")) ? String(form.get("narx_muddati")) : null,
       valyuta: str(form.get("valyuta")) === "USD" ? "USD" : "UZS",
