@@ -948,6 +948,19 @@
   .card .bot .price.ask .lc { width: 13px !important; height: 13px !important; }
   .card .bot .pdue { flex: 0 0 auto !important; font-size: 12px !important; gap: 4px !important; overflow: visible; }
   .card .bot .pdue .lc { width: 13px !important; height: 13px !important; }
+  /* Karta yozuvlari: o'rtada, narx yonida oltin chiziqlar (preview 2 tasdiqlangan) */
+  .card .body { justify-content: center !important; align-items: center !important; text-align: center; gap: 7px !important; padding-left: 10px !important; padding-right: 10px !important; }
+  .card .ttl { font-family: Montserrat, sans-serif; font-weight: 700; font-size: 16.5px !important; letter-spacing: .5px; text-transform: uppercase; width: 100%; text-align: center; }
+  .card .spx { justify-content: center; width: 100%; font-size: 13.5px !important; }
+  .card .spx .lc { width: 16px !important; height: 16px !important; }
+  .card .gline { display: none !important; }
+  .card .bot { width: 100%; align-items: center !important; gap: 6px !important; margin-top: 2px; }
+  .card .bot .price { position: relative; overflow: visible !important; font-family: Montserrat, sans-serif; font-weight: 800; font-size: 13.5px !important; letter-spacing: .2px; padding: 5px 13px !important; }
+  .card .bot .price::before, .card .bot .price::after { content: ""; position: absolute; top: 50%; width: 26px; height: 1px; }
+  .card .bot .price::before { right: 100%; margin-right: 8px; background: linear-gradient(90deg, rgba(233,180,76,0), #E9B44C); }
+  .card .bot .price::after { left: 100%; margin-left: 8px; background: linear-gradient(90deg, #E9B44C, rgba(233,180,76,0)); }
+  .card .bot .pdue { color: #F3F3F3 !important; }
+  .card .bot .pdue .lc { color: #E9B44C !important; width: 14px !important; height: 14px !important; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Open+Sans:wght@500;600&family=Cormorant+Garamond:ital,wght@1,600&display=swap">
 </head>
