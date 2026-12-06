@@ -373,6 +373,21 @@ function shareCaption(e: any, l: Lang): string {
   if (out.length > 1000) out = out.slice(0, 997) + "…";
   return out;
 }
+// Rasmni Telegram'ga bir marta yuklab, file_id saqlanadi — ulashilgan postda rasm to'liq chiqadi
+async function photoFileId(url: string): Promise<string | null> {
+  const k = "fid:" + url;
+  const { data } = await db.from("bot_sozlamalar").select("qiymat").eq("kalit", k).maybeSingle();
+  if (data?.qiymat) return data.qiymat;
+  const chat = ADMIN_IDS[0];
+  if (!chat) return null;
+  const r = await tg("sendPhoto", { chat_id: chat, photo: url, disable_notification: true });
+  if (!r?.ok) return null;
+  const sizes = r.result.photo || [];
+  const fid = sizes.length ? sizes[sizes.length - 1].file_id : null;
+  await tg("deleteMessage", { chat_id: chat, message_id: r.result.message_id });
+  if (fid) await db.from("bot_sozlamalar").upsert({ kalit: k, qiymat: fid });
+  return fid;
+}
 // JPEG/PNG o'lchamini aniqlash (Telegram rasmni to'liq ko'rsatishi uchun)
 async function imgSize(url: string): Promise<{ w: number; h: number } | null> {
   try {
@@ -799,8 +814,11 @@ async function api(req: Request, name: string) {
     const photo = (e.rasmlar || [])[0];
     const btn = { inline_keyboard: [[{ text: l === "ru" ? "🏡 Подробнее" : "🏡 Batafsil ko'rish", url: `https://t.me/${BOT_USERNAME}?startapp=e${e.id}` }]] };
     const caption = shareCaption(e, l);
-    const sz = photo ? await imgSize(photo) : null;
-    const result = photo
+    const fid = photo ? await photoFileId(photo).catch(() => null) : null;
+    const sz = photo && !fid ? await imgSize(photo) : null;
+    const result = fid
+      ? { type: "photo", id: "e" + e.id + "_" + Date.now(), photo_file_id: fid, caption, parse_mode: "HTML", reply_markup: btn }
+      : photo
       ? { type: "photo", id: "e" + e.id + "_" + Date.now(), photo_url: photo, thumbnail_url: photo, ...(sz ? { photo_width: sz.w, photo_height: sz.h } : {}), caption, parse_mode: "HTML", reply_markup: btn }
       : { type: "article", id: "e" + e.id + "_" + Date.now(), title: e.nomi || "Dacha", input_message_content: { message_text: caption, parse_mode: "HTML" }, reply_markup: btn };
     const r = await tg("savePreparedInlineMessage", { user_id: user.id, result, allow_user_chats: true, allow_bot_chats: true, allow_group_chats: true, allow_channel_chats: true });
