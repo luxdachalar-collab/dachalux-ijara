@@ -12,11 +12,11 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "5"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "6"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
-const PUBLIC_FIELDS = "id,turi,nomi,dacha_kodi,hudud,manzil,moljal,narx_ish_kuni,narx_dam_olish,narx_muddati,dam_kelishuv,valyuta,sigim,yotoqxona,mehmonxona,sanuzel,maydon,maydon_birlik,umumiy_maydon,qavatlar_soni,sharoitlar,basseyn_ochiq,basseyn_yopiq,kompyuter,atrofida,tavsif,telefon,rasmlar,platformalar,yaratilgan";
+const PUBLIC_FIELDS = "id,turi,nomi,dacha_kodi,hudud,manzil,moljal,narx_ish_kuni,narx_dam_olish,narx_muddati,dam_kelishuv,valyuta,sigim,yotoqxona,mehmonxona,sanuzel,maydon,maydon_birlik,umumiy_maydon,qavatlar_soni,sharoitlar,basseyn_ochiq,basseyn_yopiq,kompyuter,atrofida,tavsif,telefon,rasmlar,platformalar,yaratilgan,video_instagram,video_youtube";
 const STATUSES = ["faol", "yashirin"];
 
 const CORS = {
@@ -947,6 +947,8 @@ async function api(req: Request, name: string) {
       basseyn_yopiq: str(form.get("basseyn_yopiq")),
       kompyuter: num(form.get("kompyuter")),
       tavsif: str(form.get("tavsif")),
+      video_instagram: /^https?:\/\/\S+$/.test(String(form.get("video_instagram") ?? "").trim()) ? String(form.get("video_instagram")).trim() : null,
+      video_youtube: /^https?:\/\/\S+$/.test(String(form.get("video_youtube") ?? "").trim()) ? String(form.get("video_youtube")).trim() : null,
       telefon: str(form.get("telefon")),
       egasi_tel: str(form.get("egasi_tel")),
       izoh: str(form.get("izoh")),
