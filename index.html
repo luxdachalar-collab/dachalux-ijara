@@ -1928,6 +1928,8 @@ function dialPhone(phone) {
     if (tg?.openLink) tg.openLink(CALL_PAGE + "?p=" + encodeURIComponent(p) + "&lang=" + LANG);
   } else location.href = "tel:" + p;
 }
+// Muzikali Instagram karusel: iPhone Shortcut orqali (ig.html uni ishga tushiradi)
+const IG_PAGE = "https://luxdachalar-collab.github.io/dachalux-ijara/ig.html";
 const CALL_PAGE = "https://luxdachalar-collab.github.io/sotuvgachiqdi/call.html";
 // Telegram ichida tel: havolasi ishlamaydi: bot raqamni chatga kontakt qilib yuboradi
 async function sendCallContact(payload) {
@@ -2324,6 +2326,7 @@ async function loadMine() {
             ${e.holat !== "yashirin" ? `<button data-id="${e.id}" data-h="yashirin">🙈 Yashirish</button>` : ""}
             ${e.holat !== "faol" ? `<button data-id="${e.id}" data-h="faol">♻️ Faol qilish</button>` : ""}
             <button data-edit="${e.id}">✏️ Tahrirlash</button>
+            <button data-ig="${e.id}">🎵 Instagram</button>
             <button data-del="${e.id}" class="del">🗑 O'chirish</button>
           </div>
         </div>
@@ -2333,6 +2336,8 @@ async function loadMine() {
   }
 }
 $("#mineList").addEventListener("click", async (ev) => {
+  const ig = ev.target.closest("button[data-ig]");
+  if (ig) { haptic(); openUrl(IG_PAGE + "?id=" + ig.dataset.ig); return; }
   const ed = ev.target.closest("button[data-edit]");
   if (ed) { const e = mineItems.find((x) => x.id === Number(ed.dataset.edit)); if (e) startEdit(e); return; }
   const del = ev.target.closest("button[data-del]");
