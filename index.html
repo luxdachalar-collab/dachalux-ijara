@@ -1143,7 +1143,9 @@
       <label class="f hidden"><span>🔒 Egasining raqami (faqat admin ko'radi)</span><input class="in" name="egasi_tel" type="tel" inputmode="tel" placeholder="+998(90)-123-45-67"></label>
       <label class="f hidden"><span>🔒 Ichki izoh (faqat admin ko'radi)</span><textarea class="in" name="izoh" placeholder="Egasi bilan kelishuv, eslatmalar…"></textarea></label>
       <div class="f"><span>Qayerga joylansin</span><div class="tags" data-name="platformalar" data-multi="1"></div>
-        <div class="note">Telegram botda har doim chiqadi. Instagram va Facebook — DachaLux sahifasi ulangandan keyin avtomatik joylanadi. OLX — belgi sifatida saqlanadi, e'lonni OLX'ga o'zingiz joylaysiz.</div></div>
+        <div class="note">Telegram botda har doim chiqadi. Instagram va Facebook — DachaLux sahifasi ulangandan keyin avtomatik joylanadi. OLX — belgi sifatida saqlanadi, e'lonni OLX'ga o'zingiz joylaysiz.</div>
+        <button type="button" id="igMusic" class="hidden" style="margin-top:10px;width:100%;padding:12px;border-radius:12px;border:1px solid #d8b45a;background:transparent;color:#d8b45a;font-weight:700;font-size:15px">🎵 Instagram'ga muzika bilan (iPhone)</button>
+        <div class="note hidden" id="igMusicNote">Saqlangan e'lon ma'lumotlari olinadi: o'zgartirgan bo'lsangiz, avval saqlang.</div></div>
       <button type="submit" class="fallback-btn" id="submitFallback">E'lonni joylash</button>
     </form>
 
@@ -2478,6 +2480,7 @@ function resetForm() {
 }
 function syncEditUi() {
   $("#editBar").classList.toggle("hidden", !editId);
+  $("#igMusic").classList.toggle("hidden", !editId); $("#igMusicNote").classList.toggle("hidden", !editId);
   $("#editBar b").textContent = editId ? `✏️ E'lon #${editId} tahrirlanmoqda` : "";
   document.querySelector('.tabs .pill[data-tab="new"]').textContent = editId ? "✏️ Tahrirlash" : "➕ Yangi e'lon";
   $("#submitFallback").textContent = editId ? "💾 Saqlash" : "E'lonni joylash";
@@ -2508,6 +2511,7 @@ function startEdit(e) {
   renderPhotos(); renderSeg(); renderTags(); syncPool();
   openTab("new"); syncEditUi();
 }
+$("#igMusic").addEventListener("click", () => { if (!editId) return; haptic(); openUrl(IG_PAGE + "?id=" + editId); });
 $("#editCancel").addEventListener("click", () => { haptic(); resetForm(); openTab("mine"); });
 // O'chirish oynasi: Instagram / Facebook / Bot / Hammasidan
 function askDelete(id) {
