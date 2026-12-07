@@ -22,7 +22,7 @@
   <a class="btn" id="run" href="#">▶️ Rasmlarni tayyorlash</a>
 
   <ol>
-    <li>Tugmani bosing, "Открыть" deng. Rasmlar galereyaga saqlanadi, matn nusxalanadi, Instagram ochiladi.</li>
+    <li>Tugmani bosing, "Открыть" deng. Matn nusxalanadi, rasmlar galereyaga saqlanadi, keyin Instagram o'zi ochiladi.</li>
     <li>Instagram'da <b>+</b> → <b>Публикация</b> → <b>Выбрать</b>.</li>
     <li>Galereyadagi <b>birinchi</b> rasmdan boshlab yangi rasmlarni ketma-ket belgilang (<span id="n">hammasini</span>).</li>
     <li><b>Далее</b> → <b>🎵 Аудио</b> → muzika tanlang.</li>
@@ -35,19 +35,36 @@
   <div class="note">Shortcut faqat iPhone'da ishlaydi. Bu e'lon Instagram'ga avtomatik ham chiqmasligi uchun, e'londa "Instagram" belgisini o'chirib qo'ying.</div>
 
 <script>
-  // Shortcut nomi iPhone'dagi bilan bir xil bo'lishi kerak
+  // Shortcut nomi iPhone'dagi bilan bir xil bo'lishi kerak.
+  // Shortcut'ga to'liq manzil yuboriladi: u rasmlarni (teskari tartibda) galereyaga saqlaydi va Instagram'ni ochadi.
+  // Matnni esa shu sahifa tugma bosilganda nusxalaydi.
   const SHORTCUT = "DachaLux IG";
   const INSTALL = ""; // iCloud havolasi (Shortcut ulashilgandan keyin qo'yiladi)
   const API = "https://xmuatfimdtuhpaitnwnt.supabase.co/functions/v1/dachalux-bot";
   const id = new URLSearchParams(location.search).get("id") || "";
-  const run = "shortcuts://run-shortcut?name=" + encodeURIComponent(SHORTCUT) + "&input=text&text=" + encodeURIComponent(id);
-  document.getElementById("run").href = run;
-  if (INSTALL) { const a = document.getElementById("install"); a.href = INSTALL; a.classList.remove("hidden"); }
-  if (id) fetch(API + "?ig=" + encodeURIComponent(id)).then((r) => r.json()).then((d) => {
-    if (d.nomi) document.getElementById("sub").textContent = "#" + d.id + " · " + d.nomi + " · " + d.soni + " ta rasm";
-    if (d.soni) document.getElementById("n").textContent = d.soni + " ta";
-  }).catch(() => {});
-  else document.getElementById("sub").textContent = "E'lon raqami yo'q";
+  const dataUrl = API + "?ig=" + encodeURIComponent(id);
+  const runUrl = "shortcuts://run-shortcut?name=" + encodeURIComponent(SHORTCUT) + "&input=text&text=" + encodeURIComponent(dataUrl);
+  let matn = "";
+  const $ = (x) => document.getElementById(x);
+  if (INSTALL) { $("install").href = INSTALL; $("install").classList.remove("hidden"); }
+  async function copy(t) {
+    try { await navigator.clipboard.writeText(t); return true; } catch (_) { /* */ }
+    const ta = document.createElement("textarea"); ta.value = t; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length); let ok = false; try { ok = document.execCommand("copy"); } catch (_) { /* */ }
+    ta.remove(); return ok;
+  }
+  $("run").href = runUrl;
+  $("run").addEventListener("click", (ev) => {
+    ev.preventDefault();
+    if (matn) copy(matn); // foydalanuvchi bosgan zahoti (Safari talabi)
+    setTimeout(() => { location.href = runUrl; }, 150);
+  });
+  if (id) fetch(dataUrl).then((r) => r.json()).then((d) => {
+    matn = d.matn || "";
+    if (d.nomi) $("sub").textContent = "#" + d.id + " · " + d.nomi + " · " + d.soni + " ta rasm";
+    if (d.soni) $("n").textContent = d.soni + " ta";
+  }).catch(() => { $("sub").textContent = "Ma'lumot yuklanmadi, internetni tekshiring"; });
+  else $("sub").textContent = "E'lon raqami yo'q";
 </script>
 </body>
 </html>
