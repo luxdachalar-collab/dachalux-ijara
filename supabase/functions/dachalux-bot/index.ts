@@ -1059,6 +1059,16 @@ Deno.serve(async (req) => {
   }
 
   if (req.method === "GET") {
+    if (url.searchParams.has("ig")) {
+      // iPhone Shortcut uchun: muzikali karuselni qo'lda joylash.
+      // "saqlash" — rasmlar TESKARI tartibda: oxirgi saqlangan (muqova) galereyada birinchi turadi.
+      const id = Number(url.searchParams.get("ig"));
+      if (!id) return json({ error: "id kerak" }, 400);
+      const { data: e } = await db.from(TABLE).select(PUBLIC_FIELDS + ",muqova").eq("id", id).maybeSingle();
+      if (!e) return json({ error: "topilmadi" }, 404);
+      const photos = socialPhotos(e).slice(0, IG_MAX);
+      return json({ id: e.id, nomi: e.nomi || "Dacha", soni: photos.length, rasmlar: photos, saqlash: [...photos].reverse(), matn: socialCaption(e, "ig") });
+    }
     if (url.searchParams.has("meta")) {
       // Facebook/Instagram ulanishini tekshirish (kalitlarni ko'rsatmaydi)
       try {
