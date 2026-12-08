@@ -2269,8 +2269,8 @@ async function submitForm() {
   const order = photos.map((p) => (p.remote ? "r:" + p.remote : "n:" + n++));
   photos.filter((p) => !p.remote).forEach((p, i) => fd.append("photos", p.blob, `photo${i}.jpg`));
   fd.set("order", JSON.stringify(order));
-  // Instagram/Facebook uchun yozuvli muqova (botdagi rasmlar toza qoladi)
-  if (picked.platformalar.has("Instagram") || picked.platformalar.has("Facebook")) {
+  // Instagram/Facebook/OLX uchun yozuvli muqova (botdagi rasmlar toza qoladi)
+  if (picked.platformalar.has("Instagram") || picked.platformalar.has("Facebook") || picked.platformalar.has("OLX")) {
     try { fd.append("muqova", await makeCover(photos[0], fd.get("narx_ish_kuni") || fd.get("narx_dam_olish"), fd.get("valyuta"), priceMode.kel, fd.get("narx_muddati")), "muqova.jpg"); } catch (err) { console.warn("muqova", err); }
   }
   if (editId) {
