@@ -311,7 +311,7 @@
     w.id = "dachalux-olx";
     w.innerHTML = `
       <style>
-        #dachalux-olx{position:fixed;left:16px;bottom:16px;z-index:2147483647;width:340px;font:13px/1.4 system-ui,sans-serif;color:#e8f1fa}
+        #dachalux-olx{position:fixed;right:16px;bottom:16px;z-index:2147483647;width:340px;font:13px/1.4 system-ui,sans-serif;color:#e8f1fa}
         #dachalux-olx .box{background:#081522;border:1px solid #26394C;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden}
         #dachalux-olx .hd{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#101E2D;cursor:pointer}
         #dachalux-olx .hd b{flex:1} #dachalux-olx .hd b span{color:#D4A94F}
