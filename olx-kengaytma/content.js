@@ -120,6 +120,11 @@
     return files.length;
   }
 
+  async function waitFor(fn, ms = 12000) {
+    for (let t = 0; t < ms; t += 300) { try { if (fn()) return true; } catch (_) {} await sleep(300); }
+    return false;
+  }
+
   // ---------- Matn bo'yicha topish ----------
   const norm = (t) => String(t || "").replace(/\s+/g, " ").replace(/\*/g, "").trim();
   // Belgilash katagi (checkbox) — aria-label bo'yicha
@@ -277,6 +282,7 @@
     const ok = await setCategory();
     log(ok ? "✅ Kategoriya tanlandi" : "⚠️ Kategoriyani o'zing tanla: Недвижимость → Посуточная аренда, keyin yana \"To'ldirish\"ni bos");
     if (!ok) log("ℹ️ Kategoriya tanlangach, qolgan maydonlar to'ldiriladi");
+    await waitFor(() => $("[data-testid=posting-title]") && priceInput() && $("[data-cy=private_business_private]"));
     await sleep(800);
 
     setVal($('[data-testid=posting-title]'), buildTitle(e)) && log("✅ Sarlavha (ruscha)");
@@ -365,6 +371,15 @@
     const pics = [e.muqova, ...(e.rasmlar || [])].filter(Boolean).filter((u, i, a) => a.indexOf(u) === i);
     const n = await uploadPhotos(pics, log);
     log(n ? `✅ ${n} ta rasm qo'shildi` : "⚠️ Rasm qo'shilmadi");
+
+    // Yakuniy tekshiruv: bo'sh qolganlarini qayta to'ldirish
+    const pi = priceInput();
+    if (narx && pi && !pi.value) { setVal(pi, narx); await sleep(300); if (await setCurrency(e.valyuta)) log("✅ Narx qayta yozildi"); }
+    const pv = $("[data-cy=price-field] [data-testid=dropdown] input");
+    if (narx && pv && !pv.value) { (await setCurrency(e.valyuta)) && log("✅ Valyuta qayta tanlandi"); }
+    const pr = $("[data-cy=private_business_private]");
+    if (pr && pr.getAttribute("aria-pressed") !== "true") { pr.click(); log("✅ Частное лицо qayta bosildi"); }
+    log((priceInput()?.value ? "✅ Narx: " + priceInput().value : "⚠️ Narx bo'sh") + " | " + (pv?.value || "valyuta yo'q"));
 
     log("🟢 TAYYOR. Hammasini tekshir va «Опубликовать»ni O'ZING bos.");
   }
