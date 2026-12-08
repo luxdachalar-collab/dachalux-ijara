@@ -1993,7 +1993,7 @@ function renderTags() {
     const list = name === "kommunikatsiya" ? BASE : name === "sharoitlar" ? SHAROIT[curType].filter((t) => !BASE.includes(t)) : TAGS[name];
     box.innerHTML = list.map((t) => `<button type="button" class="${picked[key].has(t) ? "on" : ""}" data-v="${esc(t)}">${esc(emA(t))}</button>`).join("");
     // Instagram'ga muzika bilan (iPhone Shortcut) — tanlov emas, alohida harakat tugmasi
-    if (name === "platformalar") box.insertAdjacentHTML("beforeend", `<button type="button" data-act="igmusic">🎵 Muzika</button>`);
+    if (name === "platformalar") box.insertAdjacentHTML("beforeend", `<button type="button" data-act="igmusic" data-acc="dacha_lux">🎵 dacha_lux</button><button type="button" data-act="igmusic" data-acc="dacha.lux">🎵 dacha.lux</button>`);
   });
 }
 document.querySelectorAll("#form .tags").forEach((box) => box.addEventListener("click", (ev) => {
@@ -2001,7 +2001,7 @@ document.querySelectorAll("#form .tags").forEach((box) => box.addEventListener("
   if (b.dataset.act === "igmusic") {
     haptic();
     if (!editId) return alertMsg("Avval e'lonni joylang. Keyin uni tahrirlashda shu tugma orqali Instagram'ga muzika bilan qo'yasiz.");
-    return openUrl(IG_PAGE + "?id=" + editId);
+    return openUrl(IG_PAGE + "?id=" + editId + "&acc=" + encodeURIComponent(b.dataset.acc || "dacha_lux"));
   }
   const name = box.dataset.set || box.dataset.name, v = b.dataset.v, set = picked[name];
   if (set.has(v)) set.delete(v); else { if (box.dataset.multi !== "1") set.clear(); set.add(v); }
@@ -2333,7 +2333,8 @@ async function loadMine() {
             ${e.holat !== "yashirin" ? `<button data-id="${e.id}" data-h="yashirin">🙈 Yashirish</button>` : ""}
             ${e.holat !== "faol" ? `<button data-id="${e.id}" data-h="faol">♻️ Faol qilish</button>` : ""}
             <button data-edit="${e.id}">✏️ Tahrirlash</button>
-            <button data-ig="${e.id}">🎵 Instagram</button>
+            <button data-ig="${e.id}" data-acc="dacha_lux">🎵 dacha_lux</button>
+            <button data-ig="${e.id}" data-acc="dacha.lux">🎵 dacha.lux</button>
             <button data-del="${e.id}" class="del">🗑 O'chirish</button>
           </div>
         </div>
@@ -2344,7 +2345,7 @@ async function loadMine() {
 }
 $("#mineList").addEventListener("click", async (ev) => {
   const ig = ev.target.closest("button[data-ig]");
-  if (ig) { haptic(); openUrl(IG_PAGE + "?id=" + ig.dataset.ig); return; }
+  if (ig) { haptic(); openUrl(IG_PAGE + "?id=" + ig.dataset.ig + "&acc=" + encodeURIComponent(ig.dataset.acc || "dacha_lux")); return; }
   const ed = ev.target.closest("button[data-edit]");
   if (ed) { const e = mineItems.find((x) => x.id === Number(ed.dataset.edit)); if (e) startEdit(e); return; }
   const del = ev.target.closest("button[data-del]");

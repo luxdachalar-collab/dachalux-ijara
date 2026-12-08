@@ -23,11 +23,12 @@
 
   <ol>
     <li>Tugmani bosing, "Открыть" deng. Matn nusxalanadi, rasmlar galereyaga saqlanadi, keyin Instagram o'zi ochiladi.</li>
+    <li>Instagram'da avval akkauntni <b id="acc1">dacha_lux</b> ga almashtiring (profil → nom ustiga bosing).</li>
     <li>Instagram'da <b>+</b> → <b>Публикация</b> → <b>Выбрать</b>.</li>
     <li>Galereyadagi <b>birinchi</b> rasmdan boshlab yangi rasmlarni ketma-ket belgilang (<span id="n">hammasini</span>).</li>
     <li><b>Далее</b> → <b>🎵 Аудио</b> → muzika tanlang.</li>
     <li>Matn joyiga bosib turing → <b>Вставить</b>.</li>
-    <li>Akkaunt <b>dacha_lux</b> ekanini tekshirib, <b>Поделиться</b>.</li>
+    <li>Akkaunt <b id="acc2">dacha_lux</b> ekanini tekshirib, <b>Поделиться</b>.</li>
   </ol>
 
   <a class="btn alt hidden" id="install" href="#">⬇️ Shortcut'ni o'rnatish (bir marta)</a>
@@ -41,7 +42,9 @@
   const SHORTCUT = "DachaLux IG";
   const INSTALL = ""; // iCloud havolasi (Shortcut ulashilgandan keyin qo'yiladi)
   const API = "https://xmuatfimdtuhpaitnwnt.supabase.co/functions/v1/dachalux-bot";
-  const id = new URLSearchParams(location.search).get("id") || "";
+  const qs = new URLSearchParams(location.search);
+  const id = qs.get("id") || "";
+  const acc = qs.get("acc") === "dacha.lux" ? "dacha.lux" : "dacha_lux";
   const dataUrl = API + "?ig=" + encodeURIComponent(id);
   const runUrl = "shortcuts://run-shortcut?name=" + encodeURIComponent(SHORTCUT) + "&input=text&text=" + encodeURIComponent(dataUrl);
   let matn = "";
@@ -53,6 +56,8 @@
     document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length); let ok = false; try { ok = document.execCommand("copy"); } catch (_) { /* */ }
     ta.remove(); return ok;
   }
+  $("acc1").textContent = acc; $("acc2").textContent = acc;
+  document.querySelector("h1").textContent = "🎵 " + acc + " — muzikali post";
   $("run").href = runUrl;
   $("run").addEventListener("click", (ev) => {
     ev.preventDefault();
