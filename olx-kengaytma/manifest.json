@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DachaLux → OLX yordamchi",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "DachaLux dacha ijarasi e'lonlarini OLX'ning «Посуточная аренда» bo'limiga to'ldirib beradi. «Опубликовать»ni o'zingiz bosasiz.",
   "content_scripts": [
     {
