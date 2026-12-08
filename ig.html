@@ -46,7 +46,10 @@
   const id = qs.get("id") || "";
   const acc = qs.get("acc") === "dacha.lux" ? "dacha.lux" : "dacha_lux";
   const dataUrl = API + "?ig=" + encodeURIComponent(id);
-  const runUrl = "shortcuts://run-shortcut?name=" + encodeURIComponent(SHORTCUT) + "&input=text&text=" + encodeURIComponent(dataUrl);
+  // Shortcut'ga rasmlar manzillari (har biri yangi qatorda, teskari tartibda) beriladi:
+  // Shortcut = Получить содержимое URL → Сохранить в фотоальбом → Открыть Instagram
+  let runUrl = "";
+  const mkRun = (t) => "shortcuts://run-shortcut?name=" + encodeURIComponent(SHORTCUT) + "&input=text&text=" + encodeURIComponent(t);
   let matn = "";
   const $ = (x) => document.getElementById(x);
   if (INSTALL) { $("install").href = INSTALL; $("install").classList.remove("hidden"); }
@@ -58,14 +61,16 @@
   }
   $("acc1").textContent = acc; $("acc2").textContent = acc;
   document.querySelector("h1").textContent = "🎵 " + acc + " — muzikali post";
-  $("run").href = runUrl;
   $("run").addEventListener("click", (ev) => {
     ev.preventDefault();
+    if (!runUrl) return alert("Ma'lumot hali yuklanmadi, bir soniyadan keyin qayta bosing.");
     if (matn) copy(matn); // foydalanuvchi bosgan zahoti (Safari talabi)
     setTimeout(() => { location.href = runUrl; }, 150);
   });
   if (id) fetch(dataUrl).then((r) => r.json()).then((d) => {
     matn = d.matn || "";
+    runUrl = mkRun((d.saqlash || []).join("\n"));
+    $("run").href = runUrl;
     if (d.nomi) $("sub").textContent = "#" + d.id + " · " + d.nomi + " · " + d.soni + " ta rasm";
     if (d.soni) $("n").textContent = d.soni + " ta";
   }).catch(() => { $("sub").textContent = "Ma'lumot yuklanmadi, internetni tekshiring"; });
