@@ -122,15 +122,13 @@
 
   // ---------- Matn bo'yicha topish ----------
   const norm = (t) => String(t || "").replace(/\s+/g, " ").replace(/\*/g, "").trim();
-  // Belgilash katagi (checkbox) — yozuvi bo'yicha
+  // Belgilash katagi (checkbox) — aria-label bo'yicha
   function tickLabels(labels) {
     let n = 0;
     for (const l of labels) {
-      const lab = $$("label, [role=checkbox], [role=radio], li, div").filter((x) => norm(x.textContent) === l && x.children.length < 5 && x.getClientRects().length)[0];
-      if (!lab) continue;
-      const box = lab.matches("input") ? lab : (lab.querySelector("input[type=checkbox]") || lab);
-      const on = box.checked === true || box.getAttribute?.("aria-checked") === "true";
-      if (!on) { (lab.matches("label, [role=checkbox]") ? lab : box).click(); }
+      const box = $$("[role=checkbox]").find((x) => norm(x.getAttribute("aria-label")) === l);
+      if (!box) continue;
+      if (box.getAttribute("aria-checked") !== "true") box.click();
       n++;
     }
     return n;
@@ -155,9 +153,8 @@
     return true;
   }
   const pickNum = (n) => (opts) => {
-    const T = (x) => norm(x.textContent);
-    return opts.find((x) => T(x) === String(n)) || opts.find((x) => T(x).startsWith(n + " ")) ||
-      opts.filter((x) => /\d/.test(T(x))).sort((x, y) => parseInt(T(y)) - parseInt(T(x)))[0];
+    const want = Math.min(Number(n), 6);
+    return opts.find((x) => parseInt(norm(x.textContent)) === want);
   };
 
   // ---------- Narx va valyuta ----------
@@ -296,7 +293,7 @@
       log("ℹ️ Narx yo'q → «Договорная»");
     }
 
-    (clickChip("private_business_business") || (await clickText(["Бизнес"], document, 3))) && log("✅ Bizness");
+    (clickChip("private_business_private") || (await clickText(["Частное лицо"], document, 3))) && log("✅ Частное лицо");
 
     // Majburiy maydonlar
     const rooms = (Number(e.yotoqxona || 0) + Number(e.mehmonxona || 0)) || "";
@@ -348,13 +345,16 @@
     }
 
     // Spальные места = botdagi sig'imning yuqori soni
-    const beds = (String(e.sigim || "").match(/\d+/g) || []).pop();
+    const beds = Number(e.yotoqxona) || 0;
     if (beds && (await dropByLabel("Количество спальных мест", pickNum(beds)))) log("✅ Спальные места: " + beds);
     // Удобства — botdagi sharoitlarga mos
     const SH = [
       [/wifi|wi-fi/i, ["Wi-Fi"]], [/mangal|barbek/i, ["Мангал / Барбек"]],
-      [/basseyn/i, ["Бассейн"]], [/sauna/i, ["Сауна", "Сауна, баня"]],
-      [/playstation|karaoke/i, ["Телевизор"]], [/parking/i, ["Парковка"]],
+      [/basseyn/i, ["Бассейн"]], [/sauna/i, ["Баня / Сауна"]],
+      [/bilyard/i, ["Бильярд"]], [/karaoke/i, ["Караоке"]], [/stol tennis/i, ["Настольный теннис"]],
+      [/futbol/i, ["Футбольное поле"]], [/tapchan/i, ["Тапчан"]], [/parking/i, ["Парковка"]],
+      [/playstation/i, ["Телевизор"]], [/manzara/i, ["Терраса / Балкон"]],
+      [/bolalar/i, ["Детская площадка"]], [/^suv|\|\s*suv/i, ["Водоснабжение"]], [/kanaliz/i, ["Канализация"]],
     ];
     const shs = (e.sharoitlar || []).join(" | ");
     const am = SH.filter(([re]) => re.test(shs)).flatMap(([, l]) => l);
