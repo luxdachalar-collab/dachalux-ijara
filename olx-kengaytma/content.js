@@ -120,25 +120,75 @@
     return files.length;
   }
 
-  // ---------- Valyuta ----------
+  // ---------- Matn bo'yicha topish ----------
+  const norm = (t) => String(t || "").replace(/\s+/g, " ").replace(/\*/g, "").trim();
+  // Belgilash katagi (checkbox) — yozuvi bo'yicha
+  function tickLabels(labels) {
+    let n = 0;
+    for (const l of labels) {
+      const lab = $$("label, [role=checkbox], [role=radio], li, div").filter((x) => norm(x.textContent) === l && x.children.length < 5 && x.getClientRects().length)[0];
+      if (!lab) continue;
+      const box = lab.matches("input") ? lab : (lab.querySelector("input[type=checkbox]") || lab);
+      const on = box.checked === true || box.getAttribute?.("aria-checked") === "true";
+      if (!on) { (lab.matches("label, [role=checkbox]") ? lab : box).click(); }
+      n++;
+    }
+    return n;
+  }
+  // Ochiladigan ro'yxat: yozuv bo'yicha, qiymatni moslab (aniq, bo'lmasa "N и более", bo'lmasa eng kattasi)
+  async function dropByLabel(label, wantFn) {
+    const d = $$("[data-testid=dropdown]").find((x) => norm(x.querySelector("label")?.textContent || x.parentElement?.textContent).startsWith(label));
+    const inp = d?.querySelector("input");
+    if (!inp) return false;
+    document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    inp.blur(); await sleep(200); inp.focus();
+    let opts = [];
+    for (let i = 0; i < 8 && !opts.length; i++) {
+      await sleep(250);
+      opts = $$("[role=option], [role=radio]").filter((x) => x.getClientRects().length);
+    }
+    const o = wantFn(opts);
+    if (!o) return false;
+    for (const ev of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"])
+      o.dispatchEvent(new MouseEvent(ev, { bubbles: true, cancelable: true, view: window }));
+    await sleep(400); inp.blur();
+    return true;
+  }
+  const pickNum = (n) => (opts) => {
+    const T = (x) => norm(x.textContent);
+    return opts.find((x) => T(x) === String(n)) || opts.find((x) => T(x).startsWith(n + " ")) ||
+      opts.filter((x) => /\d/.test(T(x))).sort((x, y) => parseInt(T(y)) - parseInt(T(x)))[0];
+  };
+
+  // ---------- Narx va valyuta ----------
+  function priceInput() {
+    return $("[data-testid=price-input]") || $$("input").find((i) => /price|цена/i.test((i.name || "") + (i.id || "") + (i.getAttribute("data-testid") || "")));
+  }
   async function setCurrency(v) {
-    const want = String(v || "USD").toUpperCase() === "UZS" ? "сум" : "у.е.";
-    const inp = $('[data-cy=price-field] [data-testid=dropdown] input');
+    const want = String(v || "UZS").toUpperCase() === "UZS" ? "сум" : "у.е.";
+    const pin = priceInput();
+    let box = pin;
+    for (let i = 0; i < 6 && box && !box.querySelector?.("[data-testid=dropdown] input"); i++) box = box.parentElement;
+    const inp = (box && box.querySelector("[data-testid=dropdown] input")) || $('[data-cy=price-field] [data-testid=dropdown] input');
     if (!inp) return false;
     if (inp.value === want) return true;
     for (let k = 0; k < 3; k++) {
-      inp.blur(); await sleep(150);
-      inp.focus();
+      document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      inp.blur(); await sleep(150); inp.focus();
       let opt = null;
       for (let i = 0; i < 8 && !opt; i++) {
         await sleep(250);
-        opt = $$('[role=radio]').find((r) => r.textContent.trim() === want);
+        opt = $$("[role=radio], [role=option]").find((r) => norm(r.textContent) === want && r.getClientRects().length);
       }
-      if (opt) { opt.click(); await sleep(400); inp.blur(); if (inp.value === want) return true; }
+      if (opt) {
+        for (const ev of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"])
+          opt.dispatchEvent(new MouseEvent(ev, { bubbles: true, cancelable: true, view: window }));
+        await sleep(400); inp.blur();
+        if (inp.value === want || /сум|у\.е\./.test(inp.value)) return true;
+      }
     }
     return false;
   }
-
 
   // ---------- Kategoriya: Недвижимость → Посуточная аренда → Дома / Дачи ----------
   const catText = () => ($('[data-testid=category-field-container]')?.innerText || "") + " " + ($('[data-testid=posting-select-category]')?.innerText || "");
@@ -166,12 +216,11 @@
 
   // ---------- Matnlar ----------
   function buildTitle(e) {
-    let s = "Дача посуточно";
-    if (e.sigim) s += `, ${e.sigim} мест`;
-    if (e.hudud) s += " — " + ru(e.hudud);
-    s += ` (${HUDUD_OLX(e.hudud)})`;
-    if (e.nomi) s += " " + e.nomi;
-    return s.slice(0, 70);
+    const nm = String(e.nomi || "").replace(/^\s*dacha\s*[-–—:]?\s*/i, "").trim();
+    if (!nm) return "Ijara Dacha | Аренда Дача";
+    let t = `Ijara Dacha - ${nm} | Аренда Дача - ${nm}`;
+    if (t.length > 70) t = `Dacha - ${nm} | Дача - ${nm}`;
+    return t.slice(0, 70);
   }
 
   function priceLinesUz(e) {
@@ -239,7 +288,7 @@
     // OLX'da narx maydoni majburiy: ish kuni narxi qo'yiladi, dam olish kuni narxi tavsifda
     const narx = e.narx_ish_kuni || e.narx_dam_olish;
     if (narx) {
-      setVal($('[data-testid=price-input]'), narx) && log("✅ Narx (ish kuni): " + fmt(narx));
+      setVal(priceInput(), narx) && log("✅ Narx (ish kuni): " + fmt(narx));
       log((await setCurrency(e.valyuta)) ? "✅ Valyuta" : "⚠️ Valyutani o'zing tanla (у.е. / сум)");
     } else {
       const neg = $$('[data-testid=parameters-field-widget] input[type=checkbox]')[0];
@@ -247,7 +296,7 @@
       log("ℹ️ Narx yo'q → «Договорная»");
     }
 
-    clickChip("private_business_business") && log("✅ Bizness");
+    (clickChip("private_business_business") || (await clickText(["Бизнес"], document, 3))) && log("✅ Bizness");
 
     // Majburiy maydonlar
     const rooms = (Number(e.yotoqxona || 0) + Number(e.mehmonxona || 0)) || "";
@@ -285,7 +334,7 @@
 
     // Shahar: Чарвак yoki Газалкент (Бостанлык emas)
     const city = HUDUD_OLX(e.hudud);
-    const loc = $('[data-testid=autosuggest-location-search-input]');
+    const loc = $('[data-testid=autosuggest-location-search-input]') || $$('input').find((i) => /город|индекс/i.test(i.placeholder || ''));
     if (loc && loc.value === city) log("✅ Shahar: " + city);
     else if (loc) {
       loc.focus(); setVal(loc, ""); setVal(loc, city);
@@ -297,6 +346,20 @@
       if (opt) { opt.click(); log("✅ Shahar: " + city); }
       else log("⚠️ Shaharni o'zing tanla: " + city);
     }
+
+    // Spальные места = botdagi sig'imning yuqori soni
+    const beds = (String(e.sigim || "").match(/\d+/g) || []).pop();
+    if (beds && (await dropByLabel("Количество спальных мест", pickNum(beds)))) log("✅ Спальные места: " + beds);
+    // Удобства — botdagi sharoitlarga mos
+    const SH = [
+      [/wifi|wi-fi/i, ["Wi-Fi"]], [/mangal|barbek/i, ["Мангал / Барбек"]],
+      [/basseyn/i, ["Бассейн"]], [/sauna/i, ["Сауна", "Сауна, баня"]],
+      [/playstation|karaoke/i, ["Телевизор"]], [/parking/i, ["Парковка"]],
+    ];
+    const shs = (e.sharoitlar || []).join(" | ");
+    const am = SH.filter(([re]) => re.test(shs)).flatMap(([, l]) => l);
+    const k = tickLabels(am);
+    if (am.length) log(`✅ Удобства: ${k} ta belgilandi`);
 
     log("⏳ Rasmlar yuklanmoqda…");
     const pics = [e.muqova, ...(e.rasmlar || [])].filter(Boolean).filter((u, i, a) => a.indexOf(u) === i);
