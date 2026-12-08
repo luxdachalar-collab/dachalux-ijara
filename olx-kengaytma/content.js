@@ -140,27 +140,28 @@
   }
 
 
-  // ---------- Kategoriya: Недвижимость → Дома → Посуточная аренда ----------
-  const catOk = () => { const b = $('[data-testid=category-field-container]'); return !!(b && /Посуточн/.test(b.innerText)); };
+  // ---------- Kategoriya: Недвижимость → Посуточная аренда → Дома / Дачи ----------
+  const catText = () => ($('[data-testid=category-field-container]')?.innerText || "") + " " + ($('[data-testid=posting-select-category]')?.innerText || "");
+  const catOk = () => /Посуточн/.test(catText()) && /Дач/.test(catText());
+  const hasForm = () => !!$('[data-testid=posting-title]');
   async function setCategory() {
     if (catOk()) return true;
-    const btn = $('[data-testid=posting-select-category] button') || $$("button").find((b) => b.textContent.trim() === "Изменить");
-    if (!btn) return false;
-    const paths = [
-      [["Недвижимость"], ["Дома"], ["Посуточная аренда", "Посуточная аренда домов", "Посуточная аренда дач"]],
-      [["Недвижимость"], ["Посуточная аренда"], ["Дома", "Дачи", "Дома и дачи"]],
-    ];
-    for (const path of paths) {
-      btn.click(); await sleep(800);
-      let ok = true;
-      for (const step of path) {
-        if (!(await clickText(step, document, 6))) { ok = false; break; }
-        await sleep(700);
-      }
-      await sleep(1000);
-      if (ok && catOk()) return true;
+    // 1) OLX o'zi taklif qilgan "Дома / Дачи — Недвижимость / Посуточная аренда"
+    const sug = $$("button, [role=button], a, div, li")
+      .filter((x) => x.children.length < 6 && /Дома \/ Дачи/.test(x.textContent) && /Посуточн/.test(x.textContent) && x.textContent.length < 120)
+      .sort((x, y) => x.textContent.length - y.textContent.length)[0];
+    if (sug && !/Изменить/.test(sug.textContent)) { sug.click(); await sleep(1200); if (catOk() || hasForm()) return true; }
+    // 2) qo'lda yo'l
+    const btn = $('[data-testid=posting-select-category] button') || $$("button, a, [role=button]").find((b) => b.textContent.trim() === "Изменить");
+    if (!btn) return hasForm();
+    btn.click(); await sleep(900);
+    const steps = [["Недвижимость"], ["Посуточная аренда"], ["Дома / Дачи", "Дома/Дачи", "Дачи", "Дома"]];
+    for (const st of steps) {
+      if (!(await clickText(st, document, 8))) break;
+      await sleep(800);
     }
-    return catOk();
+    await sleep(1200);
+    return catOk() || hasForm();
   }
 
   // ---------- Matnlar ----------
@@ -226,10 +227,10 @@
 
   // ---------- Asosiy to'ldirish ----------
   async function fill(e, log) {
-    log("📂 Kategoriya: Недвижимость → Посуточная аренда");
+    log("📂 Kategoriya: Недвижимость → Посуточная аренда → Дома / Дачи");
     const ok = await setCategory();
     log(ok ? "✅ Kategoriya tanlandi" : "⚠️ Kategoriyani o'zing tanla: Недвижимость → Посуточная аренда, keyin yana \"To'ldirish\"ni bos");
-    if (!ok) return;
+    if (!ok) log("ℹ️ Kategoriya tanlangach, qolgan maydonlar to'ldiriladi");
     await sleep(800);
 
     setVal($('[data-testid=posting-title]'), buildTitle(e)) && log("✅ Sarlavha (ruscha)");
