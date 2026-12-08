@@ -16,7 +16,7 @@ const MINI_VER = "16"; // Mini App yangilanganda oshiring — Telegram keshini y
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
-const PUBLIC_FIELDS = "id,turi,nomi,dacha_kodi,hudud,manzil,moljal,narx_ish_kuni,narx_dam_olish,narx_muddati,dam_kelishuv,valyuta,sigim,yotoqxona,mehmonxona,sanuzel,maydon,maydon_birlik,umumiy_maydon,qavatlar_soni,sharoitlar,basseyn_ochiq,basseyn_yopiq,kompyuter,atrofida,tavsif,telefon,rasmlar,platformalar,yaratilgan,video_instagram,video_youtube,mehmon_turi";
+const PUBLIC_FIELDS = "id,turi,nomi,dacha_kodi,hudud,manzil,moljal,narx_ish_kuni,narx_dam_olish,narx_muddati,dam_kelishuv,valyuta,sigim,yotoqxona,mehmonxona,sanuzel,maydon,maydon_birlik,umumiy_maydon,qavatlar_soni,sharoitlar,basseyn_ochiq,basseyn_yopiq,kompyuter,atrofida,tavsif,telefon,rasmlar,muqova,platformalar,yaratilgan,video_instagram,video_youtube,mehmon_turi";
 const STATUSES = ["faol", "yashirin"];
 
 const CORS = {
