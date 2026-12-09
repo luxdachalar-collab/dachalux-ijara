@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "17"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "18"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -328,7 +328,7 @@ const dueTxt = (e: any, ru = false) => {
 };
 // Har bir sharoit o'z emojisi bilan; saunalar bitta qatorda
 const SH_EMOJI: Record<string, string> = {
-  "Ochiq basseyn": "🏊", "Yopiq basseyn": "🏊‍♂️", "Mangal / Barbeku": "🔥", PlayStation: "🎮", WiFi: "📶", Karaoke: "🎤",
+  "Ochiq basseyn": "🏊", "Yopiq basseyn": "🏊‍♂️", "Mangal / Barbeku": "🔥", PlayStation: "🎮", WiFi: "📶", Karaoke: "🎤", Kinoteatr: "🎬",
   Mebel: "🛋", Parking: "🚗", Bilyard: "🎱", "Stol tennisi": "🏓", "Futbol uchun maydon": "⚽️", "Mini golf": "⛳️",
   Kompyuterlar: "💻", Tapchan: "🪑", Terassa: "🌿", "Qo'riqlash": "🛡", "Bolalar maydonchasi": "🛝", Manzara: "🏞", Lift: "🛗",
 };
@@ -421,7 +421,7 @@ const RU_W: Record<string, string> = {
   Gaz: "Газ", Svet: "Свет", Suv: "Вода", Kanalizatsiya: "Канализация", Mebel: "Мебель", Parking: "Парковка", Lift: "Лифт",
   "Qo'riqlash": "Охрана", "Bolalar maydonchasi": "Детская площадка", Manzara: "Красивый вид", "Ochiq basseyn": "Открытый бассейн",
   "Yopiq basseyn": "Крытый бассейн", "Sauna: Turk": "Сауна: хаммам", "Sauna: Fin": "Сауна: финская", "Mangal / Barbeku": "Мангал / барбекю",
-  Bilyard: "Бильярд", "Stol tennisi": "Настольный теннис", Karaoke: "Караоке", "Futbol uchun maydon": "Футбольное поле", "Mini golf": "Мини-гольф", Kompyuterlar: "Компьютеры", Tapchan: "Топчан", Terassa: "Терраса",
+  Bilyard: "Бильярд", "Stol tennisi": "Настольный теннис", Karaoke: "Караоке", Kinoteatr: "Кинотеатр", "Futbol uchun maydon": "Футбольное поле", "Mini golf": "Мини-гольф", Kompyuterlar: "Компьютеры", Tapchan: "Топчан", Terassa: "Терраса",
   Maktab: "Школа", "Bog'cha": "Детский сад", Magazin: "Магазин", Kafe: "Кафе", Restoran: "Ресторан", Dorixona: "Аптека",
   "Aylanma yo'l": "Объездная дорога",
 };

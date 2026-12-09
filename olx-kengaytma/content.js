@@ -20,7 +20,7 @@
     "Qo'riqlash": "Охрана", "Bolalar maydonchasi": "Детская площадка", Manzara: "Красивый вид",
     "Ochiq basseyn": "Открытый бассейн", "Yopiq basseyn": "Крытый бассейн", "Sauna: Turk": "Сауна: хаммам",
     "Sauna: Fin": "Сауна: финская", "Mangal / Barbeku": "Мангал / барбекю", PlayStation: "PlayStation", WiFi: "Wi-Fi",
-    Bilyard: "Бильярд", "Stol tennisi": "Настольный теннис", Karaoke: "Караоке", "Futbol uchun maydon": "Футбольное поле",
+    Bilyard: "Бильярд", "Stol tennisi": "Настольный теннис", Karaoke: "Караоке", Kinoteatr: "Кинотеатр", "Futbol uchun maydon": "Футбольное поле",
     "Mini golf": "Мини-гольф", Maktab: "Школа", "Bog'cha": "Детский сад", Magazin: "Магазин", Kafe: "Кафе",
     Restoran: "Ресторан", Dorixona: "Аптека",
   };
@@ -353,7 +353,7 @@
       [/basseyn/i, ["Бассейн"]], [/sauna/i, ["Баня / Сауна"]],
       [/bilyard/i, ["Бильярд"]], [/karaoke/i, ["Караоке"]], [/stol tennis/i, ["Настольный теннис"]],
       [/futbol/i, ["Футбольное поле"]], [/tapchan/i, ["Тапчан"]], [/parking/i, ["Парковка"]],
-      [/playstation/i, ["Телевизор"]], [/manzara/i, ["Терраса / Балкон"]],
+      [/playstation|kinoteatr/i, ["Телевизор"]], [/manzara/i, ["Терраса / Балкон"]],
       [/bolalar/i, ["Детская площадка"]], [/^suv|\|\s*suv/i, ["Водоснабжение"]], [/kanaliz/i, ["Канализация"]],
     ];
     const shs = (e.sharoitlar || []).join(" | ");
