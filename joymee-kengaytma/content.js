@@ -129,8 +129,9 @@
   };
 
   // ---------- Matnlar ----------
+  const cleanName = (e) => String(e.nomi || "").replace(/^\s*dacha\s*[-–—:]?\s*/i, "").trim();
   function buildTitle(e) {
-    const nm = String(e.nomi || "").replace(/^\s*dacha\s*[-–—:]?\s*/i, "").trim();
+    const nm = cleanName(e);
     if (!nm) return "Ijara Dacha | Аренда Дача";
     let t = `Ijara Dacha - ${nm} | Аренда Дача - ${nm}`;
     if (t.length > 70) t = `Dacha - ${nm} | Дача - ${nm}`;
@@ -140,7 +141,7 @@
   // Tavsif 1000 belgidan oshmasligi kerak: avval to'liq, sig'masa qisqartiriladi
   function buildDesc(e, level = 0) {
     const sh = e.sharoitlar || [];
-    const nm = e.nomi ? ": " + e.nomi : "";
+    const nm = cleanName(e) ? ": " + cleanName(e) : "";
     const tel = phoneFmt(e.telefon);
     const U = [`DACHA IJARASI (sutkalik)${nm}`];
     if (e.hudud) U.push(`Hudud: ${e.hudud}, Bo'stonliq`);
@@ -221,31 +222,34 @@
 
   // ---------- Panel ----------
   function panel() {
-    const w = document.createElement("div");
-    w.id = "dachalux-joymee";
+    // Shadow DOM: Joymee'ning o'z CSS'i panel ko'rinishini buzmasligi uchun
+    const host = document.createElement("div");
+    host.id = "dachalux-joymee";
+    const w = host.attachShadow({ mode: "open" });
     w.innerHTML = `
       <style>
-        #dachalux-joymee{position:fixed;right:16px;bottom:16px;z-index:2147483647;width:340px;font:13px/1.4 system-ui,sans-serif;color:#e8f1fa}
-        #dachalux-joymee .box{background:#081522;border:1px solid #26394C;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden}
-        #dachalux-joymee .hd{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#101E2D;cursor:pointer}
-        #dachalux-joymee .hd b{flex:1} #dachalux-joymee .hd b span{color:#D4A94F}
-        #dachalux-joymee .bd{padding:10px 12px;max-height:60vh;overflow:auto}
-        #dachalux-joymee .it{display:flex;gap:8px;align-items:center;padding:6px;border:1px solid #26394C;border-radius:10px;margin-bottom:6px;background:#142536}
-        #dachalux-joymee .it img{width:48px;height:48px;object-fit:cover;border-radius:8px;background:#26394C}
-        #dachalux-joymee .it div{flex:1;min-width:0} #dachalux-joymee .it small{color:#8aa3ba;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        #dachalux-joymee button{background:#D4A94F;color:#1a1204;border:0;border-radius:8px;padding:6px 10px;font-weight:600;cursor:pointer}
-        #dachalux-joymee button:disabled{opacity:.5}
-        #dachalux-joymee .log{white-space:pre-wrap;font-size:12px;color:#b9cde0;margin-top:8px;border-top:1px solid #26394C;padding-top:8px}
-        #dachalux-joymee.min .bd{display:none}
+        :host{all:initial}
+        .wrap{position:fixed;right:16px;bottom:16px;z-index:2147483647;width:340px;font:13px/1.4 system-ui,sans-serif;color:#e8f1fa}
+        .box{background:#081522;border:1px solid #26394C;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden}
+        .hd{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#101E2D;cursor:pointer}
+        .hd b{flex:1} .hd b span{color:#D4A94F}
+        .bd{padding:10px 12px;max-height:60vh;overflow:auto}
+        .it{display:flex;gap:8px;align-items:center;padding:6px;border:1px solid #26394C;border-radius:10px;margin-bottom:6px;background:#142536}
+        .it img{width:48px;height:48px;object-fit:cover;border-radius:8px;background:#26394C;flex:none}
+        .it .tx{flex:1;min-width:0} .it small{color:#8aa3ba;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        button{background:#D4A94F;color:#1a1204;border:0;border-radius:8px;padding:6px 10px;font:600 13px system-ui,sans-serif;cursor:pointer;flex:none}
+        button:disabled{opacity:.5}
+        .log{white-space:pre-wrap;font-size:12px;color:#b9cde0;margin-top:8px;border-top:1px solid #26394C;padding-top:8px}
+        .wrap.min .bd{display:none}
       </style>
-      <div class="box">
+      <div class="wrap"><div class="box">
         <div class="hd"><b>DACHA<span>LUX</span> → JOYMEE</b><button data-r>↻</button><span data-t>▾</span></div>
         <div class="bd"><div data-list>Yuklanmoqda…</div><div class="log" data-log></div></div>
-      </div>`;
-    document.body.appendChild(w);
+      </div></div>`;
+    document.body.appendChild(host);
     const list = $("[data-list]", w), logEl = $("[data-log]", w);
     const log = (m) => { logEl.textContent += m + "\n"; logEl.scrollTop = 1e9; };
-    $(".hd", w).addEventListener("click", (ev) => { if (!ev.target.closest("[data-r]")) w.classList.toggle("min"); });
+    $(".hd", w).addEventListener("click", (ev) => { if (!ev.target.closest("[data-r]")) $(".wrap", w).classList.toggle("min"); });
     $("[data-r]", w).addEventListener("click", load);
 
     let items = [];
@@ -267,7 +271,7 @@
           const d = document.createElement("div");
           d.className = "it";
           const price = e.narx_ish_kuni ? moneyUz(e.narx_ish_kuni, e.valyuta) : "Narx so'rov bo'yicha";
-          d.innerHTML = `<img alt=""><div><b></b><small></small></div><button>To'ldirish</button>`;
+          d.innerHTML = `<img alt=""><div class="tx"><b></b><small></small></div><button>To'ldirish</button>`;
           const img = e.muqova || e.kichik || e.rasmlar?.[0];
           if (img) $("img", d).src = img;
           $("b", d).textContent = (e.nomi || "Dacha") + " · " + price;
