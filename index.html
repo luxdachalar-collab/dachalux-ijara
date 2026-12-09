@@ -2499,8 +2499,21 @@ async function makeCover(p, narx, val, kel, muddat) {
   g.textAlign = "center"; g.textBaseline = "top";
   const fit = (txt, w, size) => { let fs = size; const f = () => { g.font = `${w} ${Math.round(fs)}px Montserrat, sans-serif`; }; f(); while (g.measureText(txt).width > SW * 0.9 && fs > 12) { fs *= 0.95; f(); } };
   let y = y0;
-  if (due) { fit(due, 800, f1); g.fillStyle = "#fff"; g.fillText(due, W / 2, y); y += f1 + g1; }
-  fit(t2, 800, f2); g.fillStyle = "#E3B65A"; g.fillText(t2, W / 2, y); y += f2 + g2;
+  if (due && val !== "UZS") {
+    // Dollarda: sana va narx bitta qatorda, o'lchamlari o'zgarmaydi (sana oq, narx oltin)
+    y += f1 + g1; // bo'shatilgan qator joyi pastga beriladi, matn bloki shu joyda qoladi
+    const set1 = () => { g.font = `800 ${Math.round(f1)}px Montserrat, sans-serif`; }, set2 = () => { g.font = `800 ${Math.round(f2)}px Montserrat, sans-serif`; };
+    set1(); const w1 = g.measureText(due + "  ").width; set2(); const w2 = g.measureText(t2).width;
+    const x0 = W / 2 - (w1 + w2) / 2;
+    g.textAlign = "left"; g.textBaseline = "alphabetic";
+    const base = y + f2 * 0.8;
+    set1(); g.fillStyle = "#fff"; g.fillText(due + "  ", x0, base);
+    set2(); g.fillStyle = "#E3B65A"; g.fillText(t2, x0 + w1, base);
+    g.textAlign = "center"; g.textBaseline = "top"; y += f2 + g2;
+  } else {
+    if (due) { fit(due, 800, f1); g.fillStyle = "#fff"; g.fillText(due, W / 2, y); y += f1 + g1; }
+    fit(t2, 800, f2); g.fillStyle = "#E3B65A"; g.fillText(t2, W / 2, y); y += f2 + g2;
+  }
   if (t3) { fit(t3, 600, f3); g.fillStyle = "#fff"; g.fillText(t3, W / 2, y); }
   return await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("blob"))), "image/jpeg", 0.9));
 }

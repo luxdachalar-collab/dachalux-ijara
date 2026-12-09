@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "25"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "26"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -416,7 +416,7 @@ async function imgSize(url: string): Promise<{ w: number; h: number } | null> {
 // Ruscha tarjimalar (Mini App'dagi RU lug'atidan)
 const RU_W: Record<string, string> = {
   Dacha: "Дача",
-  "Bo'stonliq tumani": "Бостанлыкский район", "Xo'jakent": "Ходжикент", Humson: "Хумсан", Chorvoq: "Чарвак", Beshtut: "Бештут",
+  "Bo'stonliq tumani": "Бостанлыкский район", "Xo'jakent": "Ходжикент", Humson: "Хумсан", Bochka: "Бочка", Chorvoq: "Чарвак", Beshtut: "Бештут",
   Qoronqul: "Каранкуль", "G'azalkent": "Газалкент", Yusufxona: "Юсуфхона", Sijjak: "Сиджак",
   Gaz: "Газ", Svet: "Свет", Suv: "Вода", Kanalizatsiya: "Канализация", Mebel: "Мебель", Parking: "Парковка", Lift: "Лифт",
   "Qo'riqlash": "Охрана", "Bolalar maydonchasi": "Детская площадка", Manzara: "Красивый вид", "Ochiq basseyn": "Открытый бассейн",
@@ -441,6 +441,7 @@ function socialCaption(e: any, net: "ig" | "fb" = "ig"): string {
     L.push(r
       ? `🇷🇺 ${e.nomi ? e.nomi + " — " : ""}дача в аренду${e.hudud ? ", " + ru(e.hudud) : ""}`
       : `🏡 ${e.nomi ? e.nomi + " — " : ""}dacha ijaraga${e.hudud ? ", " + e.hudud : ""}`);
+    if (!r && e.telefon) L.push(`📞 ${ph(e.telefon)}`); // telefon — nomdan keyin (bir marta, o'zbekcha qismda)
     for (const p of narxLines(e, r)) L.push(`💰 ${p}`);
     L.push("");
     const row = (uz: string, rus: string, v: unknown) => { if (v !== null && v !== undefined && v !== "") L.push(`▫️ ${r ? rus : uz}: ${v}`); };
@@ -458,7 +459,7 @@ function socialCaption(e: any, net: "ig" | "fb" = "ig"): string {
     if (e.atrofida?.length) L.push(`📍 ${r ? "Рядом" : "Atrofida"}: ` + e.atrofida.map(w).join(", "));
     return L.join("\n");
   };
-  const tail: string[] = e.telefon ? [`📞 ${ph(e.telefon)}`] : [];
+  const tail: string[] = [];
   if (net === "ig") tail.push(`📲 Barcha dachalar / Все дачи: t.me/${BOT_USERNAME}`);
   else tail.push(`🔎 Batafsil va barcha rasmlar / Подробнее и все фото: t.me/${BOT_USERNAME}?startapp=e${e.id}`);
   const tag = (x: string) => "#" + String(x).toLowerCase().replace(/[^a-z0-9]/g, "");
