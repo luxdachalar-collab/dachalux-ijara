@@ -1028,6 +1028,9 @@
   #catalogFilters .sortbtn { height: 38px !important; width: 40px !important; border-radius: 13px !important; }
   #catalogFilters .sortbtn .lc, #catalogFilters .sortbtn svg { width: 18px !important; height: 18px !important; }
   @media (max-width: 370px) { #catalogFilters .filters select { font-size: 13.5px !important; } }
+  /* e'lon sahifasi: ish kuni va dam olish kuni narxi alohida */
+  .dhead .pcap.split { background: none !important; padding: 0 !important; box-shadow: none !important; gap: 8px !important; border-radius: 0; }
+  .dhead .pcap.split > div { background: linear-gradient(180deg, #F0C065, #D9A13C); color: #141414; padding: 7px 13px; border-radius: 16px; }
 </style>
 <link rel="preconnect" href="https://xmuatfimdtuhpaitnwnt.supabase.co" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1918,7 +1921,7 @@ function openDetail(id) {
       <button class="sharebtn" id="dMore">${I("send")}<span>${t("Ulashish")}</span></button>
       <div class="dtl"><h1 class="dtitle">${esc(cardTitle(e))}</h1>
         ${e.hudud ? `<div class="dloc">${I("map-pin")}${esc(t(e.hudud))}</div>` : ""}</div>
-      <div class="pcap">${!noPrice(e) && priceRows(e).length ? priceRows(e).map(([k, v]) => `<div><small>${t(k)}:</small> ${rowVal(v, e.valyuta)}</div>`).join("") : t("Narx so'rov bo'yicha")}</div>
+      <div class="pcap${!noPrice(e) && priceRows(e).length ? " split" : ""}">${!noPrice(e) && priceRows(e).length ? priceRows(e).map(([k, v]) => `<div><small>${t(k)}:</small> ${rowVal(v, e.valyuta)}</div>`).join("") : t("Narx so'rov bo'yicha")}</div>
     </div>
     ${stats.length ? `<div class="blk stats" style="grid-template-columns:repeat(${stats.length},1fr)">${stats.map(([ic, v, l]) => `<div>${I(ic)}<b>${esc(v)}</b><small>${esc(l)}</small></div>`).join("")}</div>` : ""}
     ${L.length || Rr.length || full.length ? `<div class="blk"><h3>${I("file-text")}${t("Asosiy ma'lumotlar")}</h3>
