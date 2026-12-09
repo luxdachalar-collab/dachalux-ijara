@@ -155,7 +155,7 @@
     if (e.narx_dam_olish) U.push(`Dam olish kuni narxi (Shanba–Yakshanba, bayram): ${moneyUz(e.narx_dam_olish, e.valyuta)} / sutka`);
     else if (e.narx_ish_kuni) U.push("Dam olish va bayram kunlari narx o'zgaradi");
     if (!e.narx_ish_kuni && !e.narx_dam_olish) U.push("Narx: so'rov bo'yicha");
-    U.push("");
+    U.push(`Tel: ${tel}`, "");
     row(U, "Hudud", e.hudud && `${e.hudud}, Bo'stonliq`);
     row(U, "Sig'imi", e.sigim && `${e.sigim} kishi`);
     row(U, "Yotoqxonalar", e.yotoqxona);
@@ -164,14 +164,13 @@
     row(U, "Hovli maydoni", e.maydon && `${e.maydon} ${e.maydon_birlik === "sotix" ? "sotix" : "m²"}`);
     row(U, "Qavatlar", e.qavatlar_soni);
     list(U, "Sharoitlari", sh.map((t) => t + extra(t)), level >= 3);
-    U.push("", `Tel: ${tel}`);
 
     const R = [];
     if (e.narx_ish_kuni) R.push(`Цена в будни (Пн–Пт): ${moneyRu(e.narx_ish_kuni, e.valyuta)} / сутки`);
     if (e.narx_dam_olish) R.push(`Цена в выходные (Сб–Вс, праздники): ${moneyRu(e.narx_dam_olish, e.valyuta)} / сутки`);
     else if (e.narx_ish_kuni) R.push("В выходные и праздники цена меняется");
     if (!e.narx_ish_kuni && !e.narx_dam_olish) R.push("Цена: по запросу");
-    R.push("");
+    R.push(`Тел: ${tel}`, "");
     row(R, "Район", e.hudud && `${ru(e.hudud)}, Бостанлык`);
     row(R, "Вместимость", e.sigim && `${e.sigim} чел.`);
     row(R, "Спальни", e.yotoqxona);
@@ -180,7 +179,6 @@
     row(R, "Площадь участка", e.maydon && `${e.maydon} ${e.maydon_birlik === "sotix" ? "сот." : "м²"}`);
     row(R, "Этажей", e.qavatlar_soni);
     if (level < 4) list(R, "Удобства", sh.map((t) => ru(t) + extra(t)), level >= 2);
-    R.push("", `Тел: ${tel}`);
 
     const s = [...U, "", "— — —", "", ...R, "", "Telegram: @dachalux_uz_bot"].join("\n").trim();
     if (s.length > MAX_DESC && level < 4) return buildDesc(e, level + 1);

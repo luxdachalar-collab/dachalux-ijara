@@ -65,6 +65,7 @@
         ? `🇷🇺 ${e.nomi || "Дача"}${e.hudud ? ", " + ru(e.hudud) : ""}`
         : `🏡 ${e.nomi || "Dacha"}${e.hudud ? ", " + e.hudud : ""}`];
       for (const p of narx(e, r)) L.push("💰 " + p);
+      L.push(`📞 ${ph(e.telefon)}`);
       L.push("");
       const row = (em, uz, rus, v) => { if (v !== null && v !== undefined && v !== "" && v !== 0) L.push(`${em} ${r ? rus : uz}: ${v}`); };
       row("📍", "Manzil", "Адрес", e.manzil);
@@ -95,7 +96,6 @@
     };
     const tav = e.tavsif ? String(e.tavsif).trim().slice(0, 800) : "";
     const tail = [
-      `📞 ${ph(e.telefon)}`,
       `🔎 Batafsil va barcha rasmlar / Подробнее и все фото: https://t.me/${BOT}?startapp=e${e.id}`,
       "",
       ["#dachalux", "#dacha", "#dachaijara", "#bostonliq", "#toshkent", "#дача", "#арендадачи"].join(" "),

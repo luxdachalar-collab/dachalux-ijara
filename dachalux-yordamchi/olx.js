@@ -23,6 +23,11 @@
     Restoran: "Ресторан", Dorixona: "Аптека", Tapchan: "Топчан", Terassa: "Терраса",
   };
   const ru = (x) => RU[x] || x;
+  // Telefon: "+998(99)-777-02-22" → "+998 99 777 02 22"
+  const telFmt = (t) => {
+    const d = String(t || "").replace(/\D/g, ""), n = d.length === 9 ? "998" + d : d;
+    return n.length === 12 ? `+${n.slice(0, 3)} ${n.slice(3, 5)} ${n.slice(5, 8)} ${n.slice(8, 10)} ${n.slice(10)}` : PHONE;
+  };
   const fmt = (n) => Number(n || 0).toLocaleString("ru-RU");
   const plural = (n, one, few, many) => {
     const a = Math.abs(Number(n)) % 100, b = a % 10;
@@ -240,6 +245,7 @@
     // O'zbekcha
     if (e.tavsif) U.push(noEmoji(e.tavsif), "");
     U.push(...priceLinesUz(e));
+    U.push("Tel: " + telFmt(e.telefon));
     U.push("");
     row(U, "Hudud", e.hudud);
     row(U, "Sig'imi", e.sigim && `${e.sigim} kishi`);
@@ -251,9 +257,8 @@
     const sh = e.sharoitlar || [];
     if (sh.length) U.push("", "Sharoitlari:", ...sh.map((t) => "- " + t + (t === "Ochiq basseyn" && e.basseyn_ochiq ? ` (${e.basseyn_ochiq})` : "") + (t === "Yopiq basseyn" && e.basseyn_yopiq ? ` (${e.basseyn_yopiq})` : "")));
     if (e.atrofida?.length) U.push("", "Atrofida: " + e.atrofida.join(", "));
-    U.push("", "Bron va savollar uchun: " + (e.telefon || PHONE));
     // Ruscha
-    R.push(...priceLinesRu(e), "");
+    R.push(...priceLinesRu(e), "Тел: " + telFmt(e.telefon), "");
     row(R, "Район", e.hudud && ru(e.hudud) + ", " + HUDUD_OLX(e.hudud));
     row(R, "Вместимость", e.sigim && `${e.sigim} чел.`);
     row(R, "Спальни", e.yotoqxona);
@@ -263,7 +268,6 @@
     row(R, "Этажей", e.qavatlar_soni);
     if (sh.length) R.push("", "Удобства:", ...sh.map((t) => "- " + ru(t) + (t === "Ochiq basseyn" && e.basseyn_ochiq ? ` (${e.basseyn_ochiq})` : "") + (t === "Yopiq basseyn" && e.basseyn_yopiq ? ` (${e.basseyn_yopiq})` : "")));
     if (e.atrofida?.length) R.push("", "Рядом: " + e.atrofida.map(ru).join(", "));
-    R.push("", "Бронь и вопросы: " + (e.telefon || PHONE));
     let s = [...U, "", "— — —", "", ...R, "", "DachaLux — аренда дач / dacha ijarasi. Telegram: @dachalux_uz_bot"].join("\n").trim();
     while (s.length < 40) s += "\nBatafsil ma'lumot uchun qo'ng'iroq qiling.";
     return s.slice(0, 9000);
