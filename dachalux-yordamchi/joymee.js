@@ -1,12 +1,9 @@
-// DachaLux → Joymee yordamchi (dacha IJARASI, «Kunlik ijaraga beraman → Hovli/dacha»)
+// DachaLux yordamchi — Joymee bo'limi (dacha IJARASI, «Kunlik ijaraga beraman → Hovli/dacha»)
 // Faqat formani to'ldiradi. "Tayyor" tugmasini foydalanuvchi o'zi bosadi.
 (() => {
-  if (window.__dachaluxJoymee) return;
-  window.__dachaluxJoymee = true;
+  if (!window.DLX) return;
 
-  const API = "https://xmuatfimdtuhpaitnwnt.supabase.co/functions/v1/dachalux-bot?api=list";
   const FORM_PATH = "/announcements/entity";
-  const PENDING = "dachaluxJoymeePending";
   const MAX_PHOTOS = 10;
   const MAX_DESC = 1000;
   const PHONE = "+998 99 777 02 22";
@@ -220,84 +217,12 @@
     log("🟢 TAYYOR. Hammasini tekshir va «Tayyor»ni O'ZING bos.");
   }
 
-  // ---------- Panel ----------
-  function panel() {
-    // Shadow DOM: Joymee'ning o'z CSS'i panel ko'rinishini buzmasligi uchun
-    const host = document.createElement("div");
-    host.id = "dachalux-joymee";
-    const w = host.attachShadow({ mode: "open" });
-    w.innerHTML = `
-      <style>
-        :host{all:initial}
-        .wrap{position:fixed;right:16px;bottom:16px;z-index:2147483647;width:340px;font:13px/1.4 system-ui,sans-serif;color:#e8f1fa}
-        .box{background:#081522;border:1px solid #26394C;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden}
-        .hd{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#101E2D;cursor:pointer}
-        .hd b{flex:1} .hd b span{color:#D4A94F}
-        .bd{padding:10px 12px;max-height:60vh;overflow:auto}
-        .it{display:flex;gap:8px;align-items:center;padding:6px;border:1px solid #26394C;border-radius:10px;margin-bottom:6px;background:#142536}
-        .it img{width:48px;height:48px;object-fit:cover;border-radius:8px;background:#26394C;flex:none}
-        .it .tx{flex:1;min-width:0} .it small{color:#8aa3ba;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        button{background:#D4A94F;color:#1a1204;border:0;border-radius:8px;padding:6px 10px;font:600 13px system-ui,sans-serif;cursor:pointer;flex:none}
-        button:disabled{opacity:.5}
-        .log{white-space:pre-wrap;font-size:12px;color:#b9cde0;margin-top:8px;border-top:1px solid #26394C;padding-top:8px}
-        .wrap.min .bd{display:none}
-      </style>
-      <div class="wrap"><div class="box">
-        <div class="hd"><b>DACHA<span>LUX</span> → JOYMEE</b><button data-r>↻</button><span data-t>▾</span></div>
-        <div class="bd"><div data-list>Yuklanmoqda…</div><div class="log" data-log></div></div>
-      </div></div>`;
-    document.body.appendChild(host);
-    const list = $("[data-list]", w), logEl = $("[data-log]", w);
-    const log = (m) => { logEl.textContent += m + "\n"; logEl.scrollTop = 1e9; };
-    $(".hd", w).addEventListener("click", (ev) => { if (!ev.target.closest("[data-r]")) $(".wrap", w).classList.toggle("min"); });
-    $("[data-r]", w).addEventListener("click", load);
-
-    let items = [];
-    async function run(e, b) {
-      if (b) b.disabled = true;
-      logEl.textContent = "";
-      try { await fill(e, log); } catch (err) { log("❌ Xato: " + err.message); }
-      if (b) b.disabled = false;
-    }
-
-    async function load() {
-      list.textContent = "Yuklanmoqda…";
-      try {
-        const j = await (await fetch(API)).json();
-        items = j.items || [];
-        if (!items.length) { list.textContent = "Faol dacha yo'q. Botda dacha qo'shing."; return; }
-        list.innerHTML = "";
-        for (const e of items) {
-          const d = document.createElement("div");
-          d.className = "it";
-          const price = e.narx_ish_kuni ? moneyUz(e.narx_ish_kuni, e.valyuta) : "Narx so'rov bo'yicha";
-          d.innerHTML = `<img alt=""><div class="tx"><b></b><small></small></div><button>To'ldirish</button>`;
-          const img = e.muqova || e.kichik || e.rasmlar?.[0];
-          if (img) $("img", d).src = img;
-          $("b", d).textContent = (e.nomi || "Dacha") + " · " + price;
-          $("small", d).textContent = [e.hudud, e.manzil, (e.rasmlar || []).length + " rasm"].filter(Boolean).join(", ");
-          $("button", d).addEventListener("click", (ev) => {
-            if (location.pathname !== FORM_PATH) {
-              sessionStorage.setItem(PENDING, String(e.id));
-              location.href = FORM_PATH;
-              return;
-            }
-            run(e, ev.currentTarget);
-          });
-          list.appendChild(d);
-        }
-        // Boshqa sahifadan bosilgan bo'lsa: forma ochilgach davom etadi
-        const pid = sessionStorage.getItem(PENDING);
-        if (pid && location.pathname === FORM_PATH) {
-          sessionStorage.removeItem(PENDING);
-          const e = items.find((x) => String(x.id) === pid);
-          if (e) run(e);
-        }
-      } catch (err) { list.textContent = "API bilan aloqa yo'q: " + err.message; }
-    }
-    load();
-  }
-
-  const start = () => { if (!$("#dachalux-joymee")) panel(); };
-  if (document.body) start(); else addEventListener("DOMContentLoaded", start);
+  DLX.register({
+    key: "joymee", name: "Joymee",
+    host: /(^|\.)joymee\.uz$/,
+    formUrl: "https://joymee.uz" + FORM_PATH,
+    onForm: () => location.pathname === FORM_PATH,
+    formHint: "«E'lon joylash» sahifasi",
+    actions: [{ label: "To'ldirish", run: fill }],
+  });
 })();
