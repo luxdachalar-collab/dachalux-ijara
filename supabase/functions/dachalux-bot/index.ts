@@ -314,6 +314,62 @@ async function pageToken(): Promise<string | null> {
   return d.access_token;
 }
 
+// ---------- Ikki juftlik: sahifa + unga ulangan Instagram ----------
+// 1) "Dacha Lux Ijara" ↔ dacha_lux   2) "Dachalux" ↔ dacha.lux   (2026-12-09)
+const PAGES = [
+  { nom: "Dacha Lux Ijara", page: "61597236968141" },
+  { nom: "Dachalux", page: "122388364188950" },
+];
+// Avto-post vaqtincha o'chiq: ikkala Instagram 20 rasm testidan o'tgach yoqiladi
+const AUTOPOST_ON = false;
+const metaUserTok = () => (Deno.env.get("META_USER_TOKEN") ?? "").trim().split(/\s+/)[0] || null;
+async function pageTokFor(page: string): Promise<string | null> {
+  const key = "fb_page_token_" + page;
+  const { data } = await db.from("bot_sozlamalar").select("qiymat").eq("kalit", key).maybeSingle();
+  if (data?.qiymat) return data.qiymat;
+  const ut = metaUserTok();
+  if (!ut) return null;
+  const d = await graph("GET", `/${page}`, { fields: "access_token", access_token: ut });
+  if (!d.access_token) return null;
+  await db.from("bot_sozlamalar").upsert({ kalit: key, qiymat: d.access_token });
+  return d.access_token;
+}
+async function pageIg(page: string, tok: string): Promise<{ id: string; username: string } | null> {
+  const d = await graph("GET", `/${page}`, { fields: "name,instagram_business_account{id,username}", access_token: tok });
+  return d.instagram_business_account ? { id: d.instagram_business_account.id, username: d.instagram_business_account.username } : null;
+}
+// 20 rasmli karusel QORALAMASINI yaratadi, lekin JOYLAMAYDI (media_publish chaqirilmaydi; qoralama 24 soatda o'zi o'chadi)
+async function igTest20(): Promise<any[]> {
+  const { data } = await db.from(TABLE).select("rasmlar").not("rasmlar", "is", null).order("id", { ascending: false }).limit(50);
+  const all: string[] = [];
+  for (const r of data || []) for (const u of (r.rasmlar || [])) if (/\.jpe?g(\?|$)/i.test(u) && !all.includes(u)) all.push(u);
+  if (!all.length) throw new Error("Bazada rasm topilmadi");
+  const urls = Array.from({ length: 20 }, (_, i) => all[i % all.length]);
+  const out: any[] = [];
+  for (const p of PAGES) {
+    const r: any = { sahifa: p.nom };
+    try {
+      const tok = await pageTokFor(p.page);
+      if (!tok) throw new Error("Sahifa kaliti olinmadi (META_USER_TOKEN bu sahifaga ruxsat bermagan bo'lishi mumkin)");
+      const ig = await pageIg(p.page, tok);
+      if (!ig) throw new Error("Sahifaga Instagram ulanmagan");
+      r.instagram = ig.username;
+      const kids: string[] = await Promise.all(urls.map((u) =>
+        graph("POST", `/${ig.id}/media`, { image_url: u, is_carousel_item: "true", access_token: tok }).then((d) => d.id)));
+      await Promise.all(kids.map((k) => igWait(k, tok)));
+      const c = await graph("POST", `/${ig.id}/media`, { media_type: "CAROUSEL", children: kids.join(","), caption: "test", access_token: tok });
+      await igWait(c.id, tok);
+      r.natija = `OK: ${kids.length} ta rasmli karusel qabul qilindi (joylanmadi)`;
+      r.ok = true;
+    } catch (e) {
+      r.ok = false;
+      r.natija = (e as Error).message.replace(/EAA[A-Za-z0-9]+/g, "EAA…");
+    }
+    out.push(r);
+  }
+  return out;
+}
+
 const BASE_TAGS = ["Gaz", "Svet", "Suv", "Kanalizatsiya"];
 // Do'stga ulashish uchun qisqa post (Telegram rasm izohi 1024 belgigacha)
 const OY_UZ = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
@@ -610,6 +666,7 @@ async function queueList() {
 const INSTANT = true;
 // onlyId — aniq bir e'lon; extra — "Qaytadan qo'yaymi? → Ha" deyilgan platformalar
 async function autopost(onlyId?: number, extra: string[] = []) {
+  if (!AUTOPOST_ON) return; // test tugaguncha hech narsa joylanmaydi
   if (!(await pageToken().catch(() => null))) return; // Meta ulanmagan — navbatga tegmaymiz
   let e: any;
   if (onlyId) {
@@ -1112,6 +1169,14 @@ Deno.serve(async (req) => {
   }
 
   if (req.method === "GET") {
+    if (url.searchParams.has("igtest")) {
+      // 20 rasm testi (hech narsa joylanmaydi). 10 daqiqada 1 marta.
+      const last = await getSet("igtest_vaqt");
+      if (last && Date.now() - Number(last) < 10 * 60 * 1000) return Response.json({ ok: false, error: "10 daqiqada bir marta" });
+      await setSet("igtest_vaqt", String(Date.now()));
+      try { return Response.json({ ok: true, natija: await igTest20() }); }
+      catch (e) { return Response.json({ ok: false, error: (e as Error).message }); }
+    }
     if (url.searchParams.has("meta")) {
       // Facebook/Instagram ulanishini tekshirish (kalitlarni ko'rsatmaydi)
       try {
