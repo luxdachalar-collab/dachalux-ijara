@@ -62,8 +62,8 @@
     const block = (r) => {
       const w = (x) => (r ? ru(x) : String(x));
       const L = [r
-        ? `🇷🇺 ${e.nomi ? e.nomi + " — " : ""}дача в аренду (посуточно)${e.hudud ? ", " + ru(e.hudud) : ""}`
-        : `🏡 ${e.nomi ? e.nomi + " — " : ""}dacha ijaraga (sutkalik)${e.hudud ? ", " + e.hudud : ""}`];
+        ? `🇷🇺 ${e.nomi || "Дача"}${e.hudud ? ", " + ru(e.hudud) : ""}`
+        : `🏡 ${e.nomi || "Dacha"}${e.hudud ? ", " + e.hudud : ""}`];
       for (const p of narx(e, r)) L.push("💰 " + p);
       L.push("");
       const row = (em, uz, rus, v) => { if (v !== null && v !== undefined && v !== "" && v !== 0) L.push(`${em} ${r ? rus : uz}: ${v}`); };

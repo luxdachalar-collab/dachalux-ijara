@@ -239,9 +239,8 @@
     const U = [], R = [];
     const row = (A, k, v) => v && A.push(`${k}: ${v}`);
     // O'zbekcha
-    U.push(`DACHA IJARASI (sutkalik)${e.nomi ? ": " + e.nomi : ""}`);
-    if (e.tavsif) U.push("", noEmoji(e.tavsif));
-    U.push("", ...priceLinesUz(e));
+    if (e.tavsif) U.push(noEmoji(e.tavsif), "");
+    U.push(...priceLinesUz(e));
     U.push("");
     row(U, "Hudud", e.hudud);
     row(U, "Sig'imi", e.sigim && `${e.sigim} kishi`);
@@ -255,7 +254,7 @@
     if (e.atrofida?.length) U.push("", "Atrofida: " + e.atrofida.join(", "));
     U.push("", "Bron va savollar uchun: " + (e.telefon || PHONE));
     // Ruscha
-    R.push(`АРЕНДА ДАЧИ (посуточно)${e.nomi ? ": " + e.nomi : ""}`, "", ...priceLinesRu(e), "");
+    R.push(...priceLinesRu(e), "");
     row(R, "Район", e.hudud && ru(e.hudud) + ", " + HUDUD_OLX(e.hudud));
     row(R, "Вместимость", e.sigim && `${e.sigim} чел.`);
     row(R, "Спальни", e.yotoqxona);

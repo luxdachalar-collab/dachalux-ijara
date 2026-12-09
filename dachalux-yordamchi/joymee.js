@@ -139,7 +139,6 @@
   // 1) foydalanuvchi tavsifi olinadi, 2) ruscha sharoitlar bir qatorga, 3) o'zbekcha ham bir qatorga, 4) ruscha sharoitlar olinadi
   function buildDesc(e, level = 0) {
     const sh = e.sharoitlar || [];
-    const nm = cleanName(e) ? ": " + cleanName(e) : "";
     const tel = phoneFmt(e.telefon);
     const extra = (t) => (t === "Ochiq basseyn" && e.basseyn_ochiq ? ` (${e.basseyn_ochiq})` : "") + (t === "Yopiq basseyn" && e.basseyn_yopiq ? ` (${e.basseyn_yopiq})` : "");
     const row = (A, k, v) => v && A.push(`${k}: ${v}`);
@@ -150,9 +149,8 @@
       else A.push(`${title}:`, ...arr.map((t) => "- " + t));
     };
 
-    const U = [`DACHA IJARASI (sutkalik)${nm}`];
-    if (e.tavsif && level < 1) U.push("", noEmoji(e.tavsif));
-    U.push("");
+    const U = [];
+    if (e.tavsif && level < 1) U.push(noEmoji(e.tavsif), "");
     if (e.narx_ish_kuni) U.push(`Ish kuni narxi (Dush–Juma): ${moneyUz(e.narx_ish_kuni, e.valyuta)} / sutka`);
     if (e.narx_dam_olish) U.push(`Dam olish kuni narxi (Shanba–Yakshanba, bayram): ${moneyUz(e.narx_dam_olish, e.valyuta)} / sutka`);
     else if (e.narx_ish_kuni) U.push("Dam olish va bayram kunlari narx o'zgaradi");
@@ -168,7 +166,7 @@
     list(U, "Sharoitlari", sh.map((t) => t + extra(t)), level >= 3);
     U.push("", `Tel: ${tel}`);
 
-    const R = [`АРЕНДА ДАЧИ (посуточно)${nm}`, ""];
+    const R = [];
     if (e.narx_ish_kuni) R.push(`Цена в будни (Пн–Пт): ${moneyRu(e.narx_ish_kuni, e.valyuta)} / сутки`);
     if (e.narx_dam_olish) R.push(`Цена в выходные (Сб–Вс, праздники): ${moneyRu(e.narx_dam_olish, e.valyuta)} / сутки`);
     else if (e.narx_ish_kuni) R.push("В выходные и праздники цена меняется");
