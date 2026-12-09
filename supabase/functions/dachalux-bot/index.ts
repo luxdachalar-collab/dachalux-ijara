@@ -12,11 +12,11 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "18"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "21"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
-const PUBLIC_FIELDS = "id,turi,nomi,dacha_kodi,hudud,manzil,moljal,narx_ish_kuni,narx_dam_olish,narx_muddati,dam_kelishuv,valyuta,sigim,yotoqxona,mehmonxona,sanuzel,maydon,maydon_birlik,umumiy_maydon,qavatlar_soni,sharoitlar,basseyn_ochiq,basseyn_yopiq,kompyuter,atrofida,tavsif,telefon,rasmlar,muqova,platformalar,yaratilgan,video_instagram,video_youtube,mehmon_turi";
+const PUBLIC_FIELDS = "id,turi,nomi,dacha_kodi,hudud,manzil,moljal,narx_ish_kuni,narx_dam_olish,narx_muddati,dam_kelishuv,valyuta,sigim,yotoqxona,mehmonxona,sanuzel,maydon,maydon_birlik,umumiy_maydon,qavatlar_soni,sharoitlar,basseyn_ochiq,basseyn_yopiq,kompyuter,atrofida,tavsif,telefon,rasmlar,muqova,kichik,platformalar,yaratilgan,video_instagram,video_youtube,mehmon_turi";
 const STATUSES = ["faol", "yashirin"];
 
 const CORS = {
@@ -743,6 +743,29 @@ const arr = (v: unknown): string[] => {
   } catch (_) { return []; }
 };
 
+// Dollar kursi (O'zbekiston Markaziy banki, cbu.uz). Filtrda $ narxni so'mga aylantirish uchun.
+// Xotirada 3 soat saqlanadi; cbu.uz javob bermasa — bazadagi oxirgi kurs ishlatiladi.
+const KURS_TTL = 3 * 3600_000;
+let kursMem: { rate: number; sana: string; at: number } | null = null;
+async function usdKurs(): Promise<{ rate: number; sana: string } | null> {
+  if (kursMem && Date.now() - kursMem.at < KURS_TTL) return kursMem;
+  try {
+    const r = await fetch("https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/", { signal: AbortSignal.timeout(4000) });
+    const d = await r.json();
+    const rate = Number(d?.[0]?.Rate);
+    if (rate > 1000) {
+      kursMem = { rate, sana: String(d[0].Date ?? ""), at: Date.now() };
+      later(setSet("usd_kurs", JSON.stringify({ rate, sana: kursMem.sana })));
+      return kursMem;
+    }
+  } catch (e) { console.error("kurs", e); }
+  try {
+    const v = JSON.parse((await getSet("usd_kurs")) ?? "null");
+    if (v?.rate > 1000) { kursMem = { rate: Number(v.rate), sana: String(v.sana ?? ""), at: Date.now() - KURS_TTL + 600_000 }; return kursMem; }
+  } catch (_) { /* */ }
+  return kursMem;
+}
+
 // Ro'yxat keshi (xotirada, 15 soniya). Bir vaqtda kelgan so'rovlar bitta bazaga murojaatni kutadi.
 const LIST_TTL = 15_000;
 let listCache: { body: string; at: number } | null = null;
@@ -752,17 +775,19 @@ function listBody(fresh = false): Promise<string> {
   if (listBusy) return listBusy;
   listBusy = (async () => {
     try {
-      const { data, error } = await db.from(TABLE).select(PUBLIC_FIELDS).eq("holat", "faol")
-        .order("id", { ascending: false }).limit(500);
+      const [{ data, error }, kurs] = await Promise.all([
+        db.from(TABLE).select(PUBLIC_FIELDS).eq("holat", "faol").order("id", { ascending: false }).limit(500),
+        usdKurs(),
+      ]);
       if (error) throw new Error(error.message);
-      const body = JSON.stringify({ items: data });
+      const body = JSON.stringify({ items: data, kurs: kurs ? { usd: kurs.rate, sana: kurs.sana } : null });
       listCache = { body, at: Date.now() };
       return body;
     } finally { listBusy = null; }
   })();
   return listBusy;
 }
-const WRITES = ["status", "sheet_set", "sheet_sync", "create", "update", "delete"];
+const WRITES = ["status", "sheet_set", "sheet_sync", "create", "update", "delete", "kichik"];
 
 async function api(req: Request, name: string) {
   if (name === "list") {
@@ -926,6 +951,14 @@ async function api(req: Request, name: string) {
       const { error } = await db.storage.from(BUCKET).upload(path, cov, { contentType: "image/jpeg" });
       if (!error) muqova = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
     }
+    // Kartadagi kichik rasm (1-rasmning ~640px nusxasi; Mini App chizib yuboradi) — ro'yxat tez ochilishi uchun
+    let kichik: string | null = null;
+    const kf = form.get("kichik");
+    if (kf instanceof File && kf.size) {
+      const path = `${new Date().toISOString().slice(0, 10)}/kichik-${crypto.randomUUID()}.jpg`;
+      const { error } = await db.storage.from(BUCKET).upload(path, kf, { contentType: "image/jpeg" });
+      if (!error) kichik = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+    }
     const row: Record<string, unknown> = {
       turi: "Dacha",
       dacha_kodi: str(form.get("dacha_kodi")),
@@ -963,6 +996,7 @@ async function api(req: Request, name: string) {
       platformalar: arr(form.get("platformalar")),
       rasmlar: urls,
       muqova,
+      kichik,
     };
     if (name === "create") {
       row.holat = "faol";
@@ -980,11 +1014,11 @@ async function api(req: Request, name: string) {
       return json({ ok: true, id: data.id });
     }
     const id = Number(form.get("id"));
-    const { data: old } = await db.from(TABLE).select("rasmlar,muqova").eq("id", id).maybeSingle();
+    const { data: old } = await db.from(TABLE).select("rasmlar,muqova,kichik").eq("id", id).maybeSingle();
     if (!old) return json({ error: "Dacha topilmadi" }, 404);
     const { error } = await db.from(TABLE).update(row).eq("id", id);
     if (error) return json({ error: error.message }, 500);
-    const removed = [...(old.rasmlar || []), old.muqova].filter((u: string) => u && !urls.includes(u) && u !== muqova && u.startsWith(prefix));
+    const removed = [...(old.rasmlar || []), old.muqova, old.kichik].filter((u: string) => u && !urls.includes(u) && u !== muqova && u !== kichik && u.startsWith(prefix));
     if (removed.length) await db.storage.from(BUCKET).remove(removed.map((u: string) => decodeURIComponent(u.slice(prefix.length))));
     // "Qaytadan qo'yaymi? → Ha" deyilgan platformalar darhol qayta chiqadi (eski post ham qoladi)
     const qayta = arr(form.get("qayta")).filter((p) => SOCIAL.includes(p));
@@ -992,12 +1026,30 @@ async function api(req: Request, name: string) {
     return json({ ok: true, id });
   }
 
+  // Eski dachalar uchun kichik rasm: admin panel ochilganda Mini App yasab yuboradi
+  if (name === "kichik" && form) {
+    const id = Number(form.get("id"));
+    const kf = form.get("kichik");
+    if (!id || !(kf instanceof File) || !kf.size) return json({ error: "bad" }, 400);
+    const { data: old } = await db.from(TABLE).select("kichik").eq("id", id).maybeSingle();
+    if (!old) return json({ error: "Dacha topilmadi" }, 404);
+    const path = `${new Date().toISOString().slice(0, 10)}/kichik-${crypto.randomUUID()}.jpg`;
+    const { error: upErr } = await db.storage.from(BUCKET).upload(path, kf, { contentType: "image/jpeg" });
+    if (upErr) return json({ error: upErr.message }, 500);
+    const kichik = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+    const { error } = await db.from(TABLE).update({ kichik }).eq("id", id);
+    if (error) return json({ error: error.message }, 500);
+    const prefix = SUPABASE_URL + "/storage/v1/object/public/" + BUCKET + "/";
+    if (old.kichik && old.kichik.startsWith(prefix)) await db.storage.from(BUCKET).remove([decodeURIComponent(old.kichik.slice(prefix.length))]);
+    return json({ ok: true, kichik });
+  }
+
   if (name === "delete") {
     // joylar: ["instagram"] | ["facebook"] | ["bot"] | ["all"] (eski ilova uchun — bo'sh bo'lsa "all")
     const id = Number(body.id);
     const joylar: string[] = Array.isArray(body.joylar) && body.joylar.length ? body.joylar.map(String) : ["all"];
     const all = joylar.includes("all");
-    const { data: old } = await db.from(TABLE).select("rasmlar,platformalar,muqova").eq("id", id).maybeSingle();
+    const { data: old } = await db.from(TABLE).select("rasmlar,platformalar,muqova,kichik").eq("id", id).maybeSingle();
     if (!old) return json({ error: "Dacha topilmadi" }, 404);
     const plats = all ? SOCIAL : SOCIAL.filter((p) => joylar.includes(p.toLowerCase()));
     const { done, fail } = plats.length ? await removeFrom(id, plats, true) : { done: [], fail: [] };
@@ -1013,7 +1065,7 @@ async function api(req: Request, name: string) {
     const { error } = await db.from(TABLE).delete().eq("id", id);
     if (error) return json({ error: error.message }, 500);
     const prefix = SUPABASE_URL + "/storage/v1/object/public/" + BUCKET + "/";
-    const paths = [...(old.rasmlar || []), old.muqova].filter((u: string) => u && u.startsWith(prefix)).map((u: string) => decodeURIComponent(u.slice(prefix.length)));
+    const paths = [...(old.rasmlar || []), old.muqova, old.kichik].filter((u: string) => u && u.startsWith(prefix)).map((u: string) => decodeURIComponent(u.slice(prefix.length)));
     if (paths.length) await db.storage.from(BUCKET).remove(paths);
     return json({ ok: true, done, fail });
   }
