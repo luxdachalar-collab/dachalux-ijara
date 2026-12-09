@@ -1,10 +1,8 @@
-// DachaLux → OLX yordamchi (dacha IJARASI, «Посуточная аренда»)
+// DachaLux yordamchi — OLX bo'limi (dacha IJARASI, «Посуточная аренда»)
 // Faqat formani to'ldiradi. "Опубликовать" tugmasini foydalanuvchi o'zi bosadi.
 (() => {
-  if (window.__dachaluxOlx) return;
-  window.__dachaluxOlx = true;
+  if (!window.DLX) return;
 
-  const API = "https://xmuatfimdtuhpaitnwnt.supabase.co/functions/v1/dachalux-bot?api=list";
   const MAX_PHOTOS = 12;
   const PHONE = "+998 99 777 02 22";
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -22,9 +20,14 @@
     "Sauna: Fin": "Сауна: финская", "Mangal / Barbeku": "Мангал / барбекю", PlayStation: "PlayStation", WiFi: "Wi-Fi",
     Bilyard: "Бильярд", "Stol tennisi": "Настольный теннис", Karaoke: "Караоке", Kinoteatr: "Кинотеатр", "Futbol uchun maydon": "Футбольное поле",
     "Mini golf": "Мини-гольф", Maktab: "Школа", "Bog'cha": "Детский сад", Magazin: "Магазин", Kafe: "Кафе",
-    Restoran: "Ресторан", Dorixona: "Аптека",
+    Restoran: "Ресторан", Dorixona: "Аптека", Tapchan: "Топчан", Terassa: "Терраса",
   };
   const ru = (x) => RU[x] || x;
+  // Telefon: "+998(99)-777-02-22" → "+998 99 777 02 22"
+  const telFmt = (t) => {
+    const d = String(t || "").replace(/\D/g, ""), n = d.length === 9 ? "998" + d : d;
+    return n.length === 12 ? `+${n.slice(0, 3)} ${n.slice(3, 5)} ${n.slice(5, 8)} ${n.slice(8, 10)} ${n.slice(10)}` : PHONE;
+  };
   const fmt = (n) => Number(n || 0).toLocaleString("ru-RU");
   const plural = (n, one, few, many) => {
     const a = Math.abs(Number(n)) % 100, b = a % 10;
@@ -70,8 +73,10 @@
 
   async function clickText(texts, root = document, tries = 10) {
     for (let i = 0; i < tries; i++) {
-      const el = $$("button, [role=button], [role=radio], li, a", root)
-        .find((e) => texts.includes(e.textContent.trim()));
+      // Matnlar ustuvorlik tartibida: birinchisi topilmasa keyingisi
+      const els = $$("button, [role=button], [role=radio], li, a", root).filter((e) => e.getClientRects().length);
+      let el = null;
+      for (const t of texts) { el = els.find((e) => e.textContent.trim() === t); if (el) break; }
       if (el) { el.click(); return true; }
       await sleep(300);
     }
@@ -105,8 +110,7 @@
     const files = [];
     for (const [i, u] of urls.slice(0, MAX_PHOTOS).entries()) {
       try {
-        const r = await fetch(u);
-        const b = await r.blob();
+        const b = await DLX.toBlob(u);
         const ext = (b.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
         files.push(new File([b], `dachalux_${i + 1}.${ext}`, { type: b.type || "image/jpeg" }));
         log(`📷 Rasm ${i + 1}/${Math.min(urls.length, MAX_PHOTOS)} yuklandi`);
@@ -202,7 +206,7 @@
     const btn = $('[data-testid=posting-select-category] button') || $$("button, a, [role=button]").find((b) => b.textContent.trim() === "Изменить");
     if (!btn) return hasForm();
     btn.click(); await sleep(900);
-    const steps = [["Недвижимость"], ["Посуточная аренда"], ["Дома / Дачи", "Дома/Дачи", "Дачи", "Дома"]];
+    const steps = [["Недвижимость"], ["Посуточная аренда"], ["Дома / Дачи", "Дома/Дачи"]]; // oddiy «Дома» emas (u uzoq muddatli ijara)
     for (const st of steps) {
       if (!(await clickText(st, document, 8))) break;
       await sleep(800);
@@ -239,9 +243,9 @@
     const U = [], R = [];
     const row = (A, k, v) => v && A.push(`${k}: ${v}`);
     // O'zbekcha
-    U.push(`DACHA IJARASI (sutkalik)${e.nomi ? ": " + e.nomi : ""}`);
-    if (e.tavsif) U.push("", noEmoji(e.tavsif));
-    U.push("", ...priceLinesUz(e));
+    if (e.tavsif) U.push(noEmoji(e.tavsif), "");
+    U.push(...priceLinesUz(e));
+    U.push("Tel: " + telFmt(e.telefon));
     U.push("");
     row(U, "Hudud", e.hudud);
     row(U, "Sig'imi", e.sigim && `${e.sigim} kishi`);
@@ -253,9 +257,8 @@
     const sh = e.sharoitlar || [];
     if (sh.length) U.push("", "Sharoitlari:", ...sh.map((t) => "- " + t + (t === "Ochiq basseyn" && e.basseyn_ochiq ? ` (${e.basseyn_ochiq})` : "") + (t === "Yopiq basseyn" && e.basseyn_yopiq ? ` (${e.basseyn_yopiq})` : "")));
     if (e.atrofida?.length) U.push("", "Atrofida: " + e.atrofida.join(", "));
-    U.push("", "Bron va savollar uchun: " + (e.telefon || PHONE));
     // Ruscha
-    R.push(`АРЕНДА ДАЧИ (посуточно)${e.nomi ? ": " + e.nomi : ""}`, "", ...priceLinesRu(e), "");
+    R.push(...priceLinesRu(e), "Тел: " + telFmt(e.telefon), "");
     row(R, "Район", e.hudud && ru(e.hudud) + ", " + HUDUD_OLX(e.hudud));
     row(R, "Вместимость", e.sigim && `${e.sigim} чел.`);
     row(R, "Спальни", e.yotoqxona);
@@ -265,7 +268,6 @@
     row(R, "Этажей", e.qavatlar_soni);
     if (sh.length) R.push("", "Удобства:", ...sh.map((t) => "- " + ru(t) + (t === "Ochiq basseyn" && e.basseyn_ochiq ? ` (${e.basseyn_ochiq})` : "") + (t === "Yopiq basseyn" && e.basseyn_yopiq ? ` (${e.basseyn_yopiq})` : "")));
     if (e.atrofida?.length) R.push("", "Рядом: " + e.atrofida.map(ru).join(", "));
-    R.push("", "Бронь и вопросы: " + (e.telefon || PHONE));
     let s = [...U, "", "— — —", "", ...R, "", "DachaLux — аренда дач / dacha ijarasi. Telegram: @dachalux_uz_bot"].join("\n").trim();
     while (s.length < 40) s += "\nBatafsil ma'lumot uchun qo'ng'iroq qiling.";
     return s.slice(0, 9000);
@@ -362,72 +364,21 @@
     if (am.length) log(`✅ Удобства: ${k} ta belgilandi`);
 
     log("⏳ Rasmlar yuklanmoqda…");
-    const pics = [e.muqova, ...(e.rasmlar || [])].filter(Boolean).filter((u, i, a) => a.indexOf(u) === i);
+    const pics = await DLX.photoSources(e, log);
     const n = await uploadPhotos(pics, log);
     log(n ? `✅ ${n} ta rasm qo'shildi` : "⚠️ Rasm qo'shilmadi");
 
     log("🟢 TAYYOR. Hammasini tekshir va «Опубликовать»ni O'ZING bos.");
   }
 
-  // ---------- Panel ----------
-  function panel() {
-    const w = document.createElement("div");
-    w.id = "dachalux-olx";
-    w.innerHTML = `
-      <style>
-        #dachalux-olx{position:fixed;right:16px;bottom:16px;z-index:2147483647;width:340px;font:13px/1.4 system-ui,sans-serif;color:#e8f1fa}
-        #dachalux-olx .box{background:#081522;border:1px solid #26394C;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden}
-        #dachalux-olx .hd{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#101E2D;cursor:pointer}
-        #dachalux-olx .hd b{flex:1} #dachalux-olx .hd b span{color:#D4A94F}
-        #dachalux-olx .bd{padding:10px 12px;max-height:60vh;overflow:auto}
-        #dachalux-olx .it{display:flex;gap:8px;align-items:center;padding:6px;border:1px solid #26394C;border-radius:10px;margin-bottom:6px;background:#142536}
-        #dachalux-olx .it img{width:48px;height:48px;object-fit:cover;border-radius:8px;background:#26394C}
-        #dachalux-olx .it div{flex:1;min-width:0} #dachalux-olx .it small{color:#8aa3ba;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        #dachalux-olx button{background:#D4A94F;color:#1a1204;border:0;border-radius:8px;padding:6px 10px;font-weight:600;cursor:pointer}
-        #dachalux-olx button:disabled{opacity:.5}
-        #dachalux-olx .log{white-space:pre-wrap;font-size:12px;color:#b9cde0;margin-top:8px;border-top:1px solid #26394C;padding-top:8px}
-        #dachalux-olx.min .bd{display:none}
-      </style>
-      <div class="box">
-        <div class="hd"><b>DACHA<span>LUX</span> → OLX</b><button data-r>↻</button><span data-t>▾</span></div>
-        <div class="bd"><div data-list>Yuklanmoqda…</div><div class="log" data-log></div></div>
-      </div>`;
-    document.body.appendChild(w);
-    const list = $("[data-list]", w), logEl = $("[data-log]", w);
-    const log = (m) => { logEl.textContent += m + "\n"; logEl.scrollTop = 1e9; };
-    $(".hd", w).addEventListener("click", (ev) => { if (!ev.target.closest("[data-r]")) w.classList.toggle("min"); });
-    $("[data-r]", w).addEventListener("click", load);
-
-    async function load() {
-      list.textContent = "Yuklanmoqda…";
-      try {
-        const j = await (await fetch(API)).json();
-        // Faqat OLX belgilangan e'lonlar
-        const items = (j.items || []).filter((e) => !e.platformalar?.length || e.platformalar.includes("OLX"));
-        if (!items.length) { list.textContent = "OLX uchun belgilangan faol dacha yo'q. Adminda dacha qo'shib, «Qayerga joylansin»da OLX'ni belgilang."; return; }
-        list.innerHTML = "";
-        for (const e of items) {
-          const d = document.createElement("div");
-          d.className = "it";
-          const price = e.narx_ish_kuni ? moneyUz(e.narx_ish_kuni, e.valyuta) : "Narx so'rov bo'yicha";
-          d.innerHTML = `<img alt=""><div><b></b><small></small></div><button>To'ldirish</button>`;
-          if (e.muqova || e.rasmlar?.[0]) $("img", d).src = e.muqova || e.rasmlar[0];
-          $("b", d).textContent = (e.nomi ? e.nomi + " · " : "") + "Dacha · " + price;
-          $("small", d).textContent = [e.hudud, e.manzil].filter(Boolean).join(", ");
-          $("button", d).addEventListener("click", async (ev) => {
-            const b = ev.currentTarget;
-            if (!location.pathname.startsWith("/adding")) { log("ℹ️ Avval «Подать объявление» sahifasini och"); return; }
-            b.disabled = true; logEl.textContent = "";
-            try { await fill(e, log); } catch (err) { log("❌ Xato: " + err.message); }
-            b.disabled = false;
-          });
-          list.appendChild(d);
-        }
-      } catch (err) { list.textContent = "API bilan aloqa yo'q: " + err.message; }
-    }
-    load();
-  }
-
-  const start = () => { if (!$("#dachalux-olx")) panel(); };
-  if (document.body) start(); else addEventListener("DOMContentLoaded", start);
+  DLX.register({
+    key: "olx", name: "OLX",
+    host: /(^|\.)olx\.uz$/,
+    formUrl: "https://www.olx.uz/adding/",
+    onForm: () => location.pathname.startsWith("/adding"),
+    formHint: "«Подать объявление» sahifasi",
+    filter: (e) => !e.platformalar?.length || e.platformalar.includes("OLX"),
+    empty: "OLX uchun belgilangan faol dacha yo'q. Adminda «Qayerga joylansin»da OLX'ni belgilang.",
+    actions: [{ label: "To'ldirish", run: fill }],
+  });
 })();
