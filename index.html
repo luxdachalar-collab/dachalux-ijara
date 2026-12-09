@@ -1014,11 +1014,11 @@
   header#hdr { padding-bottom: 12px !important; }
   #vCatalog .listhead { margin-top: 4px !important; }
   /* ===== Pastki panel ixcham ===== */
-  .bnav { left: 14px; right: 14px; bottom: calc(6px + env(safe-area-inset-bottom)); padding: 5px 4px 4px; border-radius: 20px; }
-  .bnav button { gap: 2px; padding: 2px 0; font-size: 11px; }
-  .bnav .lc, .bnav svg { width: 20px !important; height: 20px !important; }
+  .bnav { left: 12px; right: 12px; bottom: calc(7px + env(safe-area-inset-bottom)); padding: 7px 4px 6px; border-radius: 23px; }
+  .bnav button { gap: 3px; padding: 2px 0; font-size: 12px; }
+  .bnav .lc, .bnav svg { width: 23px !important; height: 23px !important; }
   .bnav .bdg { top: -2px; min-width: 15px; height: 15px; font-size: 10px; line-height: 15px; }
-  main { padding-bottom: 90px !important; }
+  main { padding-bottom: 100px !important; }
   /* filtrlar kattaroq */
   #catalogFilters .filters { grid-template-columns: 1fr 1fr 1fr 40px !important; gap: 6px !important; }
   #catalogFilters .filters .sel { height: 38px !important; border-radius: 19px !important; padding-left: 10px !important; gap: 5px !important; }
@@ -1028,6 +1028,12 @@
   #catalogFilters .sortbtn { height: 38px !important; width: 40px !important; border-radius: 13px !important; }
   #catalogFilters .sortbtn .lc, #catalogFilters .sortbtn svg { width: 18px !important; height: 18px !important; }
   @media (max-width: 370px) { #catalogFilters .filters select { font-size: 13.5px !important; } }
+  /* e'lon sahifasi: ish kuni va dam olish kuni narxi alohida */
+  .dhead .pcap.split { background: none !important; padding: 0 !important; box-shadow: none !important; gap: 8px !important; border-radius: 0; }
+  .dhead .pcap.split > div { background: linear-gradient(180deg, #F0C065, #D9A13C); color: #141414; padding: 7px 13px; border-radius: 16px; }
+  .dhead .pcap.split { display: grid !important; grid-template-columns: 1fr 1fr; width: 100% !important; }
+  .dhead .pcap.split > div { display: flex; flex-direction: column; justify-content: center; padding: 7px 12px; border-radius: 16px; font-size: 16px; line-height: 1.25; white-space: normal; }
+  .dhead .pcap.split > div small { font-size: 12px; }
 </style>
 <link rel="preconnect" href="https://xmuatfimdtuhpaitnwnt.supabase.co" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1918,7 +1924,7 @@ function openDetail(id) {
       <button class="sharebtn" id="dMore">${I("send")}<span>${t("Ulashish")}</span></button>
       <div class="dtl"><h1 class="dtitle">${esc(cardTitle(e))}</h1>
         ${e.hudud ? `<div class="dloc">${I("map-pin")}${esc(t(e.hudud))}</div>` : ""}</div>
-      <div class="pcap">${!noPrice(e) && priceRows(e).length ? priceRows(e).map(([k, v]) => `<div><small>${t(k)}:</small> ${rowVal(v, e.valyuta)}</div>`).join("") : t("Narx so'rov bo'yicha")}</div>
+      <div class="pcap${!noPrice(e) && priceRows(e).length ? " split" : ""}">${!noPrice(e) && priceRows(e).length ? priceRows(e).map(([k, v]) => `<div><small>${t(k)}:</small> ${rowVal(v, e.valyuta)}</div>`).join("") : t("Narx so'rov bo'yicha")}</div>
     </div>
     ${stats.length ? `<div class="blk stats" style="grid-template-columns:repeat(${stats.length},1fr)">${stats.map(([ic, v, l]) => `<div>${I(ic)}<b>${esc(v)}</b><small>${esc(l)}</small></div>`).join("")}</div>` : ""}
     ${L.length || Rr.length || full.length ? `<div class="blk"><h3>${I("file-text")}${t("Asosiy ma'lumotlar")}</h3>
