@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "19"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "20"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -743,6 +743,29 @@ const arr = (v: unknown): string[] => {
   } catch (_) { return []; }
 };
 
+// Dollar kursi (O'zbekiston Markaziy banki, cbu.uz). Filtrda $ narxni so'mga aylantirish uchun.
+// Xotirada 3 soat saqlanadi; cbu.uz javob bermasa — bazadagi oxirgi kurs ishlatiladi.
+const KURS_TTL = 3 * 3600_000;
+let kursMem: { rate: number; sana: string; at: number } | null = null;
+async function usdKurs(): Promise<{ rate: number; sana: string } | null> {
+  if (kursMem && Date.now() - kursMem.at < KURS_TTL) return kursMem;
+  try {
+    const r = await fetch("https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/", { signal: AbortSignal.timeout(4000) });
+    const d = await r.json();
+    const rate = Number(d?.[0]?.Rate);
+    if (rate > 1000) {
+      kursMem = { rate, sana: String(d[0].Date ?? ""), at: Date.now() };
+      later(setSet("usd_kurs", JSON.stringify({ rate, sana: kursMem.sana })));
+      return kursMem;
+    }
+  } catch (e) { console.error("kurs", e); }
+  try {
+    const v = JSON.parse((await getSet("usd_kurs")) ?? "null");
+    if (v?.rate > 1000) { kursMem = { rate: Number(v.rate), sana: String(v.sana ?? ""), at: Date.now() - KURS_TTL + 600_000 }; return kursMem; }
+  } catch (_) { /* */ }
+  return kursMem;
+}
+
 // Ro'yxat keshi (xotirada, 15 soniya). Bir vaqtda kelgan so'rovlar bitta bazaga murojaatni kutadi.
 const LIST_TTL = 15_000;
 let listCache: { body: string; at: number } | null = null;
@@ -752,10 +775,12 @@ function listBody(fresh = false): Promise<string> {
   if (listBusy) return listBusy;
   listBusy = (async () => {
     try {
-      const { data, error } = await db.from(TABLE).select(PUBLIC_FIELDS).eq("holat", "faol")
-        .order("id", { ascending: false }).limit(500);
+      const [{ data, error }, kurs] = await Promise.all([
+        db.from(TABLE).select(PUBLIC_FIELDS).eq("holat", "faol").order("id", { ascending: false }).limit(500),
+        usdKurs(),
+      ]);
       if (error) throw new Error(error.message);
-      const body = JSON.stringify({ items: data });
+      const body = JSON.stringify({ items: data, kurs: kurs ? { usd: kurs.rate, sana: kurs.sana } : null });
       listCache = { body, at: Date.now() };
       return body;
     } finally { listBusy = null; }
