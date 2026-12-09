@@ -1034,6 +1034,34 @@
   .dhead .pcap.split { display: grid !important; grid-template-columns: 1fr 1fr; width: 100% !important; }
   .dhead .pcap.split > div { display: flex; flex-direction: column; justify-content: center; padding: 7px 12px; border-radius: 16px; font-size: 16px; line-height: 1.25; white-space: normal; }
   .dhead .pcap.split > div small { font-size: 12px; }
+
+  /* ===== Qidiruv yordamchisi ===== */
+  .bnav { grid-template-columns: repeat(4, 1fr) !important; }
+  #vSearch { padding-bottom: 20px; }
+  .ahead { display: flex; align-items: center; gap: 10px; padding: 12px 4px; border-bottom: 1px solid rgba(232,185,79,.25); margin: 0 -2px 12px; }
+  .ahead .av { width: 42px; height: 42px; border-radius: 50%; background: #14171b url(logo-mark.png) center / 62% no-repeat; border: 1.5px solid var(--gold); flex: none; }
+  .ahead b { display: block; font-family: Montserrat, sans-serif; font-size: 16px; }
+  .ahead small { color: #7fd88f; font-size: 12.5px; }
+  .stepbar { display: flex; gap: 5px; margin: 0 0 12px; }
+  .stepbar i { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.12); }
+  .stepbar i.on { background: var(--gold); }
+  .msg { max-width: 86%; padding: 10px 13px; border-radius: 16px; margin: 0 0 10px; font-size: 14.5px; line-height: 1.4; }
+  .msg.bot { background: #1b1f24; border: 1px solid rgba(232,185,79,.3); border-bottom-left-radius: 5px; animation: qin .25s ease-out; }
+  .msg.me { margin-left: auto; width: fit-content; background: linear-gradient(135deg, #F1C96A, #D9A53C); color: #14110a; font-weight: 600; border-bottom-right-radius: 5px; }
+  .msg.bot b { color: var(--gold2); }
+  @keyframes qin { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .qchips { display: flex; flex-wrap: wrap; gap: 7px; margin: 2px 0 12px; }
+  .qchips button { border: 1px solid rgba(255,255,255,.16); background: #16191d; color: #fff; border-radius: 14px; padding: 8px 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .qchips button.on { border-color: var(--gold); background: rgba(232,185,79,.14); color: var(--gold2); }
+  .qchips button.on::after { content: " ✓"; }
+  .qgo { display: block; width: 100%; border: 0; border-radius: 14px; padding: 13px; font-weight: 800; font-size: 15.5px; font-family: Montserrat, sans-serif;
+    background: linear-gradient(135deg, #F1C96A, #D9A53C); color: #14110a; margin: 4px 0 12px; box-shadow: 0 6px 18px rgba(232,185,79,.25); cursor: pointer; }
+  .qgo[disabled] { opacity: .45; box-shadow: none; }
+  .qrow { display: flex; gap: 8px; }
+  .qrow .qgo { flex: 1; }
+  .qgo.sec { background: #1b1f24; color: var(--gold2); border: 1px solid var(--gold); box-shadow: none; font-size: 14.5px; }
+  .qmini { font-size: 12.5px; color: var(--hint); margin: -4px 0 10px 4px; }
+  #vSearch .card { margin-bottom: 10px; cursor: pointer; }
 </style>
 <link rel="preconnect" href="https://xmuatfimdtuhpaitnwnt.supabase.co" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1092,6 +1120,8 @@
   </section>
 
   <section id="vDetail" class="hidden"></section>
+
+  <section id="vSearch" class="hidden"></section>
 
   <section id="vContact" class="hidden">
     <div class="ctitle"><i data-ic="phone"></i><span>Biz bilan bog'lanish</span></div>
@@ -1193,6 +1223,7 @@
 
 <nav class="bnav" id="bnav">
   <button data-nav="home" class="on"><i data-ic="house"></i><span>Bosh sahifa</span></button>
+  <button data-nav="qidiruv"><i data-ic="search"></i><span>Qidiruv</span></button>
   <button data-nav="contact"><i data-ic="phone"></i><span>Bog'lanish</span></button>
   <button data-nav="saved"><i data-ic="heart"></i><span>Saqlanganlar</span><i class="bdg hidden" id="favCount"></i></button>
 </nav>
@@ -1221,6 +1252,9 @@ const LANG = (() => {
   return (tg?.initDataUnsafe?.user?.language_code || "").startsWith("ru") ? "ru" : "uz";
 })();
 const RU = {
+  Qidiruv: "Поиск", "DachaLux yordamchi": "Помощник DachaLux", onlayn: "онлайн", "Davom etish": "Продолжить", "Farqi yo'q": "Неважно",
+  "Dachalarni topish": "Найти дачи", Qaytadan: "Заново", "Menejerga yozish": "Написать менеджеру", "Maxsus sharoit shart emas": "Особые условия не нужны",
+  Kompyuter: "Компьютер", Sauna: "Сауна", "Futbol maydoni": "Футбольное поле", Mangal: "Мангал", "3 mln gacha": "до 3 млн",
   // turlar va hududlar
   Kvartira: "Квартира", Hovli: "Дом", Dacha: "Дача", Yer: "Участок", Noturar: "Нежилое",
   "Bo'stonliq tumani": "Бостанлыкский район", "Xo'jakent": "Ходжикент", Bochka: "Бочка", Humson: "Хумсан", Chorvoq: "Чарвак", Beshtut: "Бештут",
@@ -1338,6 +1372,7 @@ const LC = {
   coins: '<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
   "arrow-up-down": '<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',
   "circle-play": '<circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
   images: '<path d="M18 22H4a2 2 0 0 1-2-2V6"/><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"/><circle cx="12" cy="8" r="2"/><rect width="16" height="16" x="6" y="2" rx="2"/>',
   "chevron-right": '<path d="m9 18 6-6-6-6"/>',
@@ -1556,6 +1591,7 @@ $("#bnav").addEventListener("click", (ev) => {
   if (nav === "home") return goHome();
   if (nav === "saved") { navMode = "saved"; show("catalog"); setType("__fav"); return; }
   if (nav === "contact") { navMode = "contact"; show("contact"); renderChips(); }
+  if (nav === "qidiruv") { navMode = "qidiruv"; if (Q.step === 4 && currentView === "search") qReset(); show("search"); renderQ(); syncNav(); }
 });
 function goHome() {
   navMode = "home";
@@ -1758,7 +1794,9 @@ function renderList() {
       : (RUS ? `<div class="empty"><b>${I("sliders")}</b>По этому запросу ничего не найдено.</div>` : `<div class="empty"><b>${I("sliders")}</b>Bu qidiruv bo'yicha e'lon topilmadi.</div>`);
     return;
   }
-  $("#list").innerHTML = list.map((e) => {
+  $("#list").innerHTML = list.map(cardHtml).join("");
+}
+function cardHtml(e) {
     const n = (e.rasmlar || []).length;
     const loc = [t(e.hudud || ""), e.manzil].filter(Boolean).join(", ");
     return `
@@ -1777,7 +1815,6 @@ function renderList() {
           : `<span class="price">${esc(cardPrice(e))}</span>${dueTxt(e) ? `<span class="pdue">${I("calendar")}${esc(dueTxt(e))}</span>` : ""}`}<span class="go">${I("chevron-right")}</span></div>
       </div>
     </div>`;
-  }).join("");
 }
 // Sharoitlar: "Sauna: Turk" va "Sauna: Fin" doim yonma-yon
 // Ochiq va yopiq basseyn ham doim yonma-yon
@@ -1885,6 +1922,8 @@ function packCaps() {
 window.addEventListener("resize", () => { if (currentView === "detail") packCaps(); });
 function openDetail(id) {
   const e = items.find((x) => x.id === id); if (!e) return;
+  if (currentView === "search") { detailFrom = "search"; qScroll = window.scrollY; }
+  else if (currentView !== "detail") detailFrom = "catalog";
   detailId = id; galIdx = 0;
   const photos = e.rasmlar || [];
   const R = LANG === "ru";
@@ -1950,7 +1989,7 @@ function openDetail(id) {
   track.addEventListener("scroll", () => { const w = track.clientWidth || 1; setG(Math.max(0, Math.min(photos.length - 1, Math.round(track.scrollLeft / w)))); }, { passive: true });
   track.addEventListener("click", () => { if (photos.length) openViewer(photos, galIdx); });
   $("#gmain .gx")?.addEventListener("click", (ev) => { ev.stopPropagation(); openViewer(photos, galIdx); });
-  $("#dBack").addEventListener("click", () => { haptic(); show("catalog"); });
+  $("#dBack").addEventListener("click", () => { haptic(); backFromDetail(); });
   const syncFav = () => {
     const on = favs.has(id);
     $("#dFav").classList.toggle("on", on); $("#favBtn").classList.toggle("on", on);
@@ -2780,6 +2819,156 @@ function askYesNo(message) {
   });
 }
 
+
+/* ---------- Qidiruv yordamchisi (AI'siz: tugmalar orqali mos dachalarni topadi) ---------- */
+let detailFrom = "catalog", qScroll = 0;
+function backFromDetail() {
+  if (detailFrom === "search") {
+    show("search"); syncNav();
+    requestAnimationFrame(() => window.scrollTo(0, qScroll));
+  } else show("catalog");
+}
+// Ko'rinadigan nom -> e'londagi sharoit(lar). Sauna: Turk yoki Fin — bittasi bo'lsa yetadi.
+const Q_SH = [
+  ["Kompyuter", ["Kompyuterlar"]], ["Bilyard", ["Bilyard"]], ["PlayStation", ["PlayStation"]],
+  ["Ochiq basseyn", ["Ochiq basseyn"]], ["Yopiq basseyn", ["Yopiq basseyn"]], ["Sauna", ["Sauna: Turk", "Sauna: Fin"]],
+  ["Kinoteatr", ["Kinoteatr"]], ["Karaoke", ["Karaoke"]], ["Stol tennisi", ["Stol tennisi"]],
+  ["Futbol maydoni", ["Futbol uchun maydon"]], ["Mini golf", ["Mini golf"]], ["Mangal", ["Mangal / Barbeku"]],
+  ["Tapchan", ["Tapchan"]], ["Terassa", ["Terassa"]], ["WiFi", ["WiFi"]], ["Manzara", ["Manzara"]],
+];
+const Q_EMO = { Kompyuter: "🖥", Sauna: "🧖🏻", "Futbol maydoni": "⚽️", Mangal: "🧱" };
+const qEmo = (n) => Q_EMO[n] || EMO[n] || "";
+const Q_CAP = [["0-10", "10 kishigacha"], ["10-15", "10–15 kishi"], ["15-20", "15–20 kishi"], ["20-25", "20–25 kishi"], ["30-", "30+ kishi"], ["", "Farqi yo'q"]];
+const Q_BED = [["1", "1–2"], ["3", "3"], ["4", "4"], ["5", "5"], ["6", "6+"], ["", "Farqi yo'q"]];
+const Q_PRICE = [["0-3000000", "3 mln gacha"], ["3000000-5000000", "3–5 mln"], ["5000000-10000000", "5–10 mln"], ["10000000-", "10 mln+"], ["", "Farqi yo'q"]];
+const Q = { step: 1, sh: new Set(), hud: new Set(), cap: null, bed: null, price: null };
+function qReset() { Object.assign(Q, { step: 1, sh: new Set(), hud: new Set(), cap: null, bed: null, price: null }); }
+const qActive = () => items.filter((e) => !e.turi || e.turi === "Dacha");
+// Narx savoli faqat amaldagi narxi bor dacha bo'lsa chiqadi (narxlar yozilmagan / muddati o'tgan paytda so'ralmaydi)
+const qHasPrices = () => qActive().some((e) => !noPrice(e) && somNarx(e) != null);
+const qShList = () => {
+  const have = new Set(qActive().flatMap((e) => e.sharoitlar || []));
+  const l = Q_SH.filter(([, v]) => v.some((x) => have.has(x)));
+  return l.length ? l : Q_SH;
+};
+const qRegions = () => {
+  const all = Object.values(REGIONS).flat();
+  const have = new Set(qActive().map((e) => e.hudud).filter(Boolean));
+  const l = all.filter((r) => have.has(r));
+  return l.length ? l : all;
+};
+// Mezonlar: har biri true (mos) yoki false (mos emas)
+function qChecks(e) {
+  const sh = new Set(e.sharoitlar || []);
+  const miss = [...Q.sh].filter((n) => !(Q_SH.find(([k]) => k === n)?.[1] || [n]).some((x) => sh.has(x))).length;
+  const out = [miss === 0 ? 0 : miss];
+  out.push(Q.hud.size && !Q.hud.has(e.hudud) ? 1 : 0);
+  if (Q.cap) {
+    const c = capNum(e), lo = Number(Q.cap.split("-")[0]);
+    out.push(c == null ? 1 : (Q.cap === "30-" ? (c >= 30 ? 0 : 1) : (c > lo ? 0 : 1)));
+  }
+  if (Q.bed) { const b = Number(e.yotoqxona) || 0; out.push(b >= Number(Q.bed) ? 0 : 1); }
+  // narxi yo'q (so'rov bo'yicha) dacha narx bo'yicha chiqarib tashlanmaydi
+  if (Q.price && !noPrice(e)) out.push(inPrice(somNarx(e), Q.price) ? 0 : 1);
+  return out.reduce((x, y) => x + y, 0);
+}
+function qResults() {
+  const scored = qActive().map((e) => [e, qChecks(e)]);
+  const by = (a, b) => (somNarx(a) ?? 1e15) - (somNarx(b) ?? 1e15);
+  return {
+    exact: scored.filter(([, s]) => s === 0).map(([e]) => e).sort(by),
+    near: scored.filter(([, s]) => s === 1).map(([e]) => e).sort(by).slice(0, 6),
+  };
+}
+const qChips = (key, opts, multi) => `<div class="qchips" data-q="${key}">` + opts.map(([v, lb, em]) => {
+  const on = multi ? Q[key].has(v) : Q[key] === v;
+  return `<button type="button" class="${on ? "on" : ""}" data-v="${esc(v)}">${em ? em + " " : ""}${esc(t(lb))}</button>`;
+}).join("") + `</div>`;
+const qBot = (h) => `<div class="msg bot">${h}</div>`;
+const qMe = (h) => `<div class="msg me">${h}</div>`;
+const qLabel = (opts, v) => t((opts.find(([x]) => x === v) || [, ""])[1]);
+function qShAns() {
+  return Q.sh.size ? [...Q.sh].map((n) => `${qEmo(n)} ${esc(t(n))}`).join(", ") : esc(t("Maxsus sharoit shart emas"));
+}
+function qHudAns() { return "📍 " + (Q.hud.size ? [...Q.hud].map((r) => esc(t(r))).join(", ") : esc(t("Farqi yo'q"))); }
+function renderQ(scrollNew) {
+  const R = LANG === "ru";
+  const prices = qHasPrices();
+  let h = `<div class="ahead"><span class="av"></span><span><b>${esc(t("DachaLux yordamchi"))}</b><small>● ${esc(t("onlayn"))}</small></span></div>`;
+  h += `<div class="stepbar">${[1, 2, 3, 4].map((i) => `<i class="${i <= Q.step ? "on" : ""}"></i>`).join("")}</div>`;
+  h += qBot(R ? "Здравствуйте, уважаемый клиент! 👋<br>Какие условия на даче вам нужны? Отметьте нужное:"
+    : "Assalomu alaykum, hurmatli mijoz! 👋<br>Sizga qanday sharoitdagi dacha kerak? Keraklilarini belgilang:");
+  if (Q.step === 1) {
+    h += qChips("sh", qShList().map(([n]) => [n, n, qEmo(n)]), true);
+    h += `<button type="button" class="qgo" data-act="next">${esc(t("Davom etish"))}${Q.sh.size ? ` (${Q.sh.size} ${R ? "выбрано" : "ta tanlandi"})` : ""} →</button>`;
+    h += `<div class="qmini">${esc(R ? "Если ничего особенного не нужно — просто нажмите «Продолжить»" : "Hech narsa shart bo'lmasa — shunchaki \"Davom etish\"ni bosing")}</div>`;
+  } else h += qMe(qShAns());
+  if (Q.step >= 2) {
+    h += qBot(R ? "Отлично! В каком районе? 📍" : "Ajoyib! Qaysi hududda bo'lsin? 📍");
+    if (Q.step === 2) {
+      h += qChips("hud", qRegions().map((r) => [r, r]), true);
+      h += `<div class="qchips" data-q="hudany"><button type="button" class="${Q.hud.size ? "" : "on"}">${esc(t("Farqi yo'q"))}</button></div>`;
+      h += `<button type="button" class="qgo" data-act="next">${esc(t("Davom etish"))} →</button>`;
+    } else h += qMe(qHudAns());
+  }
+  if (Q.step === 3) {
+    h += qBot(R ? "Сколько вас будет человек? 👨‍👩‍👧‍👦" : "Necha kishi bo'lasiz? 👨‍👩‍👧‍👦") + qChips("cap", Q_CAP);
+    h += qBot(R ? "Сколько нужно спален? 🛏" : "Nechta yotoqxona bo'lsin? 🛏") + qChips("bed", Q_BED);
+    if (prices) h += qBot(R ? "Какой бюджет на сутки? 💰" : "Narx qancha atrofida bo'lsin? 💰") + qChips("price", Q_PRICE);
+    h += `<button type="button" class="qgo" data-act="find">🔍 ${esc(t("Dachalarni topish"))}</button>`;
+  }
+  if (Q.step === 4) {
+    const parts = [];
+    if (Q.cap) parts.push("👥 " + esc(qLabel(Q_CAP, Q.cap)));
+    if (Q.bed) parts.push("🛏 " + esc(qLabel(Q_BED, Q.bed)) + (R ? " спал." : " yotoqxona"));
+    if (Q.price) parts.push("💰 " + esc(qLabel(Q_PRICE, Q.price)));
+    if (parts.length) h += qMe(parts.join(" · "));
+    const { exact, near } = qResults();
+    if (exact.length) h += qBot(R ? `Нашёл для вас <b>${exact.length}</b> подходящих дач! 🎉` : `Sizga mos <b>${exact.length} ta dacha</b> topdim! 🎉`) + exact.map(cardHtml).join("");
+    if (near.length) h += qBot(exact.length
+      ? (R ? `Ещё ${near.length} почти подходят (не совпадает одно условие):` : `Yana ${near.length} ta dacha deyarli mos keladi (bitta shart to'g'ri kelmaydi):`)
+      : (R ? "Точно подходящей дачи нет 😔 Но эти почти подходят (не совпадает одно условие):" : "Aynan mos dacha topilmadi 😔 Lekin bular deyarli mos keladi (bitta shart to'g'ri kelmaydi):"))
+      + near.map(cardHtml).join("");
+    if (!exact.length && !near.length) h += qBot(R ? "К сожалению, подходящих дач не нашлось 😔 Напишите менеджеру — подберём вручную."
+      : "Afsuski, mos dacha topilmadi 😔 Menejerga yozing — qo'lda tanlab beramiz.");
+    h += `<div class="qrow"><button type="button" class="qgo sec" data-act="reset">🔄 ${esc(t("Qaytadan"))}</button>` +
+      `<button type="button" class="qgo sec" data-act="manager">💬 ${esc(t("Menejerga yozish"))}</button></div>`;
+  }
+  const sec = $("#vSearch");
+  sec.innerHTML = h;
+  if (scrollNew) requestAnimationFrame(() => {
+    const last = [...sec.querySelectorAll(".msg.me")].pop(); if (!last) return;
+    const top = last.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(document.body).paddingTop) || 0) - 12;
+    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  });
+}
+$("#vSearch").addEventListener("click", (ev) => {
+  const h = ev.target.closest("[data-fav]");
+  if (h) { ev.stopPropagation(); toggleFav(Number(h.dataset.fav)); h.classList.toggle("on", favs.has(Number(h.dataset.fav))); return; }
+  const c = ev.target.closest(".card");
+  if (c) { haptic(); openDetail(Number(c.dataset.id)); return; }
+  const chip = ev.target.closest(".qchips button");
+  if (chip) {
+    haptic();
+    const key = chip.parentElement.dataset.q, v = chip.dataset.v;
+    if (key === "hudany") Q.hud.clear();
+    else if (key === "sh" || key === "hud") { Q[key].has(v) ? Q[key].delete(v) : Q[key].add(v); }
+    else Q[key] = Q[key] === v ? null : v;
+    return renderQ();
+  }
+  const b = ev.target.closest("[data-act]"); if (!b) return;
+  haptic();
+  const act = b.dataset.act;
+  if (act === "next") { Q.step++; return renderQ(true); }
+  if (act === "find") { Q.step = 4; return renderQ(true); }
+  if (act === "reset") { qReset(); renderQ(); return window.scrollTo({ top: 0, behavior: "smooth" }); }
+  if (act === "manager") {
+    const u = CONTACT.telegram.replace(/^@/, "");
+    const url = "https://t.me/" + u;
+    if (tg?.openTelegramLink && inTelegram) tg.openTelegramLink(url); else window.open(url, "_blank");
+  }
+});
+
 /* ---------- Ko'rinishlar va Telegram tugmalari ---------- */
 function show(view) {
   currentView = view;
@@ -2787,8 +2976,9 @@ function show(view) {
   $("#vDetail").classList.toggle("hidden", view !== "detail");
   $("#vAdmin").classList.toggle("hidden", view !== "admin");
   $("#vContact").classList.toggle("hidden", view !== "contact");
+  $("#vSearch").classList.toggle("hidden", view !== "search");
   if (view === "contact") renderContact();
-  $("#hdr").classList.toggle("hidden", view === "detail");
+  $("#hdr").classList.toggle("hidden", view === "detail" || view === "search");
   $("#bnav").classList.toggle("hidden", view === "admin");
   $("#adminBtn").innerHTML = view === "admin" ? I("house") + "<span>Katalog</span>" : I("settings") + "<span>Admin</span>";
   $("#langSw").classList.toggle("hidden", view === "admin" || params.get("mode") === "admin");
@@ -2812,7 +3002,7 @@ function syncMainButton() {
   if (currentView === "detail") tg.BackButton.show(); else tg.BackButton.hide();
   $("#submitFallback").classList.toggle("hidden", inTelegram);
 }
-tg?.BackButton.onClick(() => (viewerOpen ? closeViewer() : show("catalog")));
+tg?.BackButton.onClick(() => (viewerOpen ? closeViewer() : backFromDetail()));
 $("#adminBtn").addEventListener("click", () => { haptic(); if (currentView === "admin") goHome(); else show("admin"); });
 
 /* ---------- To'liq ekran (faqat telefonda, Bot API 8.0+) ---------- */
