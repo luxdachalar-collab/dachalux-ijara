@@ -1019,6 +1019,15 @@
   .bnav .lc, .bnav svg { width: 20px !important; height: 20px !important; }
   .bnav .bdg { top: -2px; min-width: 15px; height: 15px; font-size: 10px; line-height: 15px; }
   main { padding-bottom: 90px !important; }
+  /* filtrlar kattaroq */
+  #catalogFilters .filters { grid-template-columns: 1fr 1fr 1fr 40px !important; gap: 6px !important; }
+  #catalogFilters .filters .sel { height: 38px !important; border-radius: 19px !important; padding-left: 10px !important; gap: 5px !important; }
+  #catalogFilters .filters .sel > svg { width: 16px !important; height: 16px !important; flex: none; }
+  #catalogFilters .filters select { font-size: 14.5px !important; padding-right: 15px !important; min-width: 0; }
+  #catalogFilters .sel::after { width: 6px !important; height: 6px !important; margin-top: -5px !important; right: 9px !important; }
+  #catalogFilters .sortbtn { height: 38px !important; width: 40px !important; border-radius: 13px !important; }
+  #catalogFilters .sortbtn .lc, #catalogFilters .sortbtn svg { width: 18px !important; height: 18px !important; }
+  @media (max-width: 370px) { #catalogFilters .filters select { font-size: 13.5px !important; } }
 </style>
 <link rel="preconnect" href="https://xmuatfimdtuhpaitnwnt.supabase.co" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
