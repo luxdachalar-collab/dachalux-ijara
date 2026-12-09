@@ -1476,6 +1476,8 @@ async function call(name, payload) {
 
 /* ---------- Holat ---------- */
 let items = [];
+const KURS_KEY = "dkurs1"; // 1 $ necha so'm (Markaziy bank, bot orqali keladi)
+let usdKurs = null; try { usdKurs = Number(localStorage.getItem(KURS_KEY)) || null; } catch (_) { /* */ }
 const filter = { type: "", region: "", rooms: "", area: "", price: "", cap: "", q: "", sort: "new" };
 let currentView = "catalog";
 let navMode = "home";
@@ -1615,6 +1617,29 @@ const inRange = (v, r) => {
   const a = Number(v);
   return !!v && (lo == null || a >= lo) && (hi == null || a <= hi);
 };
+// Sig'im: har bir dacha faqat BITTA guruhga tushadi (eng katta soni bo'yicha).
+// "8-10" → faqat "10 kishigacha"; "10-12" → faqat "10–15". Pastki chegara kirmaydi.
+const inCap = (v, r) => {
+  if (!r) return true;
+  const [lo, hi] = r.split("-").map((x) => (x === "" ? null : Number(x)));
+  const a = Number(v);
+  if (!v) return false;
+  if (hi == null) return a >= lo; // 30+
+  return a > lo && a <= hi;
+};
+// Narx: dollar bo'lsa — Markaziy bank kursi bo'yicha so'mga aylantiriladi (faqat filtr va saralash uchun).
+// Chegaradagi narx bitta guruhga tushadi: 3 000 000 → "3–5 mln".
+const somNarx = (e) => {
+  const v = ishKuni(e); if (v == null) return null;
+  if (e.valyuta !== "USD") return Number(v);
+  return usdKurs ? Math.round(Number(v) * usdKurs) : null;
+};
+const inPrice = (v, r) => {
+  if (!r) return true;
+  if (v == null) return false;
+  const [lo, hi] = r.split("-").map((x) => (x === "" ? null : Number(x)));
+  return (lo == null || v >= lo) && (hi == null || v < hi);
+};
 function filtered() {
   const list = items.filter((e) => {
     if (filter.type === "__fav") { if (!favs.has(e.id)) return false; }
@@ -1625,8 +1650,8 @@ function filtered() {
       if (n >= 4 ? !(e.xonalar >= 4) : e.xonalar !== n) return false;
     }
     if (filter.area && !inRange(e.maydon, filter.area)) return false;
-    if (filter.cap && !inRange(capNum(e), filter.cap)) return false;
-    if (filter.price && (e.valyuta === "USD" || !inRange(ishKuni(e), filter.price))) return false;
+    if (filter.cap && !inCap(capNum(e), filter.cap)) return false;
+    if (filter.price && !inPrice(somNarx(e), filter.price)) return false;
     if (filter.q) {
       const hay = [e.id, e.nomi, e.turi, e.hudud, e.manzil, e.moljal, e.tavsif, e.remont, ...(e.sharoitlar || []), ...(e.atrofida || [])]
         .join(" ").toLowerCase();
@@ -1634,7 +1659,7 @@ function filtered() {
     }
     return true;
   });
-  const price = (e) => (ishKuni(e) == null || e.valyuta === "USD" ? null : Number(ishKuni(e)));
+  const price = somNarx;
   if (filter.sort === "cheap") list.sort((a, b) => (price(a) ?? 1e15) - (price(b) ?? 1e15));
   else if (filter.sort === "exp") list.sort((a, b) => (price(b) ?? -1) - (price(a) ?? -1));
   return list;
@@ -1774,6 +1799,7 @@ async function loadList() {
     const d = await r.json();
     if (!Array.isArray(d.items)) throw new Error(d.error || "list");
     items = d.items;
+    if (d.kurs?.usd > 1000) { usdKurs = Number(d.kurs.usd); try { localStorage.setItem(KURS_KEY, String(usdKurs)); } catch (_) { /* */ } }
     listLoaded = true; pruneFavs(); renderChips();
     try { localStorage.setItem(LIST_KEY, JSON.stringify(items)); } catch (_) { /* joy yetmasa — mayli */ }
     if (openShared()) return;
