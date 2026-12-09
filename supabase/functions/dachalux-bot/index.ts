@@ -317,7 +317,7 @@ async function pageToken(): Promise<string | null> {
 // ---------- Ikki juftlik: sahifa + unga ulangan Instagram ----------
 // 1) "Dacha Lux Ijara" ↔ dacha_lux   2) "Dachalux" ↔ dacha.lux   (2026-12-09)
 const PAGES = [
-  { nom: "Dacha Lux Ijara", page: "61597236968141" },
+  { nom: "Dacha Lux Ijara", page: "1542893275569684" },
   { nom: "Dachalux", page: "122388364188950" },
 ];
 // Avto-post vaqtincha o'chiq: ikkala Instagram 20 rasm testidan o'tgach yoqiladi
