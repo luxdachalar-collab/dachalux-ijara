@@ -723,23 +723,23 @@
   #hdr .langsw { top: 18px; background: rgba(14,15,17,.85); border: 1px solid rgba(232,185,79,.35); }
   #hdr .langsw button { color: #D9D9D9; }
   #hdr .langsw button.on { background: linear-gradient(180deg, #F0C065, #D9A13C) !important; color: #141414 !important; }
-  #hdr .filters { position: relative; z-index: 1; padding-top: 12px; gap: 7px; grid-template-columns: 1fr 1fr 1fr 44px !important; }
-  #hdr .filters .sel { height: 42px; border-radius: 21px; border: 1px solid rgba(232,185,79,.75); background: rgba(14,15,17,.7);
+  #catalogFilters .filters { position: relative; z-index: 1; padding-top: 12px; gap: 7px; grid-template-columns: 1fr 1fr 1fr 44px !important; }
+  #catalogFilters .filters .sel { height: 42px; border-radius: 21px; border: 1px solid rgba(232,185,79,.75); background: rgba(14,15,17,.7);
     padding-left: 11px !important; gap: 6px; }
-  #hdr .filters .sel > svg { display: block !important; width: 17px; height: 17px; color: #fff; stroke: #fff; }
-  #hdr .filters select { padding: 0 20px 0 2px !important; font-weight: 600; font-size: clamp(12px, 3.4vw, 14px) !important; }
-  #hdr .sel::after { border-color: #fff; }
-  #hdr .sel.on { border-color: #F0C065; box-shadow: 0 0 0 2px rgba(232,185,79,.2); }
-  #hdr .sortbtn { width: 44px; height: 42px; border-radius: 14px; border: 1px solid rgba(232,185,79,.75); background: rgba(14,15,17,.7); }
-  #hdr .sortbtn.on { color: #F0C065; border-color: #F0C065; }
-  #hdr .sortbtn.on::after { background: #F0C065; }
-  @media (max-width: 370px) { #hdr .filters .sel > svg { display: none !important; } }
-  #hdr .filters { gap: 6px; grid-template-columns: 1fr 1fr 1fr 40px !important; }
-  #hdr .filters .sel { padding-left: 10px !important; gap: 5px; }
-  #hdr .filters .sel > svg { width: 15px; height: 15px; }
-  #hdr .filters select { padding: 0 17px 0 0 !important; font-size: 13px !important; text-overflow: clip; }
-  #hdr .sel::after { right: 9px; width: 6px; height: 6px; }
-  #hdr .sortbtn { width: 40px; }
+  #catalogFilters .filters .sel > svg { display: block !important; width: 17px; height: 17px; color: #fff; stroke: #fff; }
+  #catalogFilters .filters select { padding: 0 20px 0 2px !important; font-weight: 600; font-size: clamp(12px, 3.4vw, 14px) !important; }
+  #catalogFilters .sel::after { border-color: #fff; }
+  #catalogFilters .sel.on { border-color: #F0C065; box-shadow: 0 0 0 2px rgba(232,185,79,.2); }
+  #catalogFilters .sortbtn { width: 44px; height: 42px; border-radius: 14px; border: 1px solid rgba(232,185,79,.75); background: rgba(14,15,17,.7); }
+  #catalogFilters .sortbtn.on { color: #F0C065; border-color: #F0C065; }
+  #catalogFilters .sortbtn.on::after { background: #F0C065; }
+  @media (max-width: 370px) { #catalogFilters .filters .sel > svg { display: none !important; } }
+  #catalogFilters .filters { gap: 6px; grid-template-columns: 1fr 1fr 1fr 40px !important; }
+  #catalogFilters .filters .sel { padding-left: 10px !important; gap: 5px; }
+  #catalogFilters .filters .sel > svg { width: 15px; height: 15px; }
+  #catalogFilters .filters select { padding: 0 17px 0 0 !important; font-size: 13px !important; text-overflow: clip; }
+  #catalogFilters .sel::after { right: 9px; width: 6px; height: 6px; }
+  #catalogFilters .sortbtn { width: 40px; }
   header#hdr::before, header#hdr::after { bottom: -96px; width: 170px; height: 120px; }
   header#hdr::before { left: -96px; transform: rotate(32deg); }
   header#hdr::after { right: -96px; transform: rotate(-32deg); }
@@ -779,9 +779,9 @@
   .brandsub { font-size: 13.5px; }
   #hdr .langsw { padding: 2px; }
   #hdr .langsw button { font-size: 12px; padding: 5px 11px; }
-  #hdr .filters select { font-weight: 500; }
+  #catalogFilters .filters select { font-weight: 500; }
   /* filtr hoshiyasi: e'lon kartasi chetidagi rang */
-  #hdr .filters .sel, #hdr .sortbtn { border-color: var(--line); }
+  #catalogFilters .filters .sel, #catalogFilters .sortbtn { border-color: var(--line); }
   /* rasm va yozuv joylashuvi: ixcham banner, uy rasmi o'rtada-o'ngda */
   #hdr .hero { height: 86px; padding: 20px 14px 0; background: #0e0f11 !important; }
   #hdr .hero::before { content: ""; position: absolute; left: 50%; right: 16%; top: 0; bottom: -10px;
@@ -790,7 +790,7 @@
     mask-image: radial-gradient(ellipse 62% 70% at 55% 55%, #000 45%, transparent 100%); pointer-events: none; }
   #hdr .brand { z-index: 1; }
   #hdr .langsw { top: 18px; z-index: 1; }
-  #hdr .filters { padding-top: 10px; }
+  #catalogFilters .filters { padding-top: 10px; }
   #hdr .hero::before { left: 56%; right: 0; top: 14px; bottom: -12px; background-position: 60% 40%;
     -webkit-mask-image: radial-gradient(ellipse 60% 62% at 50% 55%, #000 40%, transparent 100%);
     mask-image: radial-gradient(ellipse 60% 62% at 50% 55%, #000 40%, transparent 100%); }
@@ -859,34 +859,34 @@
     background: rgba(14,15,17,.85); border: 1px solid rgba(232,185,79,.35); color: #F0C065; }
   #hdr .adminbtn .lc { width: 15px; height: 15px; }
   /* filtrlar ixchamroq: tepa-past bo'sh joy kamroq */
-  #hdr .filters .sel { height: 34px; border-radius: 17px; }
-  #hdr .sortbtn { height: 34px; width: 38px; border-radius: 12px; }
-  #hdr .filters { grid-template-columns: 1fr 1fr 1fr 38px !important; padding-top: 8px; }
-  #hdr .filters select { font-size: 12.5px !important; }
-  #hdr .sortbtn .lc, #hdr .sortbtn svg { width: 17px; height: 17px; }
+  #catalogFilters .filters .sel { height: 34px; border-radius: 17px; }
+  #catalogFilters .sortbtn { height: 34px; width: 38px; border-radius: 12px; }
+  #catalogFilters .filters { grid-template-columns: 1fr 1fr 1fr 38px !important; padding-top: 8px; }
+  #catalogFilters .filters select { font-size: 12.5px !important; }
+  #catalogFilters .sortbtn .lc, #catalogFilters .sortbtn svg { width: 17px; height: 17px; }
   header#hdr { padding-bottom: 10px; }
-  #hdr .filters .sel { height: 28px; border-radius: 14px; padding-left: 9px !important; }
-  #hdr .filters .sel > svg { width: 14px; height: 14px; }
-  #hdr .sortbtn { height: 28px; width: 34px; border-radius: 10px; }
-  #hdr .filters { grid-template-columns: 1fr 1fr 1fr 34px !important; padding-top: 6px; gap: 5px; }
-  #hdr .filters select { font-size: 12px !important; }
-  #hdr .sel::after { width: 5px; height: 5px; margin-top: -4px; }
-  #hdr .sortbtn .lc, #hdr .sortbtn svg { width: 15px; height: 15px; }
+  #catalogFilters .filters .sel { height: 28px; border-radius: 14px; padding-left: 9px !important; }
+  #catalogFilters .filters .sel > svg { width: 14px; height: 14px; }
+  #catalogFilters .sortbtn { height: 28px; width: 34px; border-radius: 10px; }
+  #catalogFilters .filters { grid-template-columns: 1fr 1fr 1fr 34px !important; padding-top: 6px; gap: 5px; }
+  #catalogFilters .filters select { font-size: 12px !important; }
+  #catalogFilters .sel::after { width: 5px; height: 5px; margin-top: -4px; }
+  #catalogFilters .sortbtn .lc, #catalogFilters .sortbtn svg { width: 15px; height: 15px; }
   header#hdr { padding-bottom: 9px; }
-  #hdr .filters .sel { height: 24px; border-radius: 12px; padding-left: 8px !important; gap: 4px; }
-  #hdr .filters .sel > svg { width: 13px; height: 13px; }
-  #hdr .sortbtn { height: 24px; width: 30px; border-radius: 9px; }
-  #hdr .filters { grid-template-columns: 1fr 1fr 1fr 30px !important; padding-top: 5px; gap: 4px; }
-  #hdr .filters select { font-size: 11.5px !important; padding-right: 15px !important; }
-  #hdr .sel::after { right: 8px; width: 4px; height: 4px; margin-top: -3px; border-width: 1.5px; }
-  #hdr .sortbtn .lc, #hdr .sortbtn svg { width: 13px; height: 13px; }
+  #catalogFilters .filters .sel { height: 24px; border-radius: 12px; padding-left: 8px !important; gap: 4px; }
+  #catalogFilters .filters .sel > svg { width: 13px; height: 13px; }
+  #catalogFilters .sortbtn { height: 24px; width: 30px; border-radius: 9px; }
+  #catalogFilters .filters { grid-template-columns: 1fr 1fr 1fr 30px !important; padding-top: 5px; gap: 4px; }
+  #catalogFilters .filters select { font-size: 11.5px !important; padding-right: 15px !important; }
+  #catalogFilters .sel::after { right: 8px; width: 4px; height: 4px; margin-top: -3px; border-width: 1.5px; }
+  #catalogFilters .sortbtn .lc, #catalogFilters .sortbtn svg { width: 13px; height: 13px; }
   header#hdr { padding-bottom: 8px; }
   /* ===== Banner: foydalanuvchi dizayni (tog' manzarasi, oltin hoshiya va chiziqlar) ===== */
   header#hdr { border: 1px solid rgba(232,185,79,.55); background: #0b0c0e; }
   .hdrdeco { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: visible;
     filter: drop-shadow(0 0 3px rgba(240,192,101,.7)); }
   .hdrdeco path { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linecap: round; }
-  #hdr .hero, #hdr #catalogFilters { position: relative; z-index: 1; }
+  #hdr .hero, #catalogFilters { position: relative; z-index: 1; }
   #hdr .hero { background: transparent !important; }
   #hdr .hero::before { background: url("mountain.jpg") center 45% / cover no-repeat !important; filter: none !important;
     left: 40% !important; right: 0 !important; top: -1px !important; bottom: -22px !important;
@@ -896,20 +896,20 @@
   .brandtxt { background: none !important; -webkit-text-fill-color: #fff !important; color: #fff; letter-spacing: .5px; }
   .brandtxt span { background: none !important; -webkit-text-fill-color: #E9B44C !important; color: #E9B44C; margin-left: 0; }
   .brandsub { color: #F2F2F2 !important; font-size: 15px !important; margin-top: 3px !important; }
-  #hdr .filters .sel { height: 30px; border-radius: 15px; border-color: rgba(255,255,255,.22); background: rgba(10,11,13,.75); padding-left: 10px !important; gap: 6px; }
-  #hdr .filters .sel > svg { width: 15px; height: 15px; }
-  #hdr .filters select { font-size: 12.5px !important; font-weight: 600 !important; }
-  #hdr .sortbtn { height: 30px; width: 36px; border-radius: 11px; border-color: rgba(255,255,255,.22); background: rgba(10,11,13,.75); }
-  #hdr .sortbtn .lc, #hdr .sortbtn svg { width: 16px; height: 16px; }
-  #hdr .filters { grid-template-columns: 1fr 1fr 1fr 36px !important; gap: 6px; padding-top: 8px; }
+  #catalogFilters .filters .sel { height: 30px; border-radius: 15px; border-color: rgba(255,255,255,.22); background: rgba(10,11,13,.75); padding-left: 10px !important; gap: 6px; }
+  #catalogFilters .filters .sel > svg { width: 15px; height: 15px; }
+  #catalogFilters .filters select { font-size: 12.5px !important; font-weight: 600 !important; }
+  #catalogFilters .sortbtn { height: 30px; width: 36px; border-radius: 11px; border-color: rgba(255,255,255,.22); background: rgba(10,11,13,.75); }
+  #catalogFilters .sortbtn .lc, #catalogFilters .sortbtn svg { width: 16px; height: 16px; }
+  #catalogFilters .filters { grid-template-columns: 1fr 1fr 1fr 36px !important; gap: 6px; padding-top: 8px; }
   header#hdr { padding-bottom: 12px; }
   .hdrdeco { z-index: 2; }
   #hdr .hero::before { left: 46% !important; opacity: .9; }
-  #hdr .sel::after { width: 6px; height: 6px; margin-top: -5px; border-width: 2px; right: 10px; }
+  #catalogFilters .sel::after { width: 6px; height: 6px; margin-top: -5px; border-width: 2px; right: 10px; }
   #hdr .hero { z-index: auto !important; }
   #hdr .hero::before { z-index: 0 !important; }
   .hdrdeco { z-index: 1 !important; }
-  #hdr .brand, #hdr .langsw, #hdr .adminbtn, #hdr #catalogFilters { z-index: 2 !important; }
+  #hdr .brand, #hdr .langsw, #hdr .adminbtn, #catalogFilters { z-index: 2 !important; }
   .hdrdeco path { stroke-width: 2.4; }
   .hdrdeco { z-index: 3 !important; }
   /* tog' rasmi: o'ng-yuqori qismda, chapga va pastga xiralashadi */
@@ -935,23 +935,23 @@
     background: url("mountain.jpg?v=2") 40% 35% / cover no-repeat !important; border-radius: 0 !important;
     -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 38%, #000 80%, transparent 100%), linear-gradient(180deg, #000 0%, #000 55%, transparent 100%) !important;
     mask-image: linear-gradient(90deg, transparent 0%, #000 38%, #000 80%, transparent 100%), linear-gradient(180deg, #000 0%, #000 55%, transparent 100%) !important; }
-  #hdr .filters { padding-top: 6px !important; gap: 6px !important; }
-  #hdr .filters .sel { background: rgba(8,10,14,.7) !important; border: 1px solid rgba(200,175,120,.38) !important; }
-  #hdr .sortbtn { background: rgba(8,10,14,.7) !important; border: 1px solid rgba(200,175,120,.38) !important; }
-  #hdr .filters select, #hdr .filters .sel > svg, #hdr .sortbtn svg { color: #fff !important; }
+  #catalogFilters .filters { padding-top: 6px !important; gap: 6px !important; }
+  #catalogFilters .filters .sel { background: rgba(8,10,14,.7) !important; border: 1px solid rgba(200,175,120,.38) !important; }
+  #catalogFilters .sortbtn { background: rgba(8,10,14,.7) !important; border: 1px solid rgba(200,175,120,.38) !important; }
+  #catalogFilters .filters select, #catalogFilters .filters .sel > svg, #catalogFilters .sortbtn svg { color: #fff !important; }
   .hdrdeco { z-index: 5 !important; }
   #hdr .hero::before { z-index: -1 !important; }
   #hdr .langsw, #hdr .adminbtn, #hdr .brand { z-index: 6 !important; }
-  #hdr #catalogFilters { z-index: 4 !important; background: transparent !important; }
+  #catalogFilters { z-index: 4 !important; background: transparent !important; }
   #hdr .langsw, #hdr .adminbtn { background: rgba(10,12,16,.92) !important; }
   /* filtrlar: saytdagi ixcham o'lcham */
-  #hdr .filters .sel { height: 24px !important; border-radius: 12px !important; padding-left: 8px !important; gap: 4px !important; }
-  #hdr .filters .sel > svg { width: 13px !important; height: 13px !important; }
-  #hdr .sortbtn { height: 24px !important; width: 30px !important; border-radius: 9px !important; }
-  #hdr .filters { grid-template-columns: 1fr 1fr 1fr 30px !important; padding-top: 5px !important; gap: 4px !important; }
-  #hdr .filters select { font-size: 11.5px !important; padding-right: 15px !important; }
-  #hdr .sel::after { right: 8px !important; width: 4px !important; height: 4px !important; margin-top: -3px !important; border-width: 1.5px !important; }
-  #hdr .sortbtn .lc, #hdr .sortbtn svg { width: 13px !important; height: 13px !important; }
+  #catalogFilters .filters .sel { height: 24px !important; border-radius: 12px !important; padding-left: 8px !important; gap: 4px !important; }
+  #catalogFilters .filters .sel > svg { width: 13px !important; height: 13px !important; }
+  #catalogFilters .sortbtn { height: 24px !important; width: 30px !important; border-radius: 9px !important; }
+  #catalogFilters .filters { grid-template-columns: 1fr 1fr 1fr 30px !important; padding-top: 5px !important; gap: 4px !important; }
+  #catalogFilters .filters select { font-size: 11.5px !important; padding-right: 15px !important; }
+  #catalogFilters .sel::after { right: 8px !important; width: 4px !important; height: 4px !important; margin-top: -3px !important; border-width: 1.5px !important; }
+  #catalogFilters .sortbtn .lc, #catalogFilters .sortbtn svg { width: 13px !important; height: 13px !important; }
   #hdr .hero::before { left: 50% !important; }
   /* o'ng-yuqori qism qorong'i bo'lmasin: tog' va osmon o'ngga cho'ziladi */
   #hdr .hero::before { right: 0 !important; border-top-right-radius: 19px !important; background-position: 38% 25% !important; background-size: 120% auto !important;
@@ -962,16 +962,16 @@
     -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.6) 12%, #000 22%, #000 100%), linear-gradient(180deg, #000 0%, #000 60%, transparent 100%) !important;
     mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.6) 12%, #000 22%, #000 100%), linear-gradient(180deg, #000 0%, #000 60%, transparent 100%) !important; }
   /* sariq chiziqlar filtrlar orqasida */
-  #hdr #catalogFilters { z-index: 7 !important; }
-  #hdr .filters .sel, #hdr .sortbtn { background: rgba(8,10,14,.94) !important; }
+  #catalogFilters { z-index: 7 !important; }
+  #catalogFilters .filters .sel, #catalogFilters .sortbtn { background: rgba(8,10,14,.94) !important; }
   /* filtrlar: telefonda kattaroq yozuv */
-  #hdr .filters .sel { height: 28px !important; border-radius: 14px !important; padding-left: 9px !important; gap: 5px !important; }
-  #hdr .filters .sel > svg { width: 15px !important; height: 15px !important; }
-  #hdr .filters select { font-size: 13.5px !important; font-weight: 600 !important; padding-right: 16px !important; }
-  #hdr .sortbtn { height: 28px !important; width: 34px !important; border-radius: 10px !important; }
-  #hdr .sortbtn .lc, #hdr .sortbtn svg { width: 15px !important; height: 15px !important; }
-  #hdr .filters { grid-template-columns: 1fr 1fr 1fr 34px !important; }
-  #hdr .sel::after { width: 5px !important; height: 5px !important; margin-top: -4px !important; }
+  #catalogFilters .filters .sel { height: 28px !important; border-radius: 14px !important; padding-left: 9px !important; gap: 5px !important; }
+  #catalogFilters .filters .sel > svg { width: 15px !important; height: 15px !important; }
+  #catalogFilters .filters select { font-size: 13.5px !important; font-weight: 600 !important; padding-right: 16px !important; }
+  #catalogFilters .sortbtn { height: 28px !important; width: 34px !important; border-radius: 10px !important; }
+  #catalogFilters .sortbtn .lc, #catalogFilters .sortbtn svg { width: 15px !important; height: 15px !important; }
+  #catalogFilters .filters { grid-template-columns: 1fr 1fr 1fr 34px !important; }
+  #catalogFilters .sel::after { width: 5px !important; height: 5px !important; margin-top: -4px !important; }
   /* E'lon kartasi: faqat rasm kattaroq, matnlar o'sha-o'sha */
   .card { grid-template-columns: 42% 1fr !important; }
   .card .ph { aspect-ratio: 4 / 3 !important; }
@@ -1005,6 +1005,20 @@
   .card .bot .price::after { left: 100%; margin-left: 8px; background: linear-gradient(90deg, #E9B44C, rgba(233,180,76,0)); }
   .card .bot .pdue { color: #F3F3F3 !important; }
   .card .bot .pdue .lc { color: #E9B44C !important; width: 14px !important; height: 14px !important; }
+  /* ===== Filtrlar banner ostida, alohida va yopishqoq (pastga tushganda tepada turadi) ===== */
+  #catalogFilters { position: sticky; top: var(--tgtop, 0px); z-index: 15 !important; margin: 0 -12px; padding: 8px 12px;
+    background: var(--bg) !important; }
+  #catalogFilters.stuck::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--tgtop, 0px); background: var(--bg); }
+  #catalogFilters.stuck { box-shadow: 0 8px 14px -8px rgba(0,0,0,.8); }
+  #catalogFilters .filters { padding-top: 0 !important; }
+  header#hdr { padding-bottom: 12px !important; }
+  #vCatalog .listhead { margin-top: 4px !important; }
+  /* ===== Pastki panel ixcham ===== */
+  .bnav { left: 14px; right: 14px; bottom: calc(6px + env(safe-area-inset-bottom)); padding: 5px 4px 4px; border-radius: 20px; }
+  .bnav button { gap: 2px; padding: 2px 0; font-size: 11px; }
+  .bnav .lc, .bnav svg { width: 20px !important; height: 20px !important; }
+  .bnav .bdg { top: -2px; min-width: 15px; height: 15px; font-size: 10px; line-height: 15px; }
+  main { padding-bottom: 90px !important; }
 </style>
 <link rel="preconnect" href="https://xmuatfimdtuhpaitnwnt.supabase.co" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1031,32 +1045,32 @@
     <button id="adminBtn" class="adminbtn hidden" type="button"></button>
     <div class="langsw" id="langSw"><button type="button" data-l="uz">UZ</button><button type="button" data-l="ru">RU</button></div>
   </div>
-  <div id="catalogFilters">
-    <div class="cats hidden" id="typeChips"></div>
-    <label class="search hidden" id="searchBox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-      <input id="fSearch" type="search" enterkeyhint="search" placeholder="Hudud, nom, sharoit yoki dacha raqami..." autocomplete="off">
-      <button type="button" class="sclear hidden" id="searchClear" aria-label="Tozalash">✕</button></label>
-    <div class="filters" id="filters">
-      <label class="sel"><i data-ic="map-pin"></i><select id="fRegion"></select></label>
-      <label class="sel hidden" id="selRooms"><select id="fRooms"><option value=""></option></select></label>
-      <label class="sel" id="selArea"><i data-ic="land"></i><select id="fArea">
-        <option value="">Maydon</option><option value="0-4">4 sotixgacha</option><option value="4-6">4–6 sotix</option>
-        <option value="6-10">6–10 sotix</option><option value="10-20">10–20 sotix</option><option value="20-">20+ sotix</option></select></label>
-      <label class="sel"><i data-ic="stack"></i><select id="fPrice">
-        <option value="">Narx</option><option value="1000000-3000000">1–3 mln</option><option value="3000000-5000000">3–5 mln</option>
-        <option value="5000000-10000000">5–10 mln</option><option value="10000000-">10 mln+</option></select></label>
-      <label class="sel" id="selCap"><i data-ic="bed"></i><select id="fCap">
-        <option value="">Sig'imi</option><option value="0-10">10 kishigacha</option><option value="10-15">10–15 kishi</option>
-        <option value="15-20">15–20 kishi</option><option value="20-25">20–25 kishi</option><option value="30-">30+ kishi</option></select></label>
-      <label class="sortbtn" id="sortBtn" aria-label="Saralash"><i data-ic="sliders"></i><select id="fSort">
-        <option value="new">Yangilari avval</option><option value="cheap">Arzonroq avval</option><option value="exp">Qimmatroq avval</option></select></label>
-    </div>
-  </div>
   <div class="savedtitle hidden" id="savedTitle">♡ Saqlangan e'lonlar</div>
 </header>
 
 <main>
   <section id="vCatalog">
+    <div id="catalogFilters">
+      <div class="cats hidden" id="typeChips"></div>
+      <label class="search hidden" id="searchBox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input id="fSearch" type="search" enterkeyhint="search" placeholder="Hudud, nom, sharoit yoki dacha raqami..." autocomplete="off">
+        <button type="button" class="sclear hidden" id="searchClear" aria-label="Tozalash">✕</button></label>
+      <div class="filters" id="filters">
+        <label class="sel"><i data-ic="map-pin"></i><select id="fRegion"></select></label>
+        <label class="sel hidden" id="selRooms"><select id="fRooms"><option value=""></option></select></label>
+        <label class="sel" id="selArea"><i data-ic="land"></i><select id="fArea">
+          <option value="">Maydon</option><option value="0-4">4 sotixgacha</option><option value="4-6">4–6 sotix</option>
+          <option value="6-10">6–10 sotix</option><option value="10-20">10–20 sotix</option><option value="20-">20+ sotix</option></select></label>
+        <label class="sel"><i data-ic="stack"></i><select id="fPrice">
+          <option value="">Narx</option><option value="1000000-3000000">1–3 mln</option><option value="3000000-5000000">3–5 mln</option>
+          <option value="5000000-10000000">5–10 mln</option><option value="10000000-">10 mln+</option></select></label>
+        <label class="sel" id="selCap"><i data-ic="bed"></i><select id="fCap">
+          <option value="">Sig'imi</option><option value="0-10">10 kishigacha</option><option value="10-15">10–15 kishi</option>
+          <option value="15-20">15–20 kishi</option><option value="20-25">20–25 kishi</option><option value="30-">30+ kishi</option></select></label>
+        <label class="sortbtn" id="sortBtn" aria-label="Saralash"><i data-ic="sliders"></i><select id="fSort">
+          <option value="new">Yangilari avval</option><option value="cheap">Arzonroq avval</option><option value="exp">Qimmatroq avval</option></select></label>
+      </div>
+    </div>
     <div class="listhead"><div class="count" id="count"></div></div>
     <div class="sechead"><h2 id="secTitle">So'nggi e'lonlar</h2><button type="button" class="seeall hidden" id="seeAll"><span>Barchasini ko'rish</span><i data-ic="arrow-right"></i></button></div>
     <div id="list"><div class="loader">Yuklanmoqda…</div></div>
@@ -2836,6 +2850,12 @@ function setupFullscreen() {
   }
 })();
 
+/* Filtr paneli tepaga yopishganda soya beriladi */
+(() => {
+  const fb = document.getElementById("catalogFilters"); if (!fb) return;
+  const upd = () => { const top = parseFloat(getComputedStyle(fb).top) || 0; fb.classList.toggle("stuck", fb.getBoundingClientRect().top <= top + 1 && window.scrollY > 0); };
+  window.addEventListener("scroll", upd, { passive: true }); upd();
+})();
 </script>
 </body>
 </html>
