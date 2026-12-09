@@ -20,7 +20,7 @@
     "Sauna: Fin": "Сауна: финская", "Mangal / Barbeku": "Мангал / барбекю", PlayStation: "PlayStation", WiFi: "Wi-Fi",
     Bilyard: "Бильярд", "Stol tennisi": "Настольный теннис", Karaoke: "Караоке", Kinoteatr: "Кинотеатр", "Futbol uchun maydon": "Футбольное поле",
     "Mini golf": "Мини-гольф", Maktab: "Школа", "Bog'cha": "Детский сад", Magazin: "Магазин", Kafe: "Кафе",
-    Restoran: "Ресторан", Dorixona: "Аптека",
+    Restoran: "Ресторан", Dorixona: "Аптека", Tapchan: "Топчан", Terassa: "Терраса",
   };
   const ru = (x) => RU[x] || x;
   const fmt = (n) => Number(n || 0).toLocaleString("ru-RU");

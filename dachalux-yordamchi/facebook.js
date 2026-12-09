@@ -23,9 +23,15 @@
     "Sauna: Fin": "Сауна: финская", "Mangal / Barbeku": "Мангал / барбекю", PlayStation: "PlayStation", WiFi: "Wi-Fi",
     Bilyard: "Бильярд", "Stol tennisi": "Настольный теннис", Karaoke: "Караоке", "Futbol uchun maydon": "Футбольное поле",
     "Mini golf": "Мини-гольф", Kompyuterlar: "Компьютеры", Maktab: "Школа", "Bog'cha": "Детский сад", Magazin: "Магазин",
-    Kafe: "Кафе", Restoran: "Ресторан", Dorixona: "Аптека", "Aylanma yo'l": "Объездная дорога",
+    Kafe: "Кафе", Restoran: "Ресторан", Dorixona: "Аптека", "Aylanma yo'l": "Объездная дорога", Tapchan: "Топчан", Terassa: "Терраса",
   };
   const ru = (x) => RU[String(x)] ?? String(x);
+  // Sharoit emojilari (botdagi SH_EMOJI bilan bir xil)
+  const SH_EMOJI = {
+    "Ochiq basseyn": "🏊", "Yopiq basseyn": "🏊‍♂️", "Mangal / Barbeku": "🔥", PlayStation: "🎮", WiFi: "📶", Karaoke: "🎤", Kinoteatr: "🎬",
+    Mebel: "🛋", Parking: "🚗", Bilyard: "🎱", "Stol tennisi": "🏓", "Futbol uchun maydon": "⚽️", "Mini golf": "⛳️",
+    Kompyuterlar: "💻", Tapchan: "🪑", Terassa: "🌿", "Qo'riqlash": "🛡", "Bolalar maydonchasi": "🛝", Manzara: "🏞", Lift: "🛗",
+  };
   const BASE = ["Gaz", "Svet", "Suv", "Kanalizatsiya"];
   const fmt = (n) => Number(n).toLocaleString("en-US").replace(/,/g, " ");
   const money = (n, v, r) => (v === "USD" ? "$" + fmt(n) : fmt(n) + (r ? " сум" : " so'm"));
@@ -60,17 +66,30 @@
         : `🏡 ${e.nomi ? e.nomi + " — " : ""}dacha ijaraga (sutkalik)${e.hudud ? ", " + e.hudud : ""}`];
       for (const p of narx(e, r)) L.push("💰 " + p);
       L.push("");
-      const row = (uz, rus, v) => { if (v !== null && v !== undefined && v !== "") L.push(`▫️ ${r ? rus : uz}: ${v}`); };
-      row("Manzil", "Адрес", e.manzil);
-      row("Mo'ljal", "Ориентир", e.moljal);
-      row("Sig'imi", "Вместимость", e.sigim && `${e.sigim} ${r ? "чел." : "kishi"}`);
-      row("Yotoqxonalar", "Спальни", e.yotoqxona);
-      row("Zallar", "Залы", e.mehmonxona);
-      row("Sanuzellar", "Санузлы", e.sanuzel);
-      row("Maydoni", "Площадь", e.maydon && `${e.maydon} ${e.maydon_birlik === "sotix" ? (r ? "сот." : "sotix") : "m²"}`);
-      row("Qavatlar soni", "Этажность", e.qavatlar_soni);
+      const row = (em, uz, rus, v) => { if (v !== null && v !== undefined && v !== "" && v !== 0) L.push(`${em} ${r ? rus : uz}: ${v}`); };
+      row("📍", "Manzil", "Адрес", e.manzil);
+      row("🧭", "Mo'ljal", "Ориентир", e.moljal);
+      row("👥", "Sig'imi", "Вместимость", e.sigim && `${e.sigim} ${r ? "чел." : "kishi"}`);
+      row("🛏", "Yotoqxonalar", "Спальни", e.yotoqxona);
+      row("🏠", "Zallar", "Залы", e.mehmonxona);
+      row("🚿", "Sanuzellar", "Санузлы", e.sanuzel);
+      row("📐", "Maydoni", "Площадь", e.maydon && `${e.maydon} ${e.maydon_birlik === "sotix" ? (r ? "сот." : "sotix") : "m²"}`);
+      row("🏢", "Qavatlar soni", "Этажность", e.qavatlar_soni);
       if (kom.length) L.push("", `⚡️ ${r ? "Коммуникации" : "Kommunikatsiya"}: ` + kom.map(w).join(", "));
-      if (rest.length) L.push(`✅ ${r ? "Удобства" : "Sharoitlari"}: ` + rest.map((t) => w(t) + extra(t, r)).join(", "));
+      // Sharoitlar: har biri alohida qatorda, o'z emojisi bilan (botdagi kabi); saunalar bitta qatorda
+      if (rest.length) {
+        L.push("", `✨ ${r ? "Удобства" : "Sharoitlari"}:`);
+        const saunas = rest.filter((t) => t.startsWith("Sauna:")).map((t) => t.replace("Sauna:", "").trim());
+        let saunaDone = false;
+        for (const t of rest) {
+          if (t.startsWith("Sauna:")) {
+            if (!saunaDone) L.push(`🧖 ${r ? "Сауна" : "Sauna"}: ` + saunas.map((x) => (r ? (x === "Turk" ? "хаммам" : x === "Fin" ? "финская" : x) : x)).join(", "));
+            saunaDone = true;
+            continue;
+          }
+          L.push(`${SH_EMOJI[t] || "✅"} ${w(t)}${extra(t, r)}`);
+        }
+      }
       if (e.atrofida?.length) L.push(`📍 ${r ? "Рядом" : "Atrofida"}: ` + e.atrofida.map(w).join(", "));
       return L.join("\n");
     };

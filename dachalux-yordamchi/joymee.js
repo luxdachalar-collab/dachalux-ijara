@@ -22,7 +22,7 @@
     "Ochiq basseyn": "Открытый бассейн", "Yopiq basseyn": "Крытый бассейн", "Sauna: Turk": "Сауна: хаммам",
     "Sauna: Fin": "Сауна: финская", "Mangal / Barbeku": "Мангал / барбекю", PlayStation: "PlayStation", WiFi: "Wi-Fi",
     Bilyard: "Бильярд", Kompyuterlar: "Компьютеры", "Stol tennisi": "Настольный теннис", Karaoke: "Караоке", Kinoteatr: "Кинотеатр",
-    "Futbol uchun maydon": "Футбольное поле", "Mini golf": "Мини-гольф", Tapchan: "Тапчан",
+    "Futbol uchun maydon": "Футбольное поле", "Mini golf": "Мини-гольф", Tapchan: "Топчан", Terassa: "Терраса",
     Maktab: "Школа", "Bog'cha": "Детский сад", Magazin: "Магазин", Kafe: "Кафе", Restoran: "Ресторан", Dorixona: "Аптека",
   };
   const ru = (x) => RU[x] || x;
@@ -135,40 +135,57 @@
     return t.slice(0, 70);
   }
 
-  // Tavsif 1000 belgidan oshmasligi kerak: avval to'liq, sig'masa qisqartiriladi
+  // Tavsif OLX'dagidek qatorma-qator. 1000 belgidan oshsa bosqichma-bosqich qisqaradi:
+  // 1) foydalanuvchi tavsifi olinadi, 2) ruscha sharoitlar bir qatorga, 3) o'zbekcha ham bir qatorga, 4) ruscha sharoitlar olinadi
   function buildDesc(e, level = 0) {
     const sh = e.sharoitlar || [];
     const nm = cleanName(e) ? ": " + cleanName(e) : "";
     const tel = phoneFmt(e.telefon);
+    const extra = (t) => (t === "Ochiq basseyn" && e.basseyn_ochiq ? ` (${e.basseyn_ochiq})` : "") + (t === "Yopiq basseyn" && e.basseyn_yopiq ? ` (${e.basseyn_yopiq})` : "");
+    const row = (A, k, v) => v && A.push(`${k}: ${v}`);
+    const list = (A, title, arr, oneLine) => {
+      if (!arr.length) return;
+      A.push("");
+      if (oneLine) A.push(`${title}: ${arr.join(", ")}`);
+      else A.push(`${title}:`, ...arr.map((t) => "- " + t));
+    };
+
     const U = [`DACHA IJARASI (sutkalik)${nm}`];
-    if (e.hudud) U.push(`Hudud: ${e.hudud}, Bo'stonliq`);
-    if (e.narx_ish_kuni) U.push(`Ish kunlari: ${moneyUz(e.narx_ish_kuni, e.valyuta)} / sutka`);
-    if (e.narx_dam_olish) U.push(`Dam olish va bayram kunlari: ${moneyUz(e.narx_dam_olish, e.valyuta)} / sutka`);
+    if (e.tavsif && level < 1) U.push("", noEmoji(e.tavsif));
+    U.push("");
+    if (e.narx_ish_kuni) U.push(`Ish kuni narxi (Dush–Juma): ${moneyUz(e.narx_ish_kuni, e.valyuta)} / sutka`);
+    if (e.narx_dam_olish) U.push(`Dam olish kuni narxi (Shanba–Yakshanba, bayram): ${moneyUz(e.narx_dam_olish, e.valyuta)} / sutka`);
     else if (e.narx_ish_kuni) U.push("Dam olish va bayram kunlari narx o'zgaradi");
     if (!e.narx_ish_kuni && !e.narx_dam_olish) U.push("Narx: so'rov bo'yicha");
-    const fu = [e.sigim && `${e.sigim} kishi`, e.yotoqxona && `${e.yotoqxona} yotoqxona`, e.mehmonxona && `${e.mehmonxona} zal`,
-      e.sanuzel && `${e.sanuzel} sanuzel`, e.maydon && `${e.maydon} ${e.maydon_birlik === "sotix" ? "sotix" : "m²"}`,
-      e.qavatlar_soni && `${e.qavatlar_soni} qavat`].filter(Boolean);
-    if (fu.length) U.push(fu.join(" · "));
-    if (sh.length && level < 3) U.push("Sharoitlar: " + sh.join(", "));
-    if (e.tavsif && level < 1) U.push("", noEmoji(e.tavsif));
-    U.push(`Tel: ${tel}`);
+    U.push("");
+    row(U, "Hudud", e.hudud && `${e.hudud}, Bo'stonliq`);
+    row(U, "Sig'imi", e.sigim && `${e.sigim} kishi`);
+    row(U, "Yotoqxonalar", e.yotoqxona);
+    row(U, "Zallar", e.mehmonxona);
+    row(U, "Sanuzellar", e.sanuzel);
+    row(U, "Hovli maydoni", e.maydon && `${e.maydon} ${e.maydon_birlik === "sotix" ? "sotix" : "m²"}`);
+    row(U, "Qavatlar", e.qavatlar_soni);
+    list(U, "Sharoitlari", sh.map((t) => t + extra(t)), level >= 3);
+    U.push("", `Tel: ${tel}`);
 
-    const R = [`АРЕНДА ДАЧИ (посуточно)${nm}`];
-    if (e.hudud) R.push(`Район: ${ru(e.hudud)}, Бостанлык`);
-    if (e.narx_ish_kuni) R.push(`Будни: ${moneyRu(e.narx_ish_kuni, e.valyuta)} / сутки`);
-    if (e.narx_dam_olish) R.push(`Выходные и праздники: ${moneyRu(e.narx_dam_olish, e.valyuta)} / сутки`);
+    const R = [`АРЕНДА ДАЧИ (посуточно)${nm}`, ""];
+    if (e.narx_ish_kuni) R.push(`Цена в будни (Пн–Пт): ${moneyRu(e.narx_ish_kuni, e.valyuta)} / сутки`);
+    if (e.narx_dam_olish) R.push(`Цена в выходные (Сб–Вс, праздники): ${moneyRu(e.narx_dam_olish, e.valyuta)} / сутки`);
     else if (e.narx_ish_kuni) R.push("В выходные и праздники цена меняется");
     if (!e.narx_ish_kuni && !e.narx_dam_olish) R.push("Цена: по запросу");
-    const fr = [e.sigim && `${e.sigim} чел.`, e.yotoqxona && `спален: ${e.yotoqxona}`, e.mehmonxona && `залов: ${e.mehmonxona}`,
-      e.sanuzel && `санузлов: ${e.sanuzel}`, e.maydon && `${e.maydon} ${e.maydon_birlik === "sotix" ? "сот." : "м²"}`,
-      e.qavatlar_soni && `этажей: ${e.qavatlar_soni}`].filter(Boolean);
-    if (fr.length) R.push(fr.join(" · "));
-    if (sh.length && level < 2) R.push("Удобства: " + sh.map(ru).join(", "));
-    R.push(`Тел: ${tel}`);
+    R.push("");
+    row(R, "Район", e.hudud && `${ru(e.hudud)}, Бостанлык`);
+    row(R, "Вместимость", e.sigim && `${e.sigim} чел.`);
+    row(R, "Спальни", e.yotoqxona);
+    row(R, "Залы", e.mehmonxona);
+    row(R, "Санузлы", e.sanuzel);
+    row(R, "Площадь участка", e.maydon && `${e.maydon} ${e.maydon_birlik === "sotix" ? "сот." : "м²"}`);
+    row(R, "Этажей", e.qavatlar_soni);
+    if (level < 4) list(R, "Удобства", sh.map((t) => ru(t) + extra(t)), level >= 2);
+    R.push("", `Тел: ${tel}`);
 
-    const s = [...U, "", ...R, "", "Telegram: @dachalux_uz_bot"].join("\n").trim();
-    if (s.length > MAX_DESC && level < 3) return buildDesc(e, level + 1);
+    const s = [...U, "", "— — —", "", ...R, "", "Telegram: @dachalux_uz_bot"].join("\n").trim();
+    if (s.length > MAX_DESC && level < 4) return buildDesc(e, level + 1);
     return s.slice(0, MAX_DESC);
   }
 
