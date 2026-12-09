@@ -68,8 +68,10 @@
 
   async function clickText(texts, root = document, tries = 10) {
     for (let i = 0; i < tries; i++) {
-      const el = $$("button, [role=button], [role=radio], li, a", root)
-        .find((e) => texts.includes(e.textContent.trim()));
+      // Matnlar ustuvorlik tartibida: birinchisi topilmasa keyingisi
+      const els = $$("button, [role=button], [role=radio], li, a", root).filter((e) => e.getClientRects().length);
+      let el = null;
+      for (const t of texts) { el = els.find((e) => e.textContent.trim() === t); if (el) break; }
       if (el) { el.click(); return true; }
       await sleep(300);
     }
@@ -200,7 +202,7 @@
     const btn = $('[data-testid=posting-select-category] button') || $$("button, a, [role=button]").find((b) => b.textContent.trim() === "Изменить");
     if (!btn) return hasForm();
     btn.click(); await sleep(900);
-    const steps = [["Недвижимость"], ["Посуточная аренда"], ["Дома / Дачи", "Дома/Дачи", "Дачи", "Дома"]];
+    const steps = [["Недвижимость"], ["Посуточная аренда"], ["Дома / Дачи", "Дома/Дачи"]]; // oddiy «Дома» emas (u uzoq muddatli ijara)
     for (const st of steps) {
       if (!(await clickText(st, document, 8))) break;
       await sleep(800);
