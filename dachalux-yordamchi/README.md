@@ -21,3 +21,7 @@ Boshqa saytning bo'limida dachani bossangiz, o'sha sayt yangi oynada ochiladi va
 4. «Load unpacked» ni bosing va `dachalux-yordamchi` papkasini tanlang.
 
 Maslahat: Facebook'da kuniga 2–3 tadan ko'p post qilmang.
+
+## Muqova
+Har bir saytda 1-rasm yozuvli muqova bo'ladi (Mini App'dagi dizayn: narx, sana yoki dacha nomi + necha kishilik + telefon).
+Bazada muqova bo'lsa o'sha olinadi, bo'lmasa kengaytma o'zi chizadi. Shrift: Montserrat (SIL Open Font License).

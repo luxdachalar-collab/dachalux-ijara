@@ -157,7 +157,7 @@
     const list = (urls || []).slice(0, MAX_PHOTOS);
     for (const [i, u] of list.entries()) {
       try {
-        const b = await (await fetch(u)).blob();
+        const b = await DLX.toBlob(u);
         const ext = (b.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
         files.push(new File([b], `dachalux_${i + 1}.${ext}`, { type: b.type || "image/jpeg" }));
         log(`📷 Rasm ${i + 1}/${list.length} olindi`);
@@ -198,7 +198,7 @@
     const text = buildText(e);
     log((await putText(box, text)) ? "✅ Matn qo'yildi (UZ + RU)" : "⚠️ Matn qo'yilmadi. «Matnni nusxalash» ni bosing va Ctrl+V qiling.");
     log("⏳ Rasmlar yuklanmoqda…");
-    const files = await getFiles(e.rasmlar, log);
+    const files = await getFiles(await DLX.photoSources(e, log), log);
     if (files.length && (await putPhotos(d, files, box))) log(`✅ ${files.length} ta rasm qo'shildi`);
     else log("⚠️ Rasm qo'shilmadi. Rasmlarni o'zingiz qo'shing.");
     mark(e.id);

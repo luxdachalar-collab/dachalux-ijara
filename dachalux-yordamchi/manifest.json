@@ -1,19 +1,50 @@
 {
   "manifest_version": 3,
   "name": "DachaLux yordamchi (OLX | Joymee | Facebook)",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "DachaLux dacha ijarasi e'lonlarini OLX, Joymee va Facebook profil formalariga to'ldirib beradi. Joylash tugmasini o'zingiz bosasiz.",
-  "permissions": ["storage"],
+  "permissions": [
+    "storage"
+  ],
   "content_scripts": [
     {
       "matches": [
-        "https://www.olx.uz/*", "https://olx.uz/*",
-        "https://joymee.uz/*", "https://www.joymee.uz/*",
-        "https://www.facebook.com/*", "https://web.facebook.com/*", "https://facebook.com/*"
+        "https://www.olx.uz/*",
+        "https://olx.uz/*",
+        "https://joymee.uz/*",
+        "https://www.joymee.uz/*",
+        "https://www.facebook.com/*",
+        "https://web.facebook.com/*",
+        "https://facebook.com/*"
       ],
-      "js": ["core.js", "olx.js", "joymee.js", "facebook.js", "panel.js"],
+      "js": [
+        "core.js",
+        "cover.js",
+        "olx.js",
+        "joymee.js",
+        "facebook.js",
+        "panel.js"
+      ],
       "run_at": "document_idle"
     }
   ],
-  "host_permissions": ["https://xmuatfimdtuhpaitnwnt.supabase.co/*"]
+  "host_permissions": [
+    "https://xmuatfimdtuhpaitnwnt.supabase.co/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "Montserrat.ttf"
+      ],
+      "matches": [
+        "https://www.olx.uz/*",
+        "https://olx.uz/*",
+        "https://joymee.uz/*",
+        "https://www.joymee.uz/*",
+        "https://www.facebook.com/*",
+        "https://web.facebook.com/*",
+        "https://facebook.com/*"
+      ]
+    }
+  ]
 }

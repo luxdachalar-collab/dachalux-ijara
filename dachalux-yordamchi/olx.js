@@ -105,8 +105,7 @@
     const files = [];
     for (const [i, u] of urls.slice(0, MAX_PHOTOS).entries()) {
       try {
-        const r = await fetch(u);
-        const b = await r.blob();
+        const b = await DLX.toBlob(u);
         const ext = (b.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
         files.push(new File([b], `dachalux_${i + 1}.${ext}`, { type: b.type || "image/jpeg" }));
         log(`📷 Rasm ${i + 1}/${Math.min(urls.length, MAX_PHOTOS)} yuklandi`);
@@ -361,7 +360,7 @@
     if (am.length) log(`✅ Удобства: ${k} ta belgilandi`);
 
     log("⏳ Rasmlar yuklanmoqda…");
-    const pics = [e.muqova, ...(e.rasmlar || [])].filter(Boolean).filter((u, i, a) => a.indexOf(u) === i);
+    const pics = await DLX.photoSources(e, log);
     const n = await uploadPhotos(pics, log);
     log(n ? `✅ ${n} ta rasm qo'shildi` : "⚠️ Rasm qo'shilmadi");
 

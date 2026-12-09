@@ -88,7 +88,7 @@
 
   // ---------- Rasmlar ----------
   async function toFile(u, i) {
-    const b = await (await fetch(u)).blob();
+    const b = await DLX.toBlob(u);
     if (/^image\/(jpe?g|png)$/.test(b.type)) {
       const ext = b.type === "image/png" ? "png" : "jpg";
       return new File([b], `dachalux_${i + 1}.${ext}`, { type: b.type });
@@ -195,7 +195,7 @@
     await sleep(500);
 
     log("⏳ Rasmlar yuklanmoqda…");
-    const pics = [e.muqova, ...(e.rasmlar || [])].filter(Boolean).filter((u, i, a) => a.indexOf(u) === i);
+    const pics = await DLX.photoSources(e, log);
     const before = photoCount();
     const n = await uploadPhotos(pics, log);
     if (n) {
