@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "27"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "28"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -275,9 +275,7 @@ async function reply(u: any, send: Send) {
 
 // ---------- Facebook / Instagram ----------
 const GRAPH = "https://graph.facebook.com/v25.0"; // v25: Instagram postini o'chirish (DELETE) ham ishlaydi
-// DachaLux'ning o'z Facebook/Instagram sahifasi. Bo'sh bo'lsa — avto-post o'chiq.
-const FB_PAGE_ID = Deno.env.get("FB_PAGE_ID") ?? "";
-const IG_USER_ID = Deno.env.get("IG_USER_ID") ?? "";
+// Sahifalar va Instagram'lar pastdagi PAGES ro'yxatida (META_USER_TOKEN orqali).
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const later = (p: Promise<unknown>) => {
   const er = (globalThis as any).EdgeRuntime;
@@ -298,6 +296,64 @@ async function graph(method: string, path: string, params: Record<string, unknow
   const d = await r.json().catch(() => ({}));
   if (!r.ok || d.error) throw new Error(String(d.error?.error_user_msg || d.error?.message || "Meta xatosi " + r.status).replace(/EAA[A-Za-z0-9]+/g, "EAA…"));
   return d;
+}
+
+// ---------- Ikki juftlik: sahifa + unga ulangan Instagram ----------
+// 1) "Dacha Lux Ijara" ↔ dacha_lux   2) "Dachalux" ↔ dacha.lux   (2026-12-09)
+// plat — Mini App "Qayerga joylansin" tugmasi; bitta tugma = shu Instagram + shu Facebook sahifasi
+const PAGES = [
+  { plat: "dacha_lux", nom: "Dacha Lux Ijara", ig: "dacha_lux", page: "1542893275569684" },
+  { plat: "dacha.lux", nom: "Dachalux", ig: "dacha.lux", page: "122388364188950" },
+];
+// Vaqt bo'yicha (jadval) avto-post O'CHIQ (foydalanuvchi so'rovi, 2026-12-10).
+// E'lon faqat Mini App'da saqlanganda, belgilangan akkauntlarga darhol chiqadi.
+const JADVAL_ON = false;
+const metaUserTok = () => (Deno.env.get("META_USER_TOKEN") ?? "").trim().split(/\s+/)[0] || null;
+async function pageTokFor(page: string): Promise<string | null> {
+  const key = "fb_page_token_" + page;
+  const { data } = await db.from("bot_sozlamalar").select("qiymat").eq("kalit", key).maybeSingle();
+  if (data?.qiymat) return data.qiymat;
+  const ut = metaUserTok();
+  if (!ut) return null;
+  const d = await graph("GET", `/${page}`, { fields: "access_token", access_token: ut });
+  if (!d.access_token) return null;
+  await db.from("bot_sozlamalar").upsert({ kalit: key, qiymat: d.access_token });
+  return d.access_token;
+}
+async function pageIg(page: string, tok: string): Promise<{ id: string; username: string } | null> {
+  const d = await graph("GET", `/${page}`, { fields: "name,instagram_business_account{id,username}", access_token: tok });
+  return d.instagram_business_account ? { id: d.instagram_business_account.id, username: d.instagram_business_account.username } : null;
+}
+// 20 rasmli karusel QORALAMASINI yaratadi, lekin JOYLAMAYDI (media_publish chaqirilmaydi; qoralama 24 soatda o'zi o'chadi)
+async function igTest20(): Promise<any[]> {
+  const { data } = await db.from(TABLE).select("rasmlar").not("rasmlar", "is", null).order("id", { ascending: false }).limit(50);
+  const all: string[] = [];
+  for (const r of data || []) for (const u of (r.rasmlar || [])) if (/\.jpe?g(\?|$)/i.test(u) && !all.includes(u)) all.push(u);
+  if (!all.length) throw new Error("Bazada rasm topilmadi");
+  const urls = Array.from({ length: 20 }, (_, i) => all[i % all.length]);
+  const out: any[] = [];
+  for (const p of PAGES) {
+    const r: any = { sahifa: p.nom };
+    try {
+      const tok = await pageTokFor(p.page);
+      if (!tok) throw new Error("Sahifa kaliti olinmadi (META_USER_TOKEN bu sahifaga ruxsat bermagan bo'lishi mumkin)");
+      const ig = await pageIg(p.page, tok);
+      if (!ig) throw new Error("Sahifaga Instagram ulanmagan");
+      r.instagram = ig.username;
+      const kids: string[] = await Promise.all(urls.map((u) =>
+        graph("POST", `/${ig.id}/media`, { image_url: u, is_carousel_item: "true", access_token: tok }).then((d) => d.id)));
+      await Promise.all(kids.map((k) => igWait(k, tok)));
+      const c = await graph("POST", `/${ig.id}/media`, { media_type: "CAROUSEL", children: kids.join(","), caption: "test", access_token: tok });
+      await igWait(c.id, tok);
+      r.natija = `OK: ${kids.length} ta rasmli karusel qabul qilindi (joylanmadi)`;
+      r.ok = true;
+    } catch (e) {
+      r.ok = false;
+      r.natija = (e as Error).message.replace(/EAA[A-Za-z0-9]+/g, "EAA…");
+    }
+    out.push(r);
+  }
+  return out;
 }
 
 const BASE_TAGS = ["Gaz", "Svet", "Suv", "Kanalizatsiya"];
@@ -538,62 +594,77 @@ async function setJoy(id: number, j: Record<string, unknown>) {
 }
 
 // ---------- Ijtimoiy tarmoqlar: joylash / o'chirish ----------
-// joylangan = { ig?, fb?, ig2?, fb2?: post, tarix?: {ig?, fb?, ig2?, fb2?: vaqt}, lock?, xato?, navbat2?: vaqt, qayta2?: [..] }
-// ig/fb — 1-juftlik (Dacha Lux Ijara + dacha_lux), darhol chiqadi.
-// ig2/fb2 — 2-juftlik (Dachalux + dacha.lux), 1-juftlikdan GAP2 soat keyin chiqadi (navbat2).
-// "tarix" — platformaga qachondir chiqqanini eslab qoladi (post o'chirilsa ham), shunda avtomatik qayta chiqmaydi.
-const SOCIAL = ["Instagram", "Facebook"];
+// "Qayerga joylansin" belgilari: "dacha_lux" va "dacha.lux" — har biri o'z Instagram + Facebook sahifasiga chiqadi;
+// "OLX", "Joymee" — faqat belgi (e'lonni DachaLux yordamchi orqali o'zingiz joylaysiz).
+// joylangan = { ig?, fb? (dacha_lux juftligi), ig2?, fb2? (dacha.lux juftligi): post, tarix?: {ig?, fb?, ig2?, fb2?: vaqt}, lock?, xato?, oxirgi_xato? }
+// "tarix" — qachondir chiqqanini eslab qoladi (post o'chirilsa ham), shunda avtomatik qayta chiqmaydi.
+const NETS = ["Instagram", "Facebook"];
 const KEY: Record<string, "ig" | "fb"> = { Instagram: "ig", Facebook: "fb" };
 const kOf = (p: string, acc: number) => KEY[p] + (acc ? "2" : "");
 const LABEL: Record<string, string> = { Instagram: "📸 Instagram", Facebook: "📘 Facebook" };
-const labelOf = (p: string, acc: number) => `${LABEL[p]} (${p === "Instagram" ? (acc ? "dacha.lux" : "dacha_lux") : PAGES[acc].nom})`;
-const wasPosted = (j: any, p: string, acc = 0) => !!(j?.tarix?.[kOf(p, acc)] || j?.[kOf(p, acc)]);
-// Belgilangan, lekin hali hech qachon chiqmagan platformalar (acc juftligi uchun)
-const pending = (e: any, acc = 0) => (e.platformalar || []).filter((p: string) => SOCIAL.includes(p) && !wasPosted(e.joylangan, p, acc));
+const labelOf = (p: string, acc: number) => `${LABEL[p]} (${p === "Instagram" ? PAGES[acc].ig : PAGES[acc].nom})`;
+const accOfPlat = (pl: string) => PAGES.findIndex((x) => x.plat === pl);
+const wasPosted = (j: any, p: string, acc: number) => !!(j?.tarix?.[kOf(p, acc)] || j?.[kOf(p, acc)]);
+// Belgilangan akkauntda hali hech qachon chiqmagan tarmoqlar
+const pending = (e: any, acc: number) =>
+  (e.platformalar || []).includes(PAGES[acc].plat) ? NETS.filter((p) => !wasPosted(e.joylangan, p, acc)) : [];
 const locked = (j: any) => !!(j?.lock && Date.now() - Date.parse(j.lock) < 10 * 60 * 1000);
-const GAP2_H = 3;          // 2-juftlik 1-juftlikdan necha soat keyin
-const MIN2_H = 2;          // 2-juftlikdagi ikki post orasidagi eng kam vaqt
-const tashHour = () => new Date(Date.now() + 5 * 3600e3).getUTCHours();
-const nightTash = () => { const h = tashHour(); return h >= 23 || h < 8; }; // tunda 2-juftlikka chiqmaydi
 
-async function publishTo(id: number, plats: string[], acc = 0) {
-  const { data: e } = await db.from(TABLE).select("*").eq("id", id).maybeSingle();
-  if (!e) return;
-  const a = await accInfo(acc);
-  if (!a) return;
-  const joy: any = { ...(e.joylangan || {}) };
-  joy.tarix = { ...(joy.tarix || {}) };
-  const report: string[] = [];
-  for (const p of plats) {
-    const k = kOf(p, acc);
-    try {
-      if (p === "Instagram" && !a.ig) throw new Error("Sahifaga Instagram ulanmagan");
-      joy[k] = p === "Instagram" ? await igPublish(e, a.tok, a.ig as string) : await fbPublish(e, a.tok, a.page);
-      joy.tarix[k] = new Date().toISOString();
-      delete joy.xato; delete joy.oxirgi_xato;
-      await setJoy(id, joy); // har bir platformadan keyin darhol saqlanadi — uzilsa ham takror chiqmaydi
-      const link = p === "Instagram" ? joy[k].permalink : `https://facebook.com/${joy[k].post_id}`;
-      report.push(`${labelOf(p, acc)}'ga joylandi${link ? ": " + link : ""}`);
-    } catch (err) {
-      joy.xato = (joy.xato || 0) + 1;
-      joy.oxirgi_xato = `${p}: ${(err as Error).message}`.slice(0, 300);
-      report.push(`⚠️ ${labelOf(p, acc)}: ${(err as Error).message}`);
-    }
-  }
-  delete joy.lock;
-  if (acc === 0) {
-    // 1-juftlikdan keyin 2-juftlik navbatga qo'yiladi
-    joy.navbat2 = new Date(Date.now() + GAP2_H * 3600e3).toISOString();
-  } else {
-    delete joy.navbat2; delete joy.qayta2;
-    await setSet("oxirgi_post2", String(Date.now()));
-  }
-  await setJoy(id, joy);
-  if (report.length) await notifyAdmins(`🌐 <b>Dacha #${id}${e.nomi ? " " + esc(e.nomi) : ""}</b>\n` + report.map(esc).join("\n") +
-    (acc === 0 && pending({ ...e, joylangan: joy }, 1).length + (joy.qayta2?.length || 0) ? `\n⏳ dacha.lux va Dachalux'ga ~${GAP2_H} soatdan keyin chiqadi` : ""));
+// Bir e'lonning "joylangan" ustunini navbat bilan yangilash (parallel joylashlar bir-birini o'chirib yubormasligi uchun)
+const joyChain = new Map<number, Promise<unknown>>();
+function updJoy(id: number, fn: (j: any) => void): Promise<void> {
+  const prev = joyChain.get(id) || Promise.resolve();
+  const next = prev.catch(() => {}).then(async () => {
+    const { data } = await db.from(TABLE).select("joylangan").eq("id", id).maybeSingle();
+    const j: any = { ...(data?.joylangan || {}) };
+    j.tarix = { ...(j.tarix || {}) };
+    fn(j);
+    await setJoy(id, j);
+  });
+  joyChain.set(id, next);
+  return next;
 }
 
-// Post qaysi juftlikka tegishli: fb — post_id boshidagi sahifa raqamidan, ig — kalitdan
+// Bitta tarmoqqa (acc juftligi) joylash. Natija — hisobot qatori
+async function publishOne(e: any, p: string, acc: number): Promise<string> {
+  const k = kOf(p, acc);
+  try {
+    const a = await accInfo(acc);
+    if (!a) throw new Error("Sahifa kaliti olinmadi (Meta kalitini yangilash kerak bo'lishi mumkin)");
+    if (p === "Instagram" && !a.ig) throw new Error("Sahifaga Instagram ulanmagan");
+    const post: any = p === "Instagram" ? await igPublish(e, a.tok, a.ig as string) : await fbPublish(e, a.tok, a.page);
+    await updJoy(e.id, (j) => { j[k] = post; j.tarix[k] = new Date().toISOString(); delete j.xato; delete j.oxirgi_xato; });
+    const link = p === "Instagram" ? post.permalink : `https://facebook.com/${post.post_id}`;
+    return `${labelOf(p, acc)}'ga joylandi${link ? ": " + link : ""}`;
+  } catch (err) {
+    const msg = String((err as Error).message || err).replace(/EAA[A-Za-z0-9]+/g, "EAA…");
+    await updJoy(e.id, (j) => { j.xato = (j.xato || 0) + 1; j.oxirgi_xato = `${labelOf(p, acc)}: ${msg}`.slice(0, 300); });
+    return `⚠️ ${labelOf(p, acc)}: ${msg}`;
+  }
+}
+
+// E'lon saqlanganda: belgilangan akkauntlarga darhol joylaydi (hammasi parallel).
+// qayta — "Qaytadan qo'yaymi? → Ha" deyilgan akkauntlar (eski post ham qoladi)
+async function postNow(id: number, qayta: string[] = []) {
+  const { data: e } = await db.from(TABLE).select("*").eq("id", id).maybeSingle();
+  if (!e || e.holat !== "faol" || locked(e.joylangan)) return;
+  const jobs: [string, number][] = [];
+  PAGES.forEach((pg, acc) => {
+    if (!(e.platformalar || []).includes(pg.plat)) return;
+    for (const p of qayta.includes(pg.plat) ? NETS : pending(e, acc)) jobs.push([p, acc]);
+  });
+  if (!jobs.length) return;
+  await updJoy(id, (j) => { j.lock = new Date().toISOString(); }); // ikki marta chiqib ketmasligi uchun
+  let report: string[] = [];
+  try {
+    report = await Promise.all(jobs.map(([p, acc]) => publishOne(e, p, acc)));
+  } finally {
+    await updJoy(id, (j) => { delete j.lock; });
+  }
+  await notifyAdmins(`🌐 <b>Dacha #${id}${e.nomi ? " " + esc(e.nomi) : ""}</b>\n` + report.map(esc).join("\n")).catch(() => {});
+}
+
+// Post qaysi sahifaga tegishli: fb — post_id boshidagi sahifa raqamidan, ig — kalitdan
 function accForPost(k: string, post: any): number {
   if (k.startsWith("fb")) {
     const pg = String(post?.post_id || "").split("_")[0];
@@ -603,15 +674,16 @@ function accForPost(k: string, post: any): number {
   return k.endsWith("2") ? 1 : 0;
 }
 
-// Postlarni tarmoqlardan o'chirish ("tarix" saqlanadi). Natija: o'chganlar va xatolar ro'yxati
-// tozala=true — bot orqali ataylab o'chirilgan: tarix ham o'chadi, qayta belgilansa savolsiz chiqadi
-async function removeFrom(id: number, plats: string[], tozala = false) {
+// Postlarni akkauntlardan o'chirish ("tarix" saqlanadi). accs — PAGES tartib raqamlari.
+// Natija: o'chgan va o'chmagan akkauntlar (plat nomlari: "dacha_lux", "dacha.lux")
+// tozala=true — ataylab o'chirilgan: tarix ham o'chadi, qayta belgilansa savolsiz chiqadi
+async function removeFrom(id: number, accs: number[], tozala = false) {
   const { data: e } = await db.from(TABLE).select("joylangan").eq("id", id).maybeSingle();
   const joy: any = { ...(e?.joylangan || {}) };
   const done: string[] = [], fail: string[] = [], errs: string[] = [];
-  for (const p of plats) {
+  for (const acc of accs) {
     let any = false, bad = false;
-    for (const acc of [0, 1]) {
+    for (const p of NETS) {
       const k = kOf(p, acc), post = joy[k];
       if (!post) continue;
       any = true;
@@ -627,60 +699,18 @@ async function removeFrom(id: number, plats: string[], tozala = false) {
         else { bad = true; errs.push(`${labelOf(p, acc)}: ${(err as Error).message}`); }
       }
     }
-    if (tozala && joy.qayta2) joy.qayta2 = joy.qayta2.filter((x: string) => x !== p);
-    if (any) (bad ? fail : done).push(p);
+    if (any) (bad ? fail : done).push(PAGES[acc].plat);
   }
   if (errs.length) await notifyAdmins(`⚠️ Dacha #${id}: o'chirib bo'lmadi\n${esc(errs.join("\n"))}`).catch(() => {});
-  if (e) await setJoy(id, joy);
+  if (e) await updJoy(id, (j) => { for (const k of ["ig", "fb", "ig2", "fb2"]) { if (!joy[k]) delete j[k]; if (tozala && !joy.tarix?.[k]) delete j.tarix[k]; } });
   return { done, fail };
 }
+const ALL_ACCS = PAGES.map((_, i) => i);
 
-// ---------- Avto-post navbati (kuniga 5 mahal: 08, 15, 18, 21, 00 — Toshkent) ----------
+// Hali chiqmagan e'lonlar (faqat ko'rish uchun: ?navbat). Vaqt bo'yicha avto-post o'chiq (JADVAL_ON).
 async function queueList() {
   const { data } = await db.from(TABLE).select("id,nomi,turi,platformalar,joylangan").eq("holat", "faol").order("id", { ascending: true });
-  return (data || []).filter((e: any) => pending(e).length && !locked(e.joylangan) && (e.joylangan?.xato || 0) < 3);
-}
-// SINOV REJIMI: true bo'lsa e'lon jadvalni kutmasdan darhol chiqadi.
-// Jadvalga qaytish: false qiling va cron'ni qayta yoqing (08:00, 15:00, 18:00, 21:00, 00:00).
-const INSTANT = true;
-// onlyId — aniq bir e'lon; extra — "Qaytadan qo'yaymi? → Ha" deyilgan platformalar
-async function autopost(onlyId?: number, extra: string[] = []) {
-  if (!AUTOPOST_ON) return; // o'chiq bo'lsa hech narsa joylanmaydi
-  if (!(await accInfo(0).catch(() => null))) return; // Meta ulanmagan — navbatga tegmaymiz
-  let e: any;
-  if (onlyId) {
-    const { data } = await db.from(TABLE).select("id,nomi,turi,platformalar,joylangan,holat").eq("id", onlyId).maybeSingle();
-    if (!data || data.holat !== "faol") return;
-    e = data;
-  } else {
-    e = (await queueList())[0];
-    if (!e) return; // navbat bo'sh — yangi e'lon kutiladi
-  }
-  const ex = extra.filter((p) => SOCIAL.includes(p) && (e.platformalar || []).includes(p));
-  const plats = [...new Set([...pending(e), ...ex])];
-  if (!plats.length || locked(e.joylangan)) return;
-  const j0: any = { ...(e.joylangan || {}), lock: new Date().toISOString() };
-  if (ex.length) j0.qayta2 = [...new Set([...(j0.qayta2 || []), ...ex])]; // qayta qo'yish 2-juftlikda ham
-  await setJoy(e.id, j0); // ikki marta chiqib ketmasligi uchun
-  await publishTo(e.id, plats, 0);
-  if (!onlyId && !(await queueList()).length) await notifyAdmins("📭 Avto-post navbati bo'shadi. Yangi e'lon qo'shilsa, keyingi mahalda chiqadi.");
-}
-// 2-juftlik (Dachalux + dacha.lux): ping har 5 daqiqada chaqiradi; vaqti kelgan bitta e'lonni chiqaradi
-async function autopost2() {
-  if (!AUTOPOST_ON || nightTash()) return;
-  const last = Number(await getSet("oxirgi_post2") || 0);
-  if (Date.now() - last < MIN2_H * 3600e3) return;
-  const { data } = await db.from(TABLE).select("id,platformalar,joylangan,holat").eq("holat", "faol").not("joylangan->>navbat2", "is", null).order("id", { ascending: true });
-  const now = Date.now();
-  const e = (data || []).find((x: any) => Date.parse(x.joylangan.navbat2) <= now && !locked(x.joylangan));
-  if (!e) return;
-  const qayta = (e.joylangan.qayta2 || []).filter((p: string) => (e.platformalar || []).includes(p));
-  const plats = [...new Set([...pending(e, 1), ...qayta])];
-  if (!plats.length) { const j = { ...e.joylangan }; delete j.navbat2; delete j.qayta2; await setJoy(e.id, j); return; }
-  if (!(await accInfo(1).catch(() => null))) return;
-  await setSet("oxirgi_post2", String(Date.now())); // parallel ping'lar ikki marta chiqarmasligi uchun
-  await setJoy(e.id, { ...e.joylangan, lock: new Date().toISOString() });
-  await publishTo(e.id, plats, 1);
+  return (data || []).filter((e: any) => ALL_ACCS.some((a) => pending(e, a).length) && !locked(e.joylangan));
 }
 async function cronKey(): Promise<string | null> {
   const { data } = await db.from("bot_sozlamalar").select("qiymat").eq("kalit", "cron_key").maybeSingle();
@@ -959,7 +989,7 @@ async function api(req: Request, name: string) {
     const { error } = await db.from(TABLE).update({ holat }).eq("id", Number(body.id));
     if (error) return json({ error: error.message }, 500);
     // Yashirildi — postlar tarmoqlardan olinadi; qayta faol bo'lsa avtomatik qayta chiqmaydi
-    later(holat !== "faol" ? removeFrom(Number(body.id), SOCIAL).then(() => undefined) : INSTANT ? autopost(Number(body.id)) : Promise.resolve());
+    later(holat !== "faol" ? removeFrom(Number(body.id), ALL_ACCS).then(() => undefined) : postNow(Number(body.id)));
     return json({ ok: true });
   }
 
@@ -1064,10 +1094,7 @@ async function api(req: Request, name: string) {
       row.id = free;
       const { data, error } = await db.from(TABLE).insert(row).select("id").single();
       if (error) return json({ error: error.message }, 500);
-      if (INSTANT) later(autopost(data.id));
-      else if ((row.platformalar as string[]).some((p) => SOCIAL.includes(p))) {
-        later(queueList().then((q) => notifyAdmins(`📋 Dacha #${data.id} Instagram/Facebook navbatiga qo'shildi (navbatda ${q.length} ta). Kuniga 5 mahal chiqadi: 08:00, 15:00, 18:00, 21:00, 00:00.`)));
-      }
+      later(postNow(data.id)); // belgilangan akkauntlarga darhol chiqadi
       return json({ ok: true, id: data.id });
     }
     const id = Number(form.get("id"));
@@ -1077,9 +1104,9 @@ async function api(req: Request, name: string) {
     if (error) return json({ error: error.message }, 500);
     const removed = [...(old.rasmlar || []), old.muqova, old.kichik].filter((u: string) => u && !urls.includes(u) && u !== muqova && u !== kichik && u.startsWith(prefix));
     if (removed.length) await db.storage.from(BUCKET).remove(removed.map((u: string) => decodeURIComponent(u.slice(prefix.length))));
-    // "Qaytadan qo'yaymi? → Ha" deyilgan platformalar darhol qayta chiqadi (eski post ham qoladi)
-    const qayta = arr(form.get("qayta")).filter((p) => SOCIAL.includes(p));
-    if (qayta.length || INSTANT) later(autopost(id, qayta));
+    // Yangi belgilangan akkauntlarga darhol chiqadi; "Qaytadan qo'yaymi? → Ha" deyilganlari qayta chiqadi (eski post ham qoladi)
+    const qayta = arr(form.get("qayta")).filter((p) => accOfPlat(p) >= 0);
+    later(postNow(id, qayta));
     return json({ ok: true, id });
   }
 
@@ -1102,22 +1129,23 @@ async function api(req: Request, name: string) {
   }
 
   if (name === "delete") {
-    // joylar: ["instagram"] | ["facebook"] | ["bot"] | ["all"] (eski ilova uchun — bo'sh bo'lsa "all")
+    // joylar: ["dacha_lux"] | ["dacha.lux"] | ["bot"] | ["all"] (bo'sh bo'lsa "all")
     const id = Number(body.id);
     const joylar: string[] = Array.isArray(body.joylar) && body.joylar.length ? body.joylar.map(String) : ["all"];
     const all = joylar.includes("all");
     const { data: old } = await db.from(TABLE).select("rasmlar,platformalar,muqova,kichik").eq("id", id).maybeSingle();
     if (!old) return json({ error: "Dacha topilmadi" }, 404);
-    const plats = all ? SOCIAL : SOCIAL.filter((p) => joylar.includes(p.toLowerCase()));
-    const { done, fail } = plats.length ? await removeFrom(id, plats, true) : { done: [], fail: [] };
+    const accs = all ? ALL_ACCS : ALL_ACCS.filter((a) => joylar.includes(PAGES[a].plat));
+    const plats = accs.map((a) => PAGES[a].plat);
+    const { done, fail } = accs.length ? await removeFrom(id, accs, true) : { done: [], fail: [] };
     if (!all && !joylar.includes("bot")) {
       // Faqat tarmoqdan: "Qayerga joylansin"dagi shu belgi ham olib tashlanadi (muvaffaqiyatli o'chganlari)
       const left = (old.platformalar || []).filter((p: string) => !done.includes(p) && !(plats.includes(p) && !fail.includes(p)));
       await db.from(TABLE).update({ platformalar: left }).eq("id", id);
-      if (done.length) await notifyAdmins(`🗑 Dacha #${id}: ${done.map((p) => LABEL[p]).join(", ")}'dan o'chirildi`);
+      if (done.length) await notifyAdmins(`🗑 Dacha #${id}: ${done.join(", ")}'dan o'chirildi`);
       return json({ ok: true, done, fail });
     }
-    if (done.length) await notifyAdmins(`🗑 Dacha #${id}: ${done.map((p) => LABEL[p]).join(", ")}'dan o'chirildi`);
+    if (done.length) await notifyAdmins(`🗑 Dacha #${id}: ${done.join(", ")}'dan o'chirildi`);
     await db.from("qiziqishlar").delete().eq("dacha_id", id);
     const { error } = await db.from(TABLE).delete().eq("id", id);
     if (error) return json({ error: error.message }, 500);
@@ -1139,7 +1167,6 @@ Deno.serve(async (req) => {
   if (url.searchParams.has("ping")) {
     later(syncSheet());
     later(listBody(true));
-    later(autopost2());
     return new Response("pong", { headers: CORS });
   }
 
@@ -1159,7 +1186,8 @@ Deno.serve(async (req) => {
     const key = await cronKey();
     if (!key || req.headers.get("x-cron-key") !== key) return new Response("forbidden", { status: 403 });
     const only = Number(url.searchParams.get("id")) || undefined;
-    later(autopost(only));
+    // Vaqt bo'yicha avto-post o'chiq (JADVAL_ON=false): faqat aniq e'lon so'ralsa joylanadi
+    if (only) later(postNow(only));
     return new Response("ok");
   }
   if (url.searchParams.has("navbat")) {
@@ -1192,7 +1220,7 @@ Deno.serve(async (req) => {
           const p = await graph("GET", "/me/permissions", { access_token: metaUserTok() });
           perms = (p.data || []).filter((x: any) => x.status === "granted").map((x: any) => x.permission);
         } catch (_) { /* */ }
-        return Response.json({ ok: true, avtopost: AUTOPOST_ON, juftliklar: out, perms });
+        return Response.json({ ok: true, jadval: JADVAL_ON, juftliklar: out, perms });
       } catch (e) {
         return Response.json({ ok: false, error: (e as Error).message.replace(/EAA[A-Za-z0-9]+/g, "EAA…") });
       }
