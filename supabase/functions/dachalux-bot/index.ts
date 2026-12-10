@@ -736,9 +736,30 @@ async function queueList() {
 const YT = "YouTube";
 const ytPending = (e: any) => (e.platformalar || []).includes(YT) && (!(e.joylangan?.tarix?.yt || e.joylangan?.yt) || !!e.joylangan?.yt_qayta) &&
   (e.rasmlar || []).length > 0 && (e.joylangan?.yt_xato || 0) < 3;
+// Kirish: faqat shu repozitoriydagi GitHub Actions (OIDC token: GitHub imzolagan JWT). Umumiy maxfiy kalit kerak emas.
+const GH_ISS = "https://token.actions.githubusercontent.com";
+const GH_REPO = "luxdachalar-collab/dachalux-ijara";
+let ghJwks: { t: number; keys: any[] } | null = null;
+const b64u = (x: string) => Uint8Array.from(atob(x.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((x.length + 3) % 4)), (c) => c.charCodeAt(0));
 async function ytKeyOk(req: Request): Promise<boolean> {
-  const k = await getSet("yt_key");
-  return !!k && req.headers.get("x-yt-key") === k;
+  try {
+    const tok = req.headers.get("x-gh-oidc") || "";
+    const [h, p, sig] = tok.split(".");
+    if (!h || !p || !sig) return false;
+    const hd = JSON.parse(new TextDecoder().decode(b64u(h)));
+    const cl = JSON.parse(new TextDecoder().decode(b64u(p)));
+    if (hd.alg !== "RS256" || cl.iss !== GH_ISS || cl.aud !== "dachalux-bot" || cl.repository !== GH_REPO) return false;
+    const now = Date.now() / 1000;
+    if (!(cl.exp > now && (cl.nbf ?? 0) <= now + 60)) return false;
+    if (!ghJwks || Date.now() - ghJwks.t > 3600e3 || !ghJwks.keys.some((k) => k.kid === hd.kid)) {
+      const j = await (await fetch(GH_ISS + "/.well-known/jwks")).json();
+      ghJwks = { t: Date.now(), keys: j.keys || [] };
+    }
+    const jwk = ghJwks.keys.find((k) => k.kid === hd.kid);
+    if (!jwk) return false;
+    const key = await crypto.subtle.importKey("jwk", { kty: "RSA", n: jwk.n, e: jwk.e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64u(sig), new TextEncoder().encode(h + "." + p));
+  } catch (_) { return false; }
 }
 function ytTitle(e: any): string {
   const nom = String(e.nomi || "Dacha").replace(/^dacha\s*[-–—:]?\s*/i, "").trim().toUpperCase() || "DACHA";

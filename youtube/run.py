@@ -1,15 +1,14 @@
 """DachaLux -> YouTube Shorts: navbatdagi dachalar uchun video yasab, kanalga yuklaydi.
 
 GitHub Actions (youtube-shorts.yml) ishga tushiradi. Kerakli maxfiy kalitlar (GitHub Secrets):
-  YT_KEY            - bot bilan umumiy kalit (bot_sozlamalar.yt_key bilan bir xil)
-  YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN - Google OAuth (YouTube kanaliga yuklash ruxsati)
+  YT_CLIENT_SECRET, YT_REFRESH_TOKEN - Google OAuth (YouTube kanaliga yuklash ruxsati)
+Bot bilan aloqa GitHub OIDC token orqali (maxfiy kalit kerak emas). YT_CLIENT_ID ochiq, workflow faylida.
 Kalitlar hech qachon logga chiqarilmaydi.
 """
 import json
 import os
 import sys
 import tempfile
-import time
 import traceback
 import urllib.parse
 import urllib.request
@@ -38,10 +37,18 @@ def http(url, data=None, headers=None, method=None, timeout=120):
         return e.code, e.read()
 
 
+def oidc():
+    """GitHub Actions imzolagan qisqa muddatli token (bot faqat shu repozitoriyni tan oladi)."""
+    url = env("ACTIONS_ID_TOKEN_REQUEST_URL") + "&audience=dachalux-bot"
+    st, b = http(url, headers={"Authorization": "bearer " + env("ACTIONS_ID_TOKEN_REQUEST_TOKEN")})
+    if st != 200:
+        raise RuntimeError(f"OIDC token olinmadi: HTTP {st}")
+    return json.loads(b)["value"]
+
+
 def bot(path, body=None):
-    key = env("YT_KEY")
     data = json.dumps(body).encode() if body is not None else None
-    h = {"x-yt-key": key}
+    h = {"x-gh-oidc": oidc()}
     if data:
         h["content-type"] = "application/json"
     st, b = http(f"{BOT}?{path}", data, h, "POST" if data else "GET")
@@ -83,15 +90,6 @@ def upload(tok, path, title, desc):
     return d["id"]
 
 
-def privacy(tok, vid):
-    time.sleep(8)
-    st, b = http(f"https://www.googleapis.com/youtube/v3/videos?part=status&id={vid}", headers={"Authorization": f"Bearer {tok}"})
-    try:
-        return json.loads(b)["items"][0]["status"]["privacyStatus"]
-    except Exception:
-        return None
-
-
 def main():
     items = bot("ytnavbat").get("items", [])
     print(f"Navbatda: {len(items)}")
@@ -115,9 +113,9 @@ def main():
                 dur = make_video(e, files, out)
                 print(f"  video {dur:.1f}s, {os.path.getsize(out) // 1024} KB")
                 vid = upload(tok, out, e["title"], e["description"])
-                pv = privacy(tok, vid)
-                print(f"  yuklandi: {vid} ({pv})")
-                bot("yttayyor", {"id": e["id"], "video_id": vid, "private": pv != "public"})
+                print(f"  yuklandi: {vid}")
+                # Google tekshiruvi (audit) tugamaguncha API videolari yopiq turadi; tugagach YT_OCHIQ=1 (repo Variables)
+                bot("yttayyor", {"id": e["id"], "video_id": vid, "private": os.environ.get("YT_OCHIQ") != "1"})
         except Exception as ex:
             traceback.print_exc()
             bot("yttayyor", {"id": e["id"], "xato": str(ex)[:300]})
