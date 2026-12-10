@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "29"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "30"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -514,12 +514,29 @@ function socialCaption(e: any, net: "ig" | "fb" = "ig"): string {
   return [uz + (tavFit ? "\n\n" + tavFit : ""), rus, end].join("\n\n").slice(0, 2150);
 }
 
-// Tarmoqlarga: 1-rasm o'rniga yozuvli muqova (bo'lsa)
-const socialPhotos = (e: any): string[] => { const r: string[] = e.rasmlar || []; return e.muqova && r.length ? [e.muqova, ...r.slice(1)] : r; };
+// Narxsiz (nomli) muqova narxli muqova yonida saqlanadi: muqova-XXX.jpg -> muqova-XXX-nomli.jpg
+const nomliOf = (u: string) => u.replace(/\.jpg$/, "-nomli.jpg");
+// Narx muddatigacha 3 kundan kam qolgan (yoki o'tgan) bo'lsa muqovada narx yozilmaydi.
+// Masalan "18-dekabrgacha": 15-dekabrgacha narxli muqova, 16-dekabrdan nomli muqova. Tavsifda narx doim turadi.
+const narxsizMuqova = (e: any) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(e.narx_muddati ?? ""));
+  if (!m) return false;
+  const cut = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]) - 3 * 864e5).toISOString().slice(0, 10);
+  return todayTash() > cut;
+};
+// Tarmoqlarga: 1-rasm o'rniga yozuvli muqova (bo'lsa). Narxli muqova kech bo'lsa — nomli muqova (bo'lmasa oddiy 1-rasm)
+async function socialPhotos(e: any): Promise<string[]> {
+  const r: string[] = e.rasmlar || [];
+  if (!e.muqova || !r.length) return r;
+  if (!narxsizMuqova(e)) return [e.muqova, ...r.slice(1)];
+  const nomli = nomliOf(e.muqova);
+  const ok = nomli !== e.muqova && await fetch(nomli, { method: "HEAD" }).then((x) => x.ok).catch(() => false);
+  return ok ? [nomli, ...r.slice(1)] : r;
+}
 const FB_MAX = 20, IG_MAX = 20; // Instagram: 20 tagacha (2026-12-09 ikkala akkauntda sinovda tasdiqlandi); xato bersa 10 ta bilan qayta urinadi
 // acc — PAGES dagi tartib raqami (0: Dacha Lux Ijara + dacha_lux, 1: Dachalux + dacha.lux)
 async function fbPublish(e: any, tok: string, page: string) {
-  const photos: string[] = socialPhotos(e).slice(0, FB_MAX);
+  const photos: string[] = (await socialPhotos(e)).slice(0, FB_MAX);
   const message = socialCaption(e, "fb");
   if (photos.length <= 1) {
     const d = await graph("POST", `/${page}/photos`, { url: photos[0], caption: message, access_token: tok });
@@ -555,7 +572,7 @@ async function igPublish(e: any, tok: string, igId: string) {
   }
 }
 async function igPublishN(e: any, tok: string, igId: string, max: number) {
-  const photos: string[] = socialPhotos(e).slice(0, max);
+  const photos: string[] = (await socialPhotos(e)).slice(0, max);
   const caption = socialCaption(e, "ig");
   let creation: string;
   if (photos.length === 1) {
@@ -1036,7 +1053,12 @@ async function api(req: Request, name: string) {
     if (cov instanceof File && cov.size) {
       const path = `${new Date().toISOString().slice(0, 10)}/muqova-${crypto.randomUUID()}.jpg`;
       const { error } = await db.storage.from(BUCKET).upload(path, cov, { contentType: "image/jpeg" });
-      if (!error) muqova = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+      if (!error) {
+        muqova = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+        // Narxsiz (dacha nomi bilan) muqova — OLX, Facebook profil va narx muddati yaqinlashganda
+        const nf = form.get("muqova_nomli");
+        if (nf instanceof File && nf.size) await db.storage.from(BUCKET).upload(path.replace(/\.jpg$/, "-nomli.jpg"), nf, { contentType: "image/jpeg" });
+      }
     }
     // Kartadagi kichik rasm (1-rasmning ~640px nusxasi; Mini App chizib yuboradi) — ro'yxat tez ochilishi uchun
     let kichik: string | null = null;
@@ -1102,7 +1124,7 @@ async function api(req: Request, name: string) {
     if (!old) return json({ error: "Dacha topilmadi" }, 404);
     const { error } = await db.from(TABLE).update(row).eq("id", id);
     if (error) return json({ error: error.message }, 500);
-    const removed = [...(old.rasmlar || []), old.muqova, old.kichik].filter((u: string) => u && !urls.includes(u) && u !== muqova && u !== kichik && u.startsWith(prefix));
+    const removed = [...(old.rasmlar || []), old.muqova, old.muqova && nomliOf(old.muqova), old.kichik].filter((u: string) => u && !urls.includes(u) && u !== muqova && u !== kichik && (!muqova || u !== nomliOf(muqova)) && u.startsWith(prefix));
     if (removed.length) await db.storage.from(BUCKET).remove(removed.map((u: string) => decodeURIComponent(u.slice(prefix.length))));
     // Yangi belgilangan akkauntlarga darhol chiqadi; "Qaytadan qo'yaymi? → Ha" deyilganlari qayta chiqadi (eski post ham qoladi)
     const qayta = arr(form.get("qayta")).filter((p) => accOfPlat(p) >= 0);
@@ -1150,7 +1172,7 @@ async function api(req: Request, name: string) {
     const { error } = await db.from(TABLE).delete().eq("id", id);
     if (error) return json({ error: error.message }, 500);
     const prefix = SUPABASE_URL + "/storage/v1/object/public/" + BUCKET + "/";
-    const paths = [...(old.rasmlar || []), old.muqova, old.kichik].filter((u: string) => u && u.startsWith(prefix)).map((u: string) => decodeURIComponent(u.slice(prefix.length)));
+    const paths = [...(old.rasmlar || []), old.muqova, old.muqova && nomliOf(old.muqova), old.kichik].filter((u: string) => u && u.startsWith(prefix)).map((u: string) => decodeURIComponent(u.slice(prefix.length)));
     if (paths.length) await db.storage.from(BUCKET).remove(paths);
     return json({ ok: true, done, fail });
   }

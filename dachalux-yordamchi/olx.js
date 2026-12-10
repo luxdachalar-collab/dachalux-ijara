@@ -364,7 +364,7 @@
     if (am.length) log(`✅ Удобства: ${k} ta belgilandi`);
 
     log("⏳ Rasmlar yuklanmoqda…");
-    const pics = await DLX.photoSources(e, log);
+    const pics = await DLX.photoSources(e, log, true);
     const n = await uploadPhotos(pics, log);
     log(n ? `✅ ${n} ta rasm qo'shildi` : "⚠️ Rasm qo'shilmadi");
 

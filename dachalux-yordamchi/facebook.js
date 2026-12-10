@@ -198,7 +198,7 @@
     const text = buildText(e);
     log((await putText(box, text)) ? "✅ Matn qo'yildi (UZ + RU)" : "⚠️ Matn qo'yilmadi. «Matnni nusxalash» ni bosing va Ctrl+V qiling.");
     log("⏳ Rasmlar yuklanmoqda…");
-    const files = await getFiles(await DLX.photoSources(e, log), log);
+    const files = await getFiles(await DLX.photoSources(e, log, true), log);
     if (files.length && (await putPhotos(d, files, box))) log(`✅ ${files.length} ta rasm qo'shildi`);
     else log("⚠️ Rasm qo'shilmadi. Rasmlarni o'zingiz qo'shing.");
     mark(e.id);
