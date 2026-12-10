@@ -300,20 +300,6 @@ async function graph(method: string, path: string, params: Record<string, unknow
   return d;
 }
 
-// Sahifa kaliti: bir marta foydalanuvchi kalitidan olinadi va bazada saqlanadi (muddatsiz)
-async function pageToken(): Promise<string | null> {
-  if (!FB_PAGE_ID) return null;
-  const { data } = await db.from("bot_sozlamalar").select("qiymat").eq("kalit", "fb_page_token").maybeSingle();
-  if (data?.qiymat) return data.qiymat;
-  // Nusxalashda qo'shilib qolgan ortiqcha matnni kesamiz (faqat kalitning o'zi qoladi)
-  const userTok = (Deno.env.get("META_USER_TOKEN") ?? "").trim().split(/\s+/)[0] || null;
-  if (!userTok) return null;
-  const d = await graph("GET", `/${FB_PAGE_ID}`, { fields: "access_token", access_token: userTok });
-  if (!d.access_token) return null;
-  await db.from("bot_sozlamalar").upsert({ kalit: "fb_page_token", qiymat: d.access_token });
-  return d.access_token;
-}
-
 const BASE_TAGS = ["Gaz", "Svet", "Suv", "Kanalizatsiya"];
 // Do'stga ulashish uchun qisqa post (Telegram rasm izohi 1024 belgigacha)
 const OY_UZ = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
@@ -474,18 +460,19 @@ function socialCaption(e: any, net: "ig" | "fb" = "ig"): string {
 
 // Tarmoqlarga: 1-rasm o'rniga yozuvli muqova (bo'lsa)
 const socialPhotos = (e: any): string[] => { const r: string[] = e.rasmlar || []; return e.muqova && r.length ? [e.muqova, ...r.slice(1)] : r; };
-const FB_MAX = 20, IG_MAX = 20; // Instagram: 20 tagacha (sinovda tasdiqlandi); xato bersa 10 ta bilan qayta urinadi
-async function fbPublish(e: any, tok: string) {
+const FB_MAX = 20, IG_MAX = 20; // Instagram: 20 tagacha (2026-12-09 ikkala akkauntda sinovda tasdiqlandi); xato bersa 10 ta bilan qayta urinadi
+// acc — PAGES dagi tartib raqami (0: Dacha Lux Ijara + dacha_lux, 1: Dachalux + dacha.lux)
+async function fbPublish(e: any, tok: string, page: string) {
   const photos: string[] = socialPhotos(e).slice(0, FB_MAX);
   const message = socialCaption(e, "fb");
   if (photos.length <= 1) {
-    const d = await graph("POST", `/${FB_PAGE_ID}/photos`, { url: photos[0], caption: message, access_token: tok });
+    const d = await graph("POST", `/${page}/photos`, { url: photos[0], caption: message, access_token: tok });
     return { post_id: d.post_id || d.id };
   }
   // Rasmlar parallel yuklanadi (tartib saqlanadi) — server vaqt chegarasiga sig'ishi uchun
   const ids: string[] = await Promise.all(photos.map((url) =>
-    graph("POST", `/${FB_PAGE_ID}/photos`, { url, published: "false", access_token: tok }).then((d) => d.id)));
-  const d = await graph("POST", `/${FB_PAGE_ID}/feed`, {
+    graph("POST", `/${page}/photos`, { url, published: "false", access_token: tok }).then((d) => d.id)));
+  const d = await graph("POST", `/${page}/feed`, {
     message, attached_media: ids.map((id) => ({ media_fbid: id })), access_token: tok,
   });
   return { post_id: d.id };
@@ -501,34 +488,49 @@ async function igWait(id: string, tok: string) {
   throw new Error("Instagram javob bermadi");
 }
 
-async function igPublish(e: any, tok: string) {
+async function igPublish(e: any, tok: string, igId: string) {
   try {
-    return await igPublishN(e, tok, IG_MAX);
+    return await igPublishN(e, tok, igId, IG_MAX);
   } catch (err) {
     if ((e.rasmlar || []).length <= 10) throw err;
-    const r = await igPublishN(e, tok, 10); // Instagram 10 tadan ko'pini qabul qilmasa
+    const r = await igPublishN(e, tok, igId, 10); // Instagram 10 tadan ko'pini qabul qilmasa
     await notifyAdmins(`⚠️ Dacha #${e.id}: Instagram ${Math.min((e.rasmlar || []).length, IG_MAX)} ta rasmni qabul qilmadi, 10 ta rasm bilan chiqdi.\nInstagram javobi: ${esc(String((err as Error)?.message || err))}`).catch(() => {});
     return r;
   }
 }
-async function igPublishN(e: any, tok: string, max: number) {
+async function igPublishN(e: any, tok: string, igId: string, max: number) {
   const photos: string[] = socialPhotos(e).slice(0, max);
   const caption = socialCaption(e, "ig");
   let creation: string;
   if (photos.length === 1) {
-    creation = (await graph("POST", `/${IG_USER_ID}/media`, { image_url: photos[0], caption, access_token: tok })).id;
+    creation = (await graph("POST", `/${igId}/media`, { image_url: photos[0], caption, access_token: tok })).id;
   } else {
     // Karusel bo'laklari parallel yaratiladi va parallel kutiladi (tartib saqlanadi)
     const kids: string[] = await Promise.all(photos.map((url) =>
-      graph("POST", `/${IG_USER_ID}/media`, { image_url: url, is_carousel_item: "true", access_token: tok }).then((d) => d.id)));
+      graph("POST", `/${igId}/media`, { image_url: url, is_carousel_item: "true", access_token: tok }).then((d) => d.id)));
     await Promise.all(kids.map((k) => igWait(k, tok)));
-    creation = (await graph("POST", `/${IG_USER_ID}/media`, { media_type: "CAROUSEL", children: kids.join(","), caption, access_token: tok })).id;
+    creation = (await graph("POST", `/${igId}/media`, { media_type: "CAROUSEL", children: kids.join(","), caption, access_token: tok })).id;
   }
   await igWait(creation, tok);
-  const pub = await graph("POST", `/${IG_USER_ID}/media_publish`, { creation_id: creation, access_token: tok });
+  const pub = await graph("POST", `/${igId}/media_publish`, { creation_id: creation, access_token: tok });
   let permalink = "";
   try { permalink = (await graph("GET", `/${pub.id}`, { fields: "permalink", access_token: tok })).permalink || ""; } catch (_) { /* */ }
   return { media_id: pub.id, permalink };
+}
+
+// Juftlik ma'lumoti: sahifa kaliti + unga ulangan Instagram (ID bazada eslab qolinadi)
+async function accInfo(acc: number): Promise<{ tok: string; page: string; ig: string | null; igName: string } | null> {
+  const p = PAGES[acc];
+  const tok = await pageTokFor(p.page).catch(() => null);
+  if (!tok) return null;
+  const ck = "ig_of_" + p.page;
+  let raw = await getSet(ck);
+  if (!raw) {
+    const ig = await pageIg(p.page, tok).catch(() => null);
+    if (ig) { raw = ig.id + "|" + ig.username; await setSet(ck, raw); }
+  }
+  const [ig, igName] = raw ? raw.split("|") : [null, ""];
+  return { tok, page: p.page, ig, igName: igName || "" };
 }
 
 async function setJoy(id: number, j: Record<string, unknown>) {
@@ -536,42 +538,69 @@ async function setJoy(id: number, j: Record<string, unknown>) {
 }
 
 // ---------- Ijtimoiy tarmoqlar: joylash / o'chirish ----------
-// joylangan = { ig?: {media_id, permalink}, fb?: {post_id}, tarix?: {ig?: vaqt, fb?: vaqt}, lock?: vaqt, xato?: son }
+// joylangan = { ig?, fb?, ig2?, fb2?: post, tarix?: {ig?, fb?, ig2?, fb2?: vaqt}, lock?, xato?, navbat2?: vaqt, qayta2?: [..] }
+// ig/fb — 1-juftlik (Dacha Lux Ijara + dacha_lux), darhol chiqadi.
+// ig2/fb2 — 2-juftlik (Dachalux + dacha.lux), 1-juftlikdan GAP2 soat keyin chiqadi (navbat2).
 // "tarix" — platformaga qachondir chiqqanini eslab qoladi (post o'chirilsa ham), shunda avtomatik qayta chiqmaydi.
 const SOCIAL = ["Instagram", "Facebook"];
 const KEY: Record<string, "ig" | "fb"> = { Instagram: "ig", Facebook: "fb" };
+const kOf = (p: string, acc: number) => KEY[p] + (acc ? "2" : "");
 const LABEL: Record<string, string> = { Instagram: "📸 Instagram", Facebook: "📘 Facebook" };
-const wasPosted = (j: any, p: string) => !!(j?.tarix?.[KEY[p]] || j?.[KEY[p]]);
-// Belgilangan, lekin hali hech qachon chiqmagan platformalar
-const pending = (e: any) => (e.platformalar || []).filter((p: string) => SOCIAL.includes(p) && !wasPosted(e.joylangan, p));
+const labelOf = (p: string, acc: number) => `${LABEL[p]} (${p === "Instagram" ? (acc ? "dacha.lux" : "dacha_lux") : PAGES[acc].nom})`;
+const wasPosted = (j: any, p: string, acc = 0) => !!(j?.tarix?.[kOf(p, acc)] || j?.[kOf(p, acc)]);
+// Belgilangan, lekin hali hech qachon chiqmagan platformalar (acc juftligi uchun)
+const pending = (e: any, acc = 0) => (e.platformalar || []).filter((p: string) => SOCIAL.includes(p) && !wasPosted(e.joylangan, p, acc));
 const locked = (j: any) => !!(j?.lock && Date.now() - Date.parse(j.lock) < 10 * 60 * 1000);
+const GAP2_H = 3;          // 2-juftlik 1-juftlikdan necha soat keyin
+const MIN2_H = 2;          // 2-juftlikdagi ikki post orasidagi eng kam vaqt
+const tashHour = () => new Date(Date.now() + 5 * 3600e3).getUTCHours();
+const nightTash = () => { const h = tashHour(); return h >= 23 || h < 8; }; // tunda 2-juftlikka chiqmaydi
 
-async function publishTo(id: number, plats: string[]) {
+async function publishTo(id: number, plats: string[], acc = 0) {
   const { data: e } = await db.from(TABLE).select("*").eq("id", id).maybeSingle();
   if (!e) return;
-  const tok = await pageToken().catch(() => null);
-  if (!tok) return;
+  const a = await accInfo(acc);
+  if (!a) return;
   const joy: any = { ...(e.joylangan || {}) };
   joy.tarix = { ...(joy.tarix || {}) };
   const report: string[] = [];
   for (const p of plats) {
-    const k = KEY[p];
+    const k = kOf(p, acc);
     try {
-      joy[k] = p === "Instagram" ? await igPublish(e, tok) : await fbPublish(e, tok);
+      if (p === "Instagram" && !a.ig) throw new Error("Sahifaga Instagram ulanmagan");
+      joy[k] = p === "Instagram" ? await igPublish(e, a.tok, a.ig as string) : await fbPublish(e, a.tok, a.page);
       joy.tarix[k] = new Date().toISOString();
       delete joy.xato; delete joy.oxirgi_xato;
       await setJoy(id, joy); // har bir platformadan keyin darhol saqlanadi — uzilsa ham takror chiqmaydi
-      const link = p === "Instagram" ? joy.ig.permalink : `https://facebook.com/${joy.fb.post_id}`;
-      report.push(`${LABEL[p]}'ga joylandi${link ? ": " + link : ""}`);
+      const link = p === "Instagram" ? joy[k].permalink : `https://facebook.com/${joy[k].post_id}`;
+      report.push(`${labelOf(p, acc)}'ga joylandi${link ? ": " + link : ""}`);
     } catch (err) {
       joy.xato = (joy.xato || 0) + 1;
       joy.oxirgi_xato = `${p}: ${(err as Error).message}`.slice(0, 300);
-      report.push(`⚠️ ${LABEL[p]}: ${(err as Error).message}`);
+      report.push(`⚠️ ${labelOf(p, acc)}: ${(err as Error).message}`);
     }
   }
   delete joy.lock;
+  if (acc === 0) {
+    // 1-juftlikdan keyin 2-juftlik navbatga qo'yiladi
+    joy.navbat2 = new Date(Date.now() + GAP2_H * 3600e3).toISOString();
+  } else {
+    delete joy.navbat2; delete joy.qayta2;
+    await setSet("oxirgi_post2", String(Date.now()));
+  }
   await setJoy(id, joy);
-  if (report.length) await notifyAdmins(`🌐 <b>Dacha #${id}${e.nomi ? " " + esc(e.nomi) : ""}</b>\n` + report.map(esc).join("\n"));
+  if (report.length) await notifyAdmins(`🌐 <b>Dacha #${id}${e.nomi ? " " + esc(e.nomi) : ""}</b>\n` + report.map(esc).join("\n") +
+    (acc === 0 && pending({ ...e, joylangan: joy }, 1).length + (joy.qayta2?.length || 0) ? `\n⏳ dacha.lux va Dachalux'ga ~${GAP2_H} soatdan keyin chiqadi` : ""));
+}
+
+// Post qaysi juftlikka tegishli: fb — post_id boshidagi sahifa raqamidan, ig — kalitdan
+function accForPost(k: string, post: any): number {
+  if (k.startsWith("fb")) {
+    const pg = String(post?.post_id || "").split("_")[0];
+    const i = PAGES.findIndex((x) => x.page === pg);
+    if (i >= 0) return i;
+  }
+  return k.endsWith("2") ? 1 : 0;
 }
 
 // Postlarni tarmoqlardan o'chirish ("tarix" saqlanadi). Natija: o'chganlar va xatolar ro'yxati
@@ -580,20 +609,26 @@ async function removeFrom(id: number, plats: string[], tozala = false) {
   const { data: e } = await db.from(TABLE).select("joylangan").eq("id", id).maybeSingle();
   const joy: any = { ...(e?.joylangan || {}) };
   const done: string[] = [], fail: string[] = [], errs: string[] = [];
-  const tok = await pageToken().catch(() => null);
   for (const p of plats) {
-    const k = KEY[p], post = joy[k];
-    if (!post) continue;
-    if (!tok) { fail.push(p); continue; }
-    try {
-      await graph("DELETE", "/" + (k === "ig" ? post.media_id : post.post_id), { access_token: tok });
-      delete joy[k]; done.push(p);
-      if (tozala && joy.tarix) delete joy.tarix[k];
-    } catch (err) {
-      // Post qo'lda o'chirilgan bo'lsa — baribir yo'q deb hisoblaymiz
-      if (/does not exist|cannot be loaded/i.test((err as Error).message)) { delete joy[k]; done.push(p); if (tozala && joy.tarix) delete joy.tarix[k]; }
-      else { fail.push(p); errs.push(`${LABEL[p]}: ${(err as Error).message}`); }
+    let any = false, bad = false;
+    for (const acc of [0, 1]) {
+      const k = kOf(p, acc), post = joy[k];
+      if (!post) continue;
+      any = true;
+      const tok = await pageTokFor(PAGES[accForPost(k, post)].page).catch(() => null);
+      if (!tok) { bad = true; continue; }
+      try {
+        await graph("DELETE", "/" + (k.startsWith("ig") ? post.media_id : post.post_id), { access_token: tok });
+        delete joy[k];
+        if (tozala && joy.tarix) delete joy.tarix[k];
+      } catch (err) {
+        // Post qo'lda o'chirilgan bo'lsa — baribir yo'q deb hisoblaymiz
+        if (/does not exist|cannot be loaded/i.test((err as Error).message)) { delete joy[k]; if (tozala && joy.tarix) delete joy.tarix[k]; }
+        else { bad = true; errs.push(`${labelOf(p, acc)}: ${(err as Error).message}`); }
+      }
     }
+    if (tozala && joy.qayta2) joy.qayta2 = joy.qayta2.filter((x: string) => x !== p);
+    if (any) (bad ? fail : done).push(p);
   }
   if (errs.length) await notifyAdmins(`⚠️ Dacha #${id}: o'chirib bo'lmadi\n${esc(errs.join("\n"))}`).catch(() => {});
   if (e) await setJoy(id, joy);
@@ -610,7 +645,8 @@ async function queueList() {
 const INSTANT = true;
 // onlyId — aniq bir e'lon; extra — "Qaytadan qo'yaymi? → Ha" deyilgan platformalar
 async function autopost(onlyId?: number, extra: string[] = []) {
-  if (!(await pageToken().catch(() => null))) return; // Meta ulanmagan — navbatga tegmaymiz
+  if (!AUTOPOST_ON) return; // o'chiq bo'lsa hech narsa joylanmaydi
+  if (!(await accInfo(0).catch(() => null))) return; // Meta ulanmagan — navbatga tegmaymiz
   let e: any;
   if (onlyId) {
     const { data } = await db.from(TABLE).select("id,nomi,turi,platformalar,joylangan,holat").eq("id", onlyId).maybeSingle();
@@ -620,11 +656,31 @@ async function autopost(onlyId?: number, extra: string[] = []) {
     e = (await queueList())[0];
     if (!e) return; // navbat bo'sh — yangi e'lon kutiladi
   }
-  const plats = [...new Set([...pending(e), ...extra.filter((p) => SOCIAL.includes(p) && (e.platformalar || []).includes(p))])];
+  const ex = extra.filter((p) => SOCIAL.includes(p) && (e.platformalar || []).includes(p));
+  const plats = [...new Set([...pending(e), ...ex])];
   if (!plats.length || locked(e.joylangan)) return;
-  await setJoy(e.id, { ...(e.joylangan || {}), lock: new Date().toISOString() }); // ikki marta chiqib ketmasligi uchun
-  await publishTo(e.id, plats);
+  const j0: any = { ...(e.joylangan || {}), lock: new Date().toISOString() };
+  if (ex.length) j0.qayta2 = [...new Set([...(j0.qayta2 || []), ...ex])]; // qayta qo'yish 2-juftlikda ham
+  await setJoy(e.id, j0); // ikki marta chiqib ketmasligi uchun
+  await publishTo(e.id, plats, 0);
   if (!onlyId && !(await queueList()).length) await notifyAdmins("📭 Avto-post navbati bo'shadi. Yangi e'lon qo'shilsa, keyingi mahalda chiqadi.");
+}
+// 2-juftlik (Dachalux + dacha.lux): ping har 5 daqiqada chaqiradi; vaqti kelgan bitta e'lonni chiqaradi
+async function autopost2() {
+  if (!AUTOPOST_ON || nightTash()) return;
+  const last = Number(await getSet("oxirgi_post2") || 0);
+  if (Date.now() - last < MIN2_H * 3600e3) return;
+  const { data } = await db.from(TABLE).select("id,platformalar,joylangan,holat").eq("holat", "faol").not("joylangan->>navbat2", "is", null).order("id", { ascending: true });
+  const now = Date.now();
+  const e = (data || []).find((x: any) => Date.parse(x.joylangan.navbat2) <= now && !locked(x.joylangan));
+  if (!e) return;
+  const qayta = (e.joylangan.qayta2 || []).filter((p: string) => (e.platformalar || []).includes(p));
+  const plats = [...new Set([...pending(e, 1), ...qayta])];
+  if (!plats.length) { const j = { ...e.joylangan }; delete j.navbat2; delete j.qayta2; await setJoy(e.id, j); return; }
+  if (!(await accInfo(1).catch(() => null))) return;
+  await setSet("oxirgi_post2", String(Date.now())); // parallel ping'lar ikki marta chiqarmasligi uchun
+  await setJoy(e.id, { ...e.joylangan, lock: new Date().toISOString() });
+  await publishTo(e.id, plats, 1);
 }
 async function cronKey(): Promise<string | null> {
   const { data } = await db.from("bot_sozlamalar").select("qiymat").eq("kalit", "cron_key").maybeSingle();
@@ -1083,6 +1139,7 @@ Deno.serve(async (req) => {
   if (url.searchParams.has("ping")) {
     later(syncSheet());
     later(listBody(true));
+    later(autopost2());
     return new Response("pong", { headers: CORS });
   }
 
@@ -1112,20 +1169,30 @@ Deno.serve(async (req) => {
   }
 
   if (req.method === "GET") {
+    if (url.searchParams.has("igtest")) {
+      // 20 rasm testi (hech narsa joylanmaydi). 10 daqiqada 1 marta.
+      const last = await getSet("igtest_vaqt");
+      if (last && Date.now() - Number(last) < 10 * 60 * 1000) return Response.json({ ok: false, error: "10 daqiqada bir marta" });
+      await setSet("igtest_vaqt", String(Date.now()));
+      try { return Response.json({ ok: true, natija: await igTest20() }); }
+      catch (e) { return Response.json({ ok: false, error: (e as Error).message }); }
+    }
     if (url.searchParams.has("meta")) {
       // Facebook/Instagram ulanishini tekshirish (kalitlarni ko'rsatmaydi)
       try {
-        const tok = await pageToken();
-        if (!tok) return Response.json({ ok: false, error: "META_USER_TOKEN topilmadi" });
-        const pg = await graph("GET", `/${FB_PAGE_ID}`, { fields: "name", access_token: tok });
-        const ig = await graph("GET", `/${IG_USER_ID}`, { fields: "username", access_token: tok });
+        const out: any[] = [];
+        for (let i = 0; i < PAGES.length; i++) {
+          try {
+            const a = await accInfo(i);
+            out.push(a ? { sahifa: PAGES[i].nom, instagram: a.igName || null } : { sahifa: PAGES[i].nom, error: "kalit yo'q" });
+          } catch (e) { out.push({ sahifa: PAGES[i].nom, error: (e as Error).message.replace(/EAA[A-Za-z0-9]+/g, "EAA…") }); }
+        }
         let perms: string[] = [];
         try {
-          const ut = (Deno.env.get("META_USER_TOKEN") ?? "").trim().split(/\s+/)[0];
-          const p = await graph("GET", "/me/permissions", { access_token: ut });
+          const p = await graph("GET", "/me/permissions", { access_token: metaUserTok() });
           perms = (p.data || []).filter((x: any) => x.status === "granted").map((x: any) => x.permission);
         } catch (_) { /* */ }
-        return Response.json({ ok: true, page: pg.name, instagram: ig.username, perms });
+        return Response.json({ ok: true, avtopost: AUTOPOST_ON, juftliklar: out, perms });
       } catch (e) {
         return Response.json({ ok: false, error: (e as Error).message.replace(/EAA[A-Za-z0-9]+/g, "EAA…") });
       }
