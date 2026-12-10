@@ -48,7 +48,7 @@
       if (e.narx_ish_kuni != null) L.push(`${r ? "Будни (Пн–Пт)" : "Ish kuni (Dush–Juma)"}: ${money(e.narx_ish_kuni, e.valyuta, r)}`);
       if (e.narx_dam_olish != null) L.push(`${r ? "Выходные (Сб–Вс, праздники)" : "Dam olish kuni (Shan–Yak, bayram)"}: ${money(e.narx_dam_olish, e.valyuta, r)}`);
     }
-    if (!L.length) L.push(r ? "Цена по запросу" : "Narx so'rov bo'yicha");
+    if (!L.length) L.push(r ? "Цена договорная" : "Narx kelishuv asosida");
     return L;
   }
 

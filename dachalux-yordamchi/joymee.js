@@ -154,7 +154,7 @@
     if (e.narx_ish_kuni) U.push(`Ish kuni narxi (Dush–Juma): ${moneyUz(e.narx_ish_kuni, e.valyuta)} / sutka`);
     if (e.narx_dam_olish) U.push(`Dam olish kuni narxi (Shanba–Yakshanba, bayram): ${moneyUz(e.narx_dam_olish, e.valyuta)} / sutka`);
     else if (e.narx_ish_kuni) U.push("Dam olish va bayram kunlari narx o'zgaradi");
-    if (!e.narx_ish_kuni && !e.narx_dam_olish) U.push("Narx: so'rov bo'yicha");
+    if (!e.narx_ish_kuni && !e.narx_dam_olish) U.push("Narx: kelishuv asosida");
     U.push(`Tel: ${tel}`, "");
     row(U, "Hudud", e.hudud && `${e.hudud}, Bo'stonliq`);
     row(U, "Sig'imi", e.sigim && `${e.sigim} kishi`);
@@ -169,7 +169,7 @@
     if (e.narx_ish_kuni) R.push(`Цена в будни (Пн–Пт): ${moneyRu(e.narx_ish_kuni, e.valyuta)} / сутки`);
     if (e.narx_dam_olish) R.push(`Цена в выходные (Сб–Вс, праздники): ${moneyRu(e.narx_dam_olish, e.valyuta)} / сутки`);
     else if (e.narx_ish_kuni) R.push("В выходные и праздники цена меняется");
-    if (!e.narx_ish_kuni && !e.narx_dam_olish) R.push("Цена: по запросу");
+    if (!e.narx_ish_kuni && !e.narx_dam_olish) R.push("Цена: договорная");
     R.push(`Тел: ${tel}`, "");
     row(R, "Район", e.hudud && `${ru(e.hudud)}, Бостанлык`);
     row(R, "Вместимость", e.sigim && `${e.sigim} чел.`);
