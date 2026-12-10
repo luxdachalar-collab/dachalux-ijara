@@ -2474,7 +2474,7 @@ async function fixThumbs(list) {
   thumbFixing = false;
   if (done) loadList();
 }
-async function makeCover(p, narx, val, kel, muddat, nomi, sigim) {
+async function makeCover(p, narx, val, kel, muddat, nomi, sigim, nomli = false) {
   try { await Promise.all([document.fonts.load("800 40px Montserrat"), document.fonts.load("700 40px Montserrat"), document.fonts.load("600 40px Montserrat")]); } catch (_) {}
   const img = await loadImg(p.remote ? p.remote + (p.remote.includes("?") ? "&" : "?") + "cv=1" : p.url, !!p.remote);
   const sc = Math.min(1, 1440 / img.naturalWidth);
@@ -2489,8 +2489,8 @@ async function makeCover(p, narx, val, kel, muddat, nomi, sigim) {
   const price = n > 0 ? (val === "UZS" ? sp(n) + " so\u2018m" : "$" + sp(n)) : "";
   let due = "", expired = false;
   if (price && muddat) { const d = new Date(muddat + "T00:00:00"); if (!isNaN(d)) { if (d >= new Date(new Date().toDateString())) due = `${d.getDate()}-${OYLAR[d.getMonth()]}gacha`.toUpperCase(); else expired = true; } }
-  if (!price || expired) {
-    // Narxsiz (yoki narx muddati o'tgan): dacha nomi + necha kishilik + telefon
+  if (!price || expired || nomli) {
+    // Narxsiz (yoki narx muddati o'tgan, yoki nomli nusxa): dacha nomi + necha kishilik + telefon
     const name = String(nomi || "").replace(/^\s*dacha\s*[-\u2013\u2014:|]?\s*/i, "").trim().toUpperCase() || "DACHA";
     const sg = String(sigim || "").trim().replace(/\s*-\s*/g, "\u2013");
     const ph = CONTACT.phone.replace(/^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/, "+998 $1 $2 $3 $4");
@@ -2571,7 +2571,10 @@ async function submitForm() {
   if (photos[0]) { try { fd.append("kichik", await makeThumb(photos[0]), "kichik.jpg"); } catch (err) { console.warn("kichik", err); } }
   // Instagram/Facebook/OLX/Joymee uchun yozuvli muqova (botdagi rasmlar toza qoladi)
   if (picked.platformalar.size) {
-    try { fd.append("muqova", await makeCover(photos[0], fd.get("narx_ish_kuni") || fd.get("narx_dam_olish"), fd.get("valyuta"), priceMode.kel, fd.get("narx_muddati"), fd.get("nomi"), fd.get("sigim")), "muqova.jpg"); } catch (err) { console.warn("muqova", err); }
+    const cv = (nomli) => makeCover(photos[0], fd.get("narx_ish_kuni") || fd.get("narx_dam_olish"), fd.get("valyuta"), priceMode.kel, fd.get("narx_muddati"), fd.get("nomi"), fd.get("sigim"), nomli);
+    try { fd.append("muqova", await cv(false), "muqova.jpg"); } catch (err) { console.warn("muqova", err); }
+    // Narxsiz nusxa (dacha nomi bilan): OLX, Facebook profil va narx muddatiga 3 kundan kam qolganda Instagram/Facebook
+    if (fd.has("muqova")) { try { fd.append("muqova_nomli", await cv(true), "muqova-nomli.jpg"); } catch (err) { console.warn("muqova_nomli", err); } }
   }
   if (editId) {
     fd.set("id", editId);

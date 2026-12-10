@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DachaLux yordamchi (OLX | Joymee | Facebook)",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "description": "DachaLux dacha ijarasi e'lonlarini OLX, Joymee va Facebook profil formalariga to'ldirib beradi. Joylash tugmasini o'zingiz bosasiz.",
   "permissions": [
     "storage"

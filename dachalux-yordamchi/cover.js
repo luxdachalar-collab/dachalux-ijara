@@ -21,7 +21,7 @@
   }
   const FONT = '"DLX Montserrat", Montserrat, Arial, sans-serif';
 
-  async function makeCover(e) {
+  async function makeCover(e, nomli = false) {
     const src = (e.rasmlar || [])[0];
     if (!src) return null;
     await loadFont();
@@ -39,7 +39,7 @@
     let due = "", expired = false;
     if (price && e.narx_muddati) { const d = new Date(e.narx_muddati + "T00:00:00"); if (!isNaN(d)) { if (d >= new Date(new Date().toDateString())) due = `${d.getDate()}-${OYLAR[d.getMonth()]}gacha`.toUpperCase(); else expired = true; } }
     const toBlob = () => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("blob"))), "image/jpeg", 0.9));
-    if (!price || expired) {
+    if (!price || expired || nomli) {
       // Narxsiz (yoki muddati o'tgan): dacha nomi + necha kishilik + telefon
       const name = String(e.nomi || "").replace(/^\s*dacha\s*[-–—:|]?\s*/i, "").trim().toUpperCase() || "DACHA";
       const sg = String(e.sigim || "").trim().replace(/\s*-\s*/g, "–");
@@ -92,11 +92,16 @@
 
   // Rasmlar ro'yxati: 1-o'rinda yozuvli muqova (bazadagi yoki shu yerda chizilgan), keyin qolgan rasmlar.
   // Element — URL (string) yoki Blob.
-  DLX.photoSources = async (e, log) => {
+  // narxsiz=true (OLX, Facebook profil): muqovada narx yozilmaydi — dacha nomi + necha kishilik + telefon
+  DLX.photoSources = async (e, log, narxsiz = false) => {
     const r = e.rasmlar || [];
-    if (e.muqova) return [e.muqova, ...r.slice(1)];
+    if (e.muqova && !narxsiz) return [e.muqova, ...r.slice(1)];
+    if (e.muqova && narxsiz) {
+      const u = e.muqova.replace(/\.jpg$/, "-nomli.jpg");
+      try { const x = await fetch(u, { method: "HEAD" }); if (u !== e.muqova && x.ok) { log && log("🖼 Muqova (dacha nomi bilan) olindi"); return [u, ...r.slice(1)]; } } catch (_) { /* pastda chiziladi */ }
+    }
     try {
-      const b = await makeCover(e);
+      const b = await makeCover(e, narxsiz);
       if (b) { log && log("🖼 Muqova (yozuvli 1-rasm) tayyorlandi"); return [b, ...r.slice(1)]; }
     } catch (err) { log && log("⚠️ Muqova chizilmadi, oddiy 1-rasm qo'yiladi"); console.warn("DachaLux muqova", err); }
     return r;
