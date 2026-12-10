@@ -17,7 +17,7 @@
   const setPending = (v) => new Promise((r) => (store ? store.set({ [PENDING]: v }, r) : r()));
   const clearPending = () => new Promise((r) => (store ? store.remove(PENDING, r) : r()));
   const fmt = (n) => Number(n || 0).toLocaleString("ru-RU");
-  const priceText = (e) => (e.narx_ish_kuni ? (e.valyuta === "USD" ? `${fmt(e.narx_ish_kuni)} $` : `${fmt(e.narx_ish_kuni)} so'm`) : "Narx so'rov bo'yicha");
+  const priceText = (e) => (e.narx_ish_kuni ? (e.valyuta === "USD" ? `${fmt(e.narx_ish_kuni)} $` : `${fmt(e.narx_ish_kuni)} so'm`) : "Narx kelishuv asosida");
 
   // Shadow DOM: saytning o'z CSS'i panelni buzmasligi uchun
   const host = document.createElement("div");

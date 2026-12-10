@@ -840,7 +840,7 @@
   .card .go { width: 26px; height: 26px; }
   .card .go .lc { width: 14px; height: 14px; }
   .card .body { padding-left: 9px !important; padding-right: 4px !important; }
-  /* strelka yo'q, "Narx so'rov bo'yicha" narx bilan bir o'lchamda, rasm to'rtburchak */
+  /* strelka yo'q, "Narx kelishuv asosida" narx bilan bir o'lchamda, rasm to'rtburchak */
   .card .go { display: none !important; }
   .card .bot { justify-content: space-between; }
   .card .bot .price.ask { flex: 0 0 auto; font-size: 12px !important; padding: 4px 8px; border-width: 1px; gap: 5px; }
@@ -1162,7 +1162,7 @@
       </div>
       <div class="ptoggles">
         <button type="button" id="tKelishuv" class="ptog" aria-pressed="false">🤝 Dam olish kunlari: kelishuv asosida</button>
-        <button type="button" id="tSorov" class="ptog" aria-pressed="false">💬 Narx so'rov asosida</button>
+        <button type="button" id="tSorov" class="ptog" aria-pressed="false">💬 Narx kelishuv asosida</button>
       </div>
       <label class="f" id="dueField"><span>📅 Narx qaysi sanagacha amal qiladi</span><input class="in" name="narx_muddati" type="date"></label>
       <div class="two">
@@ -1270,7 +1270,7 @@ const RU = {
   // interfeys
   "Dacha ijarasi": "Аренда дач", "Barcha dachalar bir joyda": "Все дачи в одном месте", Hudud: "Район", Xonalar: "Комнаты", "1 xona": "1 комната", "2 xona": "2 комнаты",
   "3 xona": "3 комнаты", "4+ xona": "4+ комнат", Maydon: "Площадь", "4 sotixgacha": "до 4 соток", "4–6 sotix": "4–6 соток",
-  "6–10 sotix": "6–10 соток", "10–20 sotix": "10–20 соток", "20+ sotix": "20+ соток", "Narx (ish kuni)": "Цена (будни)", "Narxni so'rang": "Уточните цену", "Narx so'rov bo'yicha": "Цена по запросу", Narx: "Цена", "10 kishigacha": "до 10 чел.", "10–20 kishi": "10–20 чел.", "20–30 kishi": "20–30 чел.", "30–50 kishi": "30–50 чел.", "50+ kishi": "50+ чел.", "1 mln gacha": "до 1 млн", "1–2 mln": "1–2 млн", "2–3 mln": "2–3 млн",
+  "6–10 sotix": "6–10 соток", "10–20 sotix": "10–20 соток", "20+ sotix": "20+ соток", "Narx (ish kuni)": "Цена (будни)", "Narxni so'rang": "Уточните цену", "Narx kelishuv asosida": "Цена договорная", Narx: "Цена", "10 kishigacha": "до 10 чел.", "10–20 kishi": "10–20 чел.", "20–30 kishi": "20–30 чел.", "30–50 kishi": "30–50 чел.", "50+ kishi": "50+ чел.", "1 mln gacha": "до 1 млн", "1–2 mln": "1–2 млн", "2–3 mln": "2–3 млн",
   "3–5 mln": "3–5 млн", "5 mln+": "5 млн+", "1–3 mln": "1–3 млн", "5–10 mln": "5–10 млн", "10 mln+": "10 млн+",
   "10–15 kishi": "10–15 чел.", "15–20 kishi": "15–20 чел.", "20–25 kishi": "20–25 чел.", "30+ kishi": "30+ чел.",
   ALKOGOLSIZ: "БЕЗ АЛКОГОЛЯ", "Kimlar uchun": "Для кого", "Oila va ulfatlar uchun": "Для семей и друзей", "Faqat oilaviy mehmonlar uchun": "Только для семейных гостей", "Ish kuni": "Будни", "Dam olish kuni": "Выходные", "Sig'imi": "Вместимость", Zallar: "Залы",
@@ -1442,7 +1442,7 @@ const ishKuni = (e) => e.narx_ish_kuni ?? e.narx_dam_olish ?? null; // saralash 
 // Ish kuni / dam olish kuni narxi (ikkalasi bo'lsa — ikkalasi ko'rinadi)
 const priceTxt = (e) => {
   const a = e.narx_ish_kuni, b = e.dam_kelishuv ? null : e.narx_dam_olish;
-  if (a == null && b == null) return t(e.dam_kelishuv ? "Kelishuv asosida" : "Narx so'rov bo'yicha");
+  if (a == null && b == null) return t(e.dam_kelishuv ? "Kelishuv asosida" : "Narx kelishuv asosida");
   if (a != null && b != null) return `${money(a, e.valyuta)} / ${money(b, e.valyuta)}`;
   return money(a ?? b, e.valyuta);
 };
@@ -1458,7 +1458,7 @@ const dueTxt = (e) => {
   const dm = String(d.getDate()).padStart(2, "0") + "." + String(d.getMonth() + 1).padStart(2, "0");
   return LANG === "ru" ? `до ${d.getDate()} ${OYLAR_RU[d.getMonth()]}` : `${d.getDate()}-${OYLAR[d.getMonth()]}gacha`;
 };
-// narx yo'q yoki muddati o'tgan: "Narx so'rov bo'yicha"
+// narx yo'q yoki muddati o'tgan: "Narx kelishuv asosida"
 const noPrice = (e) => (e.narx_ish_kuni == null && e.narx_dam_olish == null && !e.dam_kelishuv) || priceExpired(e);
 // dam olish kuni "Kelishuv asosida" bo'lsa — narx o'rniga shu yozuv
 const priceRows = (e) => [["Ish kuni", e.narx_ish_kuni], ["Dam olish kuni", e.dam_kelishuv ? "__kel" : e.narx_dam_olish]].filter(([, v]) => v != null);
@@ -1811,7 +1811,7 @@ function cardHtml(e) {
         <div class="spx">${cardSpecs(e)}${loc ? `<span class="loc2">${I("map-pin")}<span>${esc(loc)}</span></span>` : ""}</div>
         <i class="gline"></i>
         <div class="bot">${noPrice(e)
-          ? `<span></span><span class="price ask">${I("chat")}${esc(t("Narx so'rov bo'yicha"))}</span>`
+          ? `<span></span><span class="price ask">${I("chat")}${esc(t("Narx kelishuv asosida"))}</span>`
           : `<span class="price">${esc(cardPrice(e))}</span>${dueTxt(e) ? `<span class="pdue">${I("calendar")}${esc(dueTxt(e))}</span>` : ""}`}<span class="go">${I("chevron-right")}</span></div>
       </div>
     </div>`;
@@ -1963,7 +1963,7 @@ function openDetail(id) {
       <button class="sharebtn" id="dMore">${I("send")}<span>${t("Ulashish")}</span></button>
       <div class="dtl"><h1 class="dtitle">${esc(cardTitle(e))}</h1>
         ${e.hudud ? `<div class="dloc">${I("map-pin")}${esc(t(e.hudud))}</div>` : ""}</div>
-      <div class="pcap${!noPrice(e) && priceRows(e).length ? " split" : ""}">${!noPrice(e) && priceRows(e).length ? priceRows(e).map(([k, v]) => `<div><small>${t(k)}:</small> ${rowVal(v, e.valyuta)}</div>`).join("") : t("Narx so'rov bo'yicha")}</div>
+      <div class="pcap${!noPrice(e) && priceRows(e).length ? " split" : ""}">${!noPrice(e) && priceRows(e).length ? priceRows(e).map(([k, v]) => `<div><small>${t(k)}:</small> ${rowVal(v, e.valyuta)}</div>`).join("") : t("Narx kelishuv asosida")}</div>
     </div>
     ${stats.length ? `<div class="blk stats" style="grid-template-columns:repeat(${stats.length},1fr)">${stats.map(([ic, v, l]) => `<div>${I(ic)}<b>${esc(v)}</b><small>${esc(l)}</small></div>`).join("")}</div>` : ""}
     ${L.length || Rr.length || full.length ? `<div class="blk"><h3>${I("file-text")}${t("Asosiy ma'lumotlar")}</h3>
@@ -2511,7 +2511,7 @@ async function makeCover(p, narx, val, kel, muddat, nomi, sigim) {
     }
     return await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("blob"))), "image/jpeg", 0.9));
   }
-  const t2 = price || (kel ? "KELISHUV ASOSIDA | ДОГОВОРНАЯ" : "NARX SO'ROV BO'YICHA");
+  const t2 = price || (kel ? "KELISHUV ASOSIDA | ДОГОВОРНАЯ" : "NARX KELISHUV ASOSIDA");
   const t3 = price ? "Dam olish kunlari va bayram kunlari narx o\u2018zgaradi" : "";
   const f1 = due ? 34 * u : 0, f2 = (price ? 64 : 48) * u, f3 = t3 ? 30 * u : 0, g1 = due ? 14 * u : 0, g2 = t3 ? 22 * u : 0;
   const y0 = sB - 0.08 * S - (f1 + g1 + f2 + g2 + f3), top = y0 - 0.22 * S;
@@ -2679,7 +2679,7 @@ function renderSheet() {
     </div>
     <div class="sh">
       <div class="shh">✍️ Jadvalda qanday yoziladi</div>
-      <div class="note">• Narx: <b>2 000 000</b><br>• Dam olish kuni kelishuv bo'lsa: <b>kelishuv</b><br>• Narx so'rov bo'yicha bo'lsa: narxlarni bo'sh qoldiring yoki <b>so'rov</b><br>• Sana: <b>31.12.2026</b> — shu kundan keyin o'zi "Narx so'rov bo'yicha" chiqadi<br>• Nomi va Hudud ustunlari faqat siz uchun, ular o'zgarmaydi.<br>Mini App jadvalni har daqiqada tekshiradi.</div>
+      <div class="note">• Narx: <b>2 000 000</b><br>• Dam olish kuni kelishuv bo'lsa: <b>kelishuv</b><br>• Narx kelishuv asosida bo'lsa: narxlarni bo'sh qoldiring yoki <b>so'rov</b><br>• Sana: <b>31.12.2026</b> — shu kundan keyin o'zi "Narx kelishuv asosida" chiqadi<br>• Nomi va Hudud ustunlari faqat siz uchun, ular o'zgarmaydi.<br>Mini App jadvalni har daqiqada tekshiradi.</div>
     </div>`;
 }
 async function loadNarx() {
@@ -2903,7 +2903,7 @@ function qChecks(e) {
     out.push(c == null ? 1 : (Q.cap === "30-" ? (c >= 30 ? 0 : 1) : (c > lo ? 0 : 1)));
   }
   if (Q.bed) { const b = Number(e.yotoqxona) || 0; out.push(b >= Number(Q.bed) ? 0 : 1); }
-  // narxi yo'q (so'rov bo'yicha) dacha narx bo'yicha chiqarib tashlanmaydi
+  // narxi yo'q (kelishuv asosida) dacha narx bo'yicha chiqarib tashlanmaydi
   if (Q.price && !noPrice(e)) out.push(inPrice(somNarx(e), Q.price) ? 0 : 1);
   return out.reduce((x, y) => x + y, 0);
 }

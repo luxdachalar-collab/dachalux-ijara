@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "28"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "29"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -79,7 +79,7 @@ function narxLines(e: any, ru = false): string[] {
   if (e.narx_ish_kuni != null) L.push(`${ru ? "Будни" : "Ish kuni"}: ${money(e.narx_ish_kuni, e.valyuta, ru)}`);
   if (e.dam_kelishuv) L.push(`${ru ? "Выходные" : "Dam olish kuni"}: ${ru ? "договорная" : "kelishuv asosida"}`);
   else if (e.narx_dam_olish != null) L.push(`${ru ? "Выходные" : "Dam olish kuni"}: ${money(e.narx_dam_olish, e.valyuta, ru)}`);
-  if (!L.length) L.push(ru ? "Цена по запросу" : "Narx so'rov bo'yicha");
+  if (!L.length) L.push(ru ? "Цена договорная" : "Narx kelishuv asosida");
   return L;
 }
 
@@ -380,7 +380,7 @@ function shareCaption(e: any, l: Lang): string {
   const L: string[] = [];
   L.push(`🏡 <b>${esc(e.nomi || (ru ? "Дача" : "Dacha"))}</b>`);
   if (e.hudud) L.push(`📍 ${esc(tr(e.hudud))}${e.manzil ? ", " + esc(e.manzil) : ""}`);
-  if (dueExpired(e)) L.push(`💰 <b>${ru ? "Цена по запросу" : "Narx so'rov bo'yicha"}</b>`);
+  if (dueExpired(e)) L.push(`💰 <b>${ru ? "Цена договорная" : "Narx kelishuv asosida"}</b>`);
   else {
     const due = dueTxt(e, ru);
     const ps = narxLines(e, ru);

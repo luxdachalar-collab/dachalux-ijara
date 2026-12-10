@@ -228,14 +228,14 @@
     const L = [];
     if (e.narx_ish_kuni) L.push(`Ish kuni narxi (Dush–Juma): ${moneyUz(e.narx_ish_kuni, e.valyuta)} / sutka`);
     if (e.narx_dam_olish) L.push(`Dam olish kuni narxi (Shanba–Yakshanba, bayram): ${moneyUz(e.narx_dam_olish, e.valyuta)} / sutka`);
-    if (!L.length) L.push("Narx: so'rov bo'yicha");
+    if (!L.length) L.push("Narx: kelishuv asosida");
     return L;
   }
   function priceLinesRu(e) {
     const L = [];
     if (e.narx_ish_kuni) L.push(`Цена в будни (Пн–Пт): ${money(e.narx_ish_kuni, e.valyuta)} / сутки`);
     if (e.narx_dam_olish) L.push(`Цена в выходные (Сб–Вс, праздники): ${money(e.narx_dam_olish, e.valyuta)} / сутки`);
-    if (!L.length) L.push("Цена: по запросу");
+    if (!L.length) L.push("Цена: договорная");
     return L;
   }
 
