@@ -1,21 +1,26 @@
 """DachaLux: dacha rasmlaridan tik YouTube Shorts video (1080x1920) yasaydi.
 
 Foydalanish (run.py chaqiradi): make_video(dacha, rasm_fayllari, chiqish.mp4)
-Tuzilishi: 1-rasm + dacha nomi va sig'imi -> qolgan rasmlar (sekin yaqinlashadi, yumshoq almashadi,
-pastida sharoitlar) -> oxirida logo va oltin tugmada telefon raqami. Musiqa yo'q (jim audio yo'li).
+Tuzilishi: 1-rasm + dacha nomi va sig'imi -> qolgan rasmlar (sekin yaqinlashadi, yumshoq almashadi)
+-> "Sharoitlar" ro'yxati (bitta sahifada) -> oxirida logo va oltin tugmada telefon raqami.
+Fon musiqasi musiqa.py da o'zimiz yasaydi (mualliflik huquqi muammosi yo'q).
+Rasm ustiga sharoit yozilmaydi: qaysi rasmda nima borligini bilmaymiz.
 """
 import math
 import os
 import subprocess
+import tempfile
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
+
+from musiqa import make_music
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT = os.path.join(ROOT, "dachalux-yordamchi", "Montserrat.ttf")
 LOGO = os.path.join(ROOT, "logo-mark.png")
 W, H, FPS = 1080, 1920, 30
 GOLD = (226, 184, 92)
-INTRO, END, XF = 3.0, 4.5, 0.5
+INTRO, END, XF, SH = 3.0, 4.5, 0.5, 4.0
 
 
 def font(sz, w="ExtraBold"):
@@ -80,7 +85,8 @@ def fit_font(d, text, size, maxw, w="ExtraBold"):
     return font(size, w)
 
 
-def make_video(dacha, files, out):
+def make_video(dacha, files, out, seg_sek=None):
+    """seg_sek: har rasm necha soniya (bo'sh bo'lsa rasm soniga qarab 2.6 s atrofida)."""
     logo = Image.open(LOGO).convert("RGBA")
     small = logo.resize((74, int(74 * logo.height / logo.width)))
     big = logo.resize((240, int(240 * logo.height / logo.width)))
@@ -89,11 +95,11 @@ def make_video(dacha, files, out):
     name = dacha.get("nomi") or "DACHA"
     cap = f"{dacha['sigim']} kishilik" if dacha.get("sigim") else ""
     phone = dacha.get("telefon") or "+998 99 777 02 22"
-    labels = [x for x in (dacha.get("sharoitlar") or []) if len(x) <= 26]
+    sharoit = [x for x in (dacha.get("sharoitlar") or []) if len(x) <= 24][:14]
     intro = INTRO if n > 1 else 8.0
     seg = 2.6
     if n > 1:
-        seg = min(5.0, max(2.6, (15 - intro - END + XF * n) / (n - 1)))
+        seg = seg_sek or min(5.0, max(2.6, (15 - intro - END + XF * n) / (n - 1)))
 
     def brand(im):
         d = ImageDraw.Draw(im)
@@ -114,15 +120,42 @@ def make_video(dacha, files, out):
     def photo_frame(i, t):
         im = shade(kb(base[i], t, zin=(i % 2 == 0)))
         d = brand(im)
-        if labels:
-            lab = labels[(i - 1) % len(labels)]
-            f = font(54, "Bold")
-            tw = d.textlength(lab, font=f)
-            d.rounded_rectangle([W / 2 - tw / 2 - 40, 1560, W / 2 + tw / 2 + 40, 1660], 50, fill=(0, 0, 0, 140), outline=GOLD, width=3)
-            d.text((W / 2, 1610), lab, font=f, fill=(255, 255, 255), anchor="mm")
         for k in range(n):
             x = W / 2 - (n - 1) * 18 + k * 36
             d.ellipse([x - 7, 1753, x + 7, 1767], fill=GOLD if k == i else (255, 255, 255, 120))
+        return im.convert("RGB")
+
+    shbg = ImageEnhance.Brightness(base[min(1, n - 1)].filter(ImageFilter.GaussianBlur(24))).enhance(0.3)
+
+    def sharoit_frame(t):
+        im = shbg.copy().convert("RGBA")
+        d = ImageDraw.Draw(im)
+        im.alpha_composite(small, (60, 110))
+        d.text((150, 148), "DACHA LUX", font=font(40), fill=GOLD, anchor="lm")
+        d.text((W / 2, 420), "SHAROITLAR", font=font(76), fill=GOLD, anchor="mm")
+        d.line([(W / 2 - 120, 480), (W / 2 + 120, 480)], fill=GOLD, width=4)
+        f = font(44, "SemiBold")
+        rows = len(sharoit)
+        two = rows > 6
+        per = (rows + 1) // 2 if two else rows
+        y0 = 620 if rows <= 8 else 580
+        gap = 100 if per <= 6 else 86
+        for idx, txt in enumerate(sharoit):
+            col, row = (idx // per, idx % per) if two else (0, idx)
+            # har bir qator ketma-ket paydo bo'ladi
+            a = max(0.0, min(1.0, (t - 0.15 * idx) / 0.35))
+            if a <= 0:
+                continue
+            x = (110 if col == 0 else 580) if two else 230
+            y = y0 + row * gap
+            ff = fit_font(d, txt, 44 if two else 52, (420 if two else 700) - 70, "SemiBold") if two else font(52, "SemiBold")
+            r = 22
+            d.ellipse([x, y - r, x + 2 * r, y + r], fill=GOLD + (int(255 * a),))
+            d.line([(x + 11, y + 1), (x + 19, y + 9), (x + 33, y - 9)], fill=(20, 20, 20, int(255 * a)), width=6)
+            d.text((x + 2 * r + 24, y), txt, font=ff, fill=(255, 255, 255, int(255 * a)), anchor="lm")
+        stext(d, (W / 2, 1600), name, fit_font(d, name, 64, W - 160), GOLD, sh=2)
+        if cap:
+            d.text((W / 2, 1680), cap, font=font(42, "Medium"), fill=(230, 230, 230), anchor="mm")
         return im.convert("RGB")
 
     endbg = ImageEnhance.Brightness(base[0].filter(ImageFilter.GaussianBlur(28))).enhance(0.35)
@@ -144,16 +177,20 @@ def make_video(dacha, files, out):
     clips = [(intro, intro_frame)]
     for i in range(1, n):
         clips.append((seg, lambda t, i=i: photo_frame(i, t / seg)))
+    if sharoit:
+        clips.append((SH, sharoit_frame))
     clips.append((END, end_frame))
     starts, s = [], 0.0
     for dur, _ in clips:
         starts.append(s)
         s += dur - XF
     total = sum(c[0] for c in clips) - XF * (len(clips) - 1)
+    wav = os.path.join(tempfile.mkdtemp(), "musiqa.wav")
+    make_music(total, wav)
     ff = subprocess.Popen(
         ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-         "-f", "lavfi", "-t", f"{total:.2f}", "-i", "anullsrc=r=44100:cl=stereo",
-         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "medium", "-crf", "20", "-c:a", "aac", "-shortest",
+         "-i", wav,
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "medium", "-crf", "20", "-c:a", "aac", "-b:a", "160k", "-shortest",
          "-movflags", "+faststart", out],
         stdin=subprocess.PIPE)
     for fi in range(int(total * FPS)):
