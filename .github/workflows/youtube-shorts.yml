@@ -1,0 +1,41 @@
+name: YouTube Shorts
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # bot faqat shu repozitoriydan kelgan so'rovni tan oladi (OIDC)
+
+concurrency:
+  group: youtube-shorts
+  cancel-in-progress: false
+
+jobs:
+  shorts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Navbatni tekshirish
+        id: q
+        run: |
+          T=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=dachalux-bot" | python3 -c "import sys,json; print(json.load(sys.stdin)['value'])")
+          n=$(curl -s -H "x-gh-oidc: $T" "https://xmuatfimdtuhpaitnwnt.supabase.co/functions/v1/dachalux-bot?ytnavbat" | python3 -c "import sys,json; print(len(json.load(sys.stdin).get('items',[])))" || echo 0)
+          echo "Navbatda: $n"
+          echo "n=$n" >> "$GITHUB_OUTPUT"
+      - name: ffmpeg va Pillow
+        if: steps.q.outputs.n != '0'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q "pillow>=10"
+      - name: Video yasash va YouTube'ga yuklash
+        if: steps.q.outputs.n != '0'
+        env:
+          YT_CLIENT_ID: 996782646248-ibld5tvvilcg1v6i1jclp9snr5hokjcp.apps.googleusercontent.com
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_OCHIQ: ${{ vars.YT_OCHIQ }}
+        run: python3 youtube/run.py

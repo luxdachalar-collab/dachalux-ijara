@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "31"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "32"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -778,6 +778,73 @@ async function jadvalIshla() {
     if (q[0]) await postNow(q[0].id, [], [acc]);
   }
 }
+// ---------- YouTube Shorts ----------
+// "Qayerga joylansin" → "YouTube" belgilansa, GitHub Actions (.github/workflows/youtube-shorts.yml) har 10 daqiqada
+// ?ytnavbat dan navbatni oladi, rasmlardan tik video yasaydi, YouTube'ga yuklaydi va ?yttayyor ga natijani yuboradi.
+// joylangan.yt = { video_id, url }, tarix.yt = vaqt, yt_qayta = qayta qo'yish so'ralgan, yt_xato = urinishlar soni.
+const YT = "YouTube";
+const ytPending = (e: any) => (e.platformalar || []).includes(YT) && (!(e.joylangan?.tarix?.yt || e.joylangan?.yt) || !!e.joylangan?.yt_qayta) &&
+  (e.rasmlar || []).length > 0 && (e.joylangan?.yt_xato || 0) < 3;
+// Kirish: faqat shu repozitoriydagi GitHub Actions (OIDC token: GitHub imzolagan JWT). Umumiy maxfiy kalit kerak emas.
+const GH_ISS = "https://token.actions.githubusercontent.com";
+const GH_REPO = "luxdachalar-collab/dachalux-ijara";
+let ghJwks: { t: number; keys: any[] } | null = null;
+const b64u = (x: string) => Uint8Array.from(atob(x.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((x.length + 3) % 4)), (c) => c.charCodeAt(0));
+async function ytKeyOk(req: Request): Promise<boolean> {
+  try {
+    const tok = req.headers.get("x-gh-oidc") || "";
+    const [h, p, sig] = tok.split(".");
+    if (!h || !p || !sig) return false;
+    const hd = JSON.parse(new TextDecoder().decode(b64u(h)));
+    const cl = JSON.parse(new TextDecoder().decode(b64u(p)));
+    if (hd.alg !== "RS256" || cl.iss !== GH_ISS || cl.aud !== "dachalux-bot" || cl.repository !== GH_REPO) return false;
+    const now = Date.now() / 1000;
+    if (!(cl.exp > now && (cl.nbf ?? 0) <= now + 60)) return false;
+    if (!ghJwks || Date.now() - ghJwks.t > 3600e3 || !ghJwks.keys.some((k) => k.kid === hd.kid)) {
+      const j = await (await fetch(GH_ISS + "/.well-known/jwks")).json();
+      ghJwks = { t: Date.now(), keys: j.keys || [] };
+    }
+    const jwk = ghJwks.keys.find((k) => k.kid === hd.kid);
+    if (!jwk) return false;
+    const key = await crypto.subtle.importKey("jwk", { kty: "RSA", n: jwk.n, e: jwk.e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64u(sig), new TextEncoder().encode(h + "." + p));
+  } catch (_) { return false; }
+}
+function ytTitle(e: any): string {
+  const nom = String(e.nomi || "Dacha").replace(/^dacha\s*[-–—:]?\s*/i, "").trim().toUpperCase() || "DACHA";
+  const t = `${nom} — dacha ijarasi${e.hudud ? ", " + e.hudud : ""}${e.sigim ? " | " + e.sigim + " kishi" : ""} #shorts`;
+  return t.replace(/[<>]/g, "").slice(0, 100);
+}
+async function ytQueue() {
+  const { data } = await db.from(TABLE).select("*").eq("holat", "faol").order("id", { ascending: true });
+  return (data || []).filter(ytPending).slice(0, 3).map((e: any) => ({
+    id: e.id,
+    nomi: String(e.nomi || "Dacha").replace(/^dacha\s*[-–—:]?\s*/i, "").trim().toUpperCase() || "DACHA",
+    sigim: e.sigim || null,
+    hudud: e.hudud || null,
+    telefon: ph(e.telefon || "+998997770222").replace(/[()]/g, " ").replace(/-/g, " ").replace(/\s+/g, " ").trim(),
+    sharoitlar: (e.sharoitlar || []).filter((t: string) => !BASE_TAGS.includes(t)),
+    rasmlar: (e.rasmlar || []).slice(0, 10),
+    title: ytTitle(e),
+    description: socialCaption(e, "fb").replace(/[<>]/g, "").slice(0, 4900),
+  }));
+}
+async function ytDone(b: any) {
+  const id = Number(b.id);
+  const { data: e } = await db.from(TABLE).select("nomi").eq("id", id).maybeSingle();
+  if (!e) return;
+  if (b.video_id) {
+    const url = "https://youtube.com/shorts/" + String(b.video_id).replace(/[^\w-]/g, "");
+    await updJoy(id, (j) => { j.yt = { video_id: String(b.video_id), url }; j.tarix.yt = new Date().toISOString(); delete j.yt_qayta; delete j.yt_xato; });
+    await notifyAdmins(`▶️ <b>Dacha #${id}${e.nomi ? " " + esc(e.nomi) : ""}</b>\nYouTube Shorts'ga yuklandi: ${url}` +
+      (b.private ? "\n(Google tekshiruvi tugaguncha video yopiq turadi)" : "")).catch(() => {});
+  } else {
+    let n = 0;
+    await updJoy(id, (j) => { j.yt_xato = n = (j.yt_xato || 0) + 1; j.oxirgi_xato = ("YouTube: " + String(b.xato || "xato")).slice(0, 300); });
+    if (n >= 3) await notifyAdmins(`⚠️ Dacha #${id}: YouTube'ga yuklab bo'lmadi (3 marta)\n${esc(String(b.xato || "").slice(0, 300))}`).catch(() => {});
+  }
+}
+
 async function cronKey(): Promise<string | null> {
   const { data } = await db.from("bot_sozlamalar").select("qiymat").eq("kalit", "cron_key").maybeSingle();
   return data?.qiymat || null;
@@ -1176,7 +1243,10 @@ async function api(req: Request, name: string) {
     const removed = [...(old.rasmlar || []), old.muqova, old.muqova && nomliOf(old.muqova), old.kichik].filter((u: string) => u && !urls.includes(u) && u !== muqova && u !== kichik && (!muqova || u !== nomliOf(muqova)) && u.startsWith(prefix));
     if (removed.length) await db.storage.from(BUCKET).remove(removed.map((u: string) => decodeURIComponent(u.slice(prefix.length))));
     // Yangi belgilangan akkauntlar navbatga tushadi (jadval); "Qaytadan qo'yaymi? → Ha" deyilganlari qayta chiqadi (eski post ham qoladi)
-    const qayta = arr(form.get("qayta")).filter((p) => accOfPlat(p) >= 0);
+    const qaytaAll = arr(form.get("qayta"));
+    const qayta = qaytaAll.filter((p) => accOfPlat(p) >= 0);
+    if (qaytaAll.includes(YT)) await updJoy(id, (j) => { j.yt_qayta = true; delete j.yt_xato; });
+    else if (row.platformalar.includes(YT)) await updJoy(id, (j) => { delete j.yt_xato; }); // qayta saqlansa — yana urinadi
     later(postNow(id, qayta));
     return json({ ok: true, id });
   }
@@ -1261,6 +1331,15 @@ Deno.serve(async (req) => {
     // Aniq e'lon so'ralsa — jadvalni kutmasdan hamma belgilangan akkauntlarga joylanadi
     if (only) later(postNow(only, [], ALL_ACCS));
     return new Response("ok");
+  }
+  if (url.searchParams.has("ytnavbat")) {
+    if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
+    return Response.json({ items: await ytQueue() });
+  }
+  if (url.searchParams.has("yttayyor") && req.method === "POST") {
+    if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
+    await ytDone(await req.json().catch(() => ({})));
+    return Response.json({ ok: true });
   }
   if (url.searchParams.has("navbat")) {
     // Navbat holatini ko'rish (faqat sonlar va vaqtlar, Toshkent)
