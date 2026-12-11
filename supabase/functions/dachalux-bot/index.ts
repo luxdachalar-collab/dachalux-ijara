@@ -824,7 +824,7 @@ async function ytQueue() {
     hudud: e.hudud || null,
     telefon: ph(e.telefon || "+998997770222").replace(/[()]/g, " ").replace(/-/g, " ").replace(/\s+/g, " ").trim(),
     sharoitlar: (e.sharoitlar || []).filter((t: string) => !BASE_TAGS.includes(t)),
-    rasmlar: (e.rasmlar || []).slice(0, 10),
+    rasmlar: (e.rasmlar || []).slice(0, 20), // hamma rasmlar (20 tagacha), har biri 2,6 soniya
     title: ytTitle(e),
     description: socialCaption(e, "fb").replace(/[<>]/g, "").slice(0, 4900),
   }));
