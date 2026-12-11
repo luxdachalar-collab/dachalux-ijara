@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "31"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "32"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -305,9 +305,16 @@ const PAGES = [
   { plat: "dacha_lux", nom: "Dacha Lux Ijara", ig: "dacha_lux", page: "1542893275569684" },
   { plat: "dacha.lux", nom: "Dachalux", ig: "dacha.lux", page: "122388364188950" },
 ];
-// Vaqt bo'yicha (jadval) avto-post O'CHIQ (foydalanuvchi so'rovi, 2026-12-10).
-// E'lon faqat Mini App'da saqlanganda, belgilangan akkauntlarga darhol chiqadi.
-const JADVAL_ON = false;
+// Vaqt bo'yicha (jadval) avto-post YONIQ (foydalanuvchi so'rovi, 2026-12-11).
+// Saqlangan e'lon navbatga tushadi; har bir vaqtda shu profilga navbatdagi 1 ta e'lon chiqadi
+// (Instagram + unga ulangan Facebook sahifasi). Vaqtlar Toshkent bo'yicha; 0 = yarim tun (kun oxiri).
+// Ikki to'plam har kuni almashadi: 1-kun (2026-12-12) dacha.lux = A, dacha_lux = B; 2-kun aksincha va h.k.
+const JADVAL_ON = true;
+const JADVAL_A = [8, 13, 18, 21];
+const JADVAL_B = [11, 15, 17, 0];
+const JADVAL_BOSH = Date.UTC(2026, 11, 12); // 1-kun (Toshkent sanasi)
+const TASH = 5 * 3600 * 1000; // Toshkent = UTC+5
+const SLOT_KECH = 60 * 60 * 1000; // vaqtidan 1 soatgacha kechiksa ham chiqadi, undan ko'p bo'lsa o'tkazib yuboriladi
 const metaUserTok = () => (Deno.env.get("META_USER_TOKEN") ?? "").trim().split(/\s+/)[0] || null;
 async function pageTokFor(page: string): Promise<string | null> {
   const key = "fb_page_token_" + page;
@@ -662,13 +669,15 @@ async function publishOne(e: any, p: string, acc: number): Promise<string> {
 
 // E'lon saqlanganda: belgilangan akkauntlarga darhol joylaydi (hammasi parallel).
 // qayta — "Qaytadan qo'yaymi? → Ha" deyilgan akkauntlar (eski post ham qoladi)
-async function postNow(id: number, qayta: string[] = []) {
+async function postNow(id: number, qayta: string[] = [], only?: number[]) {
   const { data: e } = await db.from(TABLE).select("*").eq("id", id).maybeSingle();
   if (!e || e.holat !== "faol" || locked(e.joylangan)) return;
   const jobs: [string, number][] = [];
   PAGES.forEach((pg, acc) => {
     if (!(e.platformalar || []).includes(pg.plat)) return;
-    for (const p of qayta.includes(pg.plat) ? NETS : pending(e, acc)) jobs.push([p, acc]);
+    if (qayta.includes(pg.plat)) { for (const p of NETS) jobs.push([p, acc]); return; }
+    if (JADVAL_ON && !(only && only.includes(acc))) return; // jadval: navbatda kutadi
+    for (const p of pending(e, acc)) jobs.push([p, acc]);
   });
   if (!jobs.length) return;
   await updJoy(id, (j) => { j.lock = new Date().toISOString(); }); // ikki marta chiqib ketmasligi uchun
@@ -724,10 +733,50 @@ async function removeFrom(id: number, accs: number[], tozala = false) {
 }
 const ALL_ACCS = PAGES.map((_, i) => i);
 
-// Hali chiqmagan e'lonlar (faqat ko'rish uchun: ?navbat). Vaqt bo'yicha avto-post o'chiq (JADVAL_ON).
-async function queueList() {
+// Hali chiqmagan e'lonlar (navbat). accs — qaysi akkauntlar uchun (standart: hammasi)
+async function queueList(accs: number[] = ALL_ACCS) {
   const { data } = await db.from(TABLE).select("id,nomi,turi,platformalar,joylangan").eq("holat", "faol").order("id", { ascending: true });
-  return (data || []).filter((e: any) => ALL_ACCS.some((a) => pending(e, a).length) && !locked(e.joylangan));
+  return (data || []).filter((e: any) => accs.some((a) => pending(e, a).length) && !locked(e.joylangan) && (e.joylangan?.xato || 0) < 3);
+}
+
+// ---------- Jadval: qaysi kun qaysi vaqtlar ----------
+// Toshkent kun raqami (1-kun = 0). Juft kun: dacha.lux = A, dacha_lux = B; toq kun: aksincha
+function jadvalSoatlar(acc: number, kun: number): number[] {
+  const juft = ((kun % 2) + 2) % 2 === 0;
+  const daLux = PAGES[acc].plat === "dacha.lux";
+  return daLux === juft ? JADVAL_A : JADVAL_B;
+}
+// Shu kunning vaqtlari (UTC ms). 0 soat = shu kunning oxiri (keyingi sana 00:00)
+function kunSlotlari(acc: number, kun: number): number[] {
+  const bosh = JADVAL_BOSH + kun * 86400000 - TASH; // Toshkent 00:00 (UTC)
+  return jadvalSoatlar(acc, kun).map((h) => bosh + (h === 0 ? 24 : h) * 3600000).sort((a, b) => a - b);
+}
+const tashKun = (t: number) => Math.floor((t + TASH - JADVAL_BOSH) / 86400000);
+// Oxirgi kelgan vaqt (t dan oldin yoki teng)
+function oxirgiSlot(acc: number, t: number): number | null {
+  const k = tashKun(t);
+  const all = [...kunSlotlari(acc, k - 1), ...kunSlotlari(acc, k)].filter((x) => x <= t);
+  return all.length ? Math.max(...all) : null;
+}
+function keyingiSlot(acc: number, t: number): number {
+  const k = tashKun(t);
+  return [...kunSlotlari(acc, k - 1), ...kunSlotlari(acc, k), ...kunSlotlari(acc, k + 1)].filter((x) => x > t).sort((a, b) => a - b)[0];
+}
+const tashVaqt = (t: number) => new Date(t + TASH).toISOString().slice(0, 16).replace("T", " ");
+
+// ?ping (har 5 daqiqa) chaqiradi: vaqti kelgan profilga navbatdagi 1 ta e'lon
+async function jadvalIshla() {
+  if (!JADVAL_ON) return;
+  const now = Date.now();
+  for (const acc of ALL_ACCS) {
+    const slot = oxirgiSlot(acc, now);
+    if (slot == null || now - slot > SLOT_KECH) continue;
+    const kalit = "jadval_oxirgi_" + PAGES[acc].plat;
+    if (Number(await getSet(kalit) || 0) >= slot) continue;
+    await setSet(kalit, String(slot)); // avval belgilaymiz — ikki marta chiqmasligi uchun
+    const q = await queueList([acc]);
+    if (q[0]) await postNow(q[0].id, [], [acc]);
+  }
 }
 // ---------- YouTube Shorts ----------
 // "Qayerga joylansin" → "YouTube" belgilansa, GitHub Actions (.github/workflows/youtube-shorts.yml) har 10 daqiqada
@@ -1183,7 +1232,7 @@ async function api(req: Request, name: string) {
       row.id = free;
       const { data, error } = await db.from(TABLE).insert(row).select("id").single();
       if (error) return json({ error: error.message }, 500);
-      later(postNow(data.id)); // belgilangan akkauntlarga darhol chiqadi
+      later(postNow(data.id)); // jadval yoniq bo'lsa navbatga tushadi (jadval bo'yicha chiqadi)
       return json({ ok: true, id: data.id });
     }
     const id = Number(form.get("id"));
@@ -1193,7 +1242,7 @@ async function api(req: Request, name: string) {
     if (error) return json({ error: error.message }, 500);
     const removed = [...(old.rasmlar || []), old.muqova, old.muqova && nomliOf(old.muqova), old.kichik].filter((u: string) => u && !urls.includes(u) && u !== muqova && u !== kichik && (!muqova || u !== nomliOf(muqova)) && u.startsWith(prefix));
     if (removed.length) await db.storage.from(BUCKET).remove(removed.map((u: string) => decodeURIComponent(u.slice(prefix.length))));
-    // Yangi belgilangan akkauntlarga darhol chiqadi; "Qaytadan qo'yaymi? → Ha" deyilganlari qayta chiqadi (eski post ham qoladi)
+    // Yangi belgilangan akkauntlar navbatga tushadi (jadval); "Qaytadan qo'yaymi? → Ha" deyilganlari qayta chiqadi (eski post ham qoladi)
     const qaytaAll = arr(form.get("qayta"));
     const qayta = qaytaAll.filter((p) => accOfPlat(p) >= 0);
     if (qaytaAll.includes(YT)) await updJoy(id, (j) => { j.yt_qayta = true; delete j.yt_xato; });
@@ -1259,6 +1308,7 @@ Deno.serve(async (req) => {
   if (url.searchParams.has("ping")) {
     later(syncSheet());
     later(listBody(true));
+    later(jadvalIshla().catch((e) => console.error("jadval", e)));
     return new Response("pong", { headers: CORS });
   }
 
@@ -1278,8 +1328,8 @@ Deno.serve(async (req) => {
     const key = await cronKey();
     if (!key || req.headers.get("x-cron-key") !== key) return new Response("forbidden", { status: 403 });
     const only = Number(url.searchParams.get("id")) || undefined;
-    // Vaqt bo'yicha avto-post o'chiq (JADVAL_ON=false): faqat aniq e'lon so'ralsa joylanadi
-    if (only) later(postNow(only));
+    // Aniq e'lon so'ralsa — jadvalni kutmasdan hamma belgilangan akkauntlarga joylanadi
+    if (only) later(postNow(only, [], ALL_ACCS));
     return new Response("ok");
   }
   if (url.searchParams.has("ytnavbat")) {
@@ -1292,9 +1342,22 @@ Deno.serve(async (req) => {
     return Response.json({ ok: true });
   }
   if (url.searchParams.has("navbat")) {
-    // Navbat holatini ko'rish (faqat sonlar)
-    const q = await queueList();
-    return Response.json({ navbatda: q.length, keyingi: q[0] ? { id: q[0].id, nomi: q[0].nomi || q[0].turi } : null });
+    // Navbat holatini ko'rish (faqat sonlar va vaqtlar, Toshkent)
+    const now = Date.now();
+    const profillar: any[] = [];
+    for (const acc of ALL_ACCS) {
+      const q = await queueList([acc]);
+      const k = tashKun(now);
+      profillar.push({
+        profil: PAGES[acc].plat,
+        navbatda: q.length,
+        keyingi_elon: q[0] ? { id: q[0].id, nomi: q[0].nomi || q[0].turi } : null,
+        keyingi_vaqt: JADVAL_ON ? tashVaqt(keyingiSlot(acc, now)) : null,
+        bugun: jadvalSoatlar(acc, k).map((h) => String(h).padStart(2, "0") + ":00"),
+        ertaga: jadvalSoatlar(acc, k + 1).map((h) => String(h).padStart(2, "0") + ":00"),
+      });
+    }
+    return Response.json({ jadval: JADVAL_ON, hozir: tashVaqt(now), profillar });
   }
 
   if (req.method === "GET") {
