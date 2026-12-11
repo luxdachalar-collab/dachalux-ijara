@@ -3,7 +3,9 @@
 Foydalanish (run.py chaqiradi): make_video(dacha, rasm_fayllari, chiqish.mp4)
 Tuzilishi: 1-rasm + dacha nomi va sig'imi -> qolgan rasmlar (sekin yaqinlashadi, yumshoq almashadi)
 -> "Sharoitlar" ro'yxati (bitta sahifada) -> oxirida logo va oltin tugmada telefon raqami.
-Fon musiqasi musiqa.py da o'zimiz yasaydi (mualliflik huquqi muammosi yo'q).
+Fon musiqasi: YouTube Fonotekasidan "muallifni ko'rsatish shart emas" turidagi 6 ta kuy (youtube/musiqa/*.enc,
+shifrlangan, chunki faylni alohida tarqatish mumkin emas; kalit GitHub Secrets YT_MUSIQA_KEY). Har dachaga id bo'yicha
+navbat bilan bittasi tushadi. Kalit bo'lmasa — musiqa.py dagi o'zimiz yasagan kuy.
 Rasm ustiga sharoit yozilmaydi: qaysi rasmda nima borligini bilmaymiz.
 """
 import math
@@ -83,6 +85,25 @@ def fit_font(d, text, size, maxw, w="ExtraBold"):
     while size > 40 and d.textlength(text, font=font(size, w)) > maxw:
         size -= 4
     return font(size, w)
+
+
+MUS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "musiqa")
+
+
+def pick_music(dacha, seconds, td):
+    """Fonoteka kuyi (id bo'yicha navbat) yoki o'zimiz yasagan kuy. WAV/MP3 yo'lini qaytaradi."""
+    key = os.environ.get("YT_MUSIQA_KEY", "").strip()
+    tracks = sorted(f for f in os.listdir(MUS_DIR) if f.endswith(".mp3.enc")) if os.path.isdir(MUS_DIR) else []
+    if key and tracks:
+        f = tracks[int(dacha.get("id") or 0) % len(tracks)]
+        out = os.path.join(td, "musiqa.mp3")
+        r = subprocess.run(["openssl", "enc", "-d", "-aes-256-cbc", "-pbkdf2", "-in", os.path.join(MUS_DIR, f), "-out", out, "-pass", "env:YT_MUSIQA_KEY"])
+        if r.returncode == 0:
+            print(f"  musiqa: {f[:-8]}")
+            return out
+    out = os.path.join(td, "musiqa.wav")
+    make_music(seconds, out)
+    return out
 
 
 def make_video(dacha, files, out, seg_sek=None):
@@ -185,12 +206,12 @@ def make_video(dacha, files, out, seg_sek=None):
         starts.append(s)
         s += dur - XF
     total = sum(c[0] for c in clips) - XF * (len(clips) - 1)
-    wav = os.path.join(tempfile.mkdtemp(), "musiqa.wav")
-    make_music(total, wav)
+    wav = pick_music(dacha, total, tempfile.mkdtemp())
     ff = subprocess.Popen(
         ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-         "-i", wav,
-         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "medium", "-crf", "20", "-c:a", "aac", "-b:a", "160k", "-shortest",
+         "-stream_loop", "-1", "-i", wav,
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "medium", "-crf", "20", "-af", f"afade=t=in:d=0.6,afade=t=out:st={max(0.0, total - 2.0):.2f}:d=2,volume=0.85", "-t", f"{total:.2f}",
+         "-c:a", "aac", "-b:a", "160k", "-shortest",
          "-movflags", "+faststart", out],
         stdin=subprocess.PIPE)
     for fi in range(int(total * FPS)):
