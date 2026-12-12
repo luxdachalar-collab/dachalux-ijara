@@ -540,7 +540,7 @@ async function socialPhotos(e: any): Promise<string[]> {
   const ok = nomli !== e.muqova && await fetch(nomli, { method: "HEAD" }).then((x) => x.ok).catch(() => false);
   return ok ? [nomli, ...r.slice(1)] : r;
 }
-const FB_MAX = 20, IG_MAX = 20; // Instagram: 20 tagacha (2026-12-09 ikkala akkauntda sinovda tasdiqlandi); xato bersa 10 ta bilan qayta urinadi
+const FB_MAX = 20, IG_MAX = 20; // Instagram karuselida 20 tagacha (2026-12-09 ikkala akkauntda sinovda tasdiqlandi); xato bergan rasm qayta yaratiladi
 // acc — PAGES dagi tartib raqami (0: Dacha Lux Ijara + dacha_lux, 1: Dachalux + dacha.lux)
 async function fbPublish(e: any, tok: string, page: string) {
   const photos: string[] = (await socialPhotos(e)).slice(0, FB_MAX);
@@ -550,49 +550,113 @@ async function fbPublish(e: any, tok: string, page: string) {
     return { post_id: d.post_id || d.id };
   }
   // Rasmlar parallel yuklanadi (tartib saqlanadi) — server vaqt chegarasiga sig'ishi uchun
-  const ids: string[] = await Promise.all(photos.map((url) =>
-    graph("POST", `/${page}/photos`, { url, published: "false", access_token: tok }).then((d) => d.id)));
+  // Har bir rasm xato bersa qayta yuklanadi (bir vaqtda 6 tadan) — rasm tushib qolmasligi uchun
+  const until = Date.now() + IG_VAQT;
+  const res = await poolMap(photos, 6, (url) => igRetry(async () =>
+    (await graph("POST", `/${page}/photos`, { url, published: "false", access_token: tok })).id as string, until));
+  const bad = res.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
+  if (bad) throw bad.reason;
+  const ids = res.map((r) => (r as PromiseFulfilledResult<string>).value);
   const d = await graph("POST", `/${page}/feed`, {
     message, attached_media: ids.map((id) => ({ media_fbid: id })), access_token: tok,
   });
   return { post_id: d.id };
 }
 
-async function igWait(id: string, tok: string) {
-  for (let i = 0; i < 20; i++) {
+async function igWait(id: string, tok: string, tries = 20) {
+  for (let i = 0; i < tries; i++) {
     const d = await graph("GET", `/${id}`, { fields: "status_code", access_token: tok });
-    if (d.status_code === "FINISHED") return;
+    if (d.status_code === "FINISHED" || d.status_code === "PUBLISHED") return d.status_code;
     if (d.status_code === "ERROR" || d.status_code === "EXPIRED") throw new Error("Instagram rasmni qabul qilmadi (" + d.status_code + ")");
     await sleep(1500);
   }
   throw new Error("Instagram javob bermadi");
 }
 
-async function igPublish(e: any, tok: string, igId: string) {
-  try {
-    return await igPublishN(e, tok, igId, IG_MAX);
-  } catch (err) {
-    if ((e.rasmlar || []).length <= 10) throw err;
-    const r = await igPublishN(e, tok, igId, 10); // Instagram 10 tadan ko'pini qabul qilmasa
-    await notifyAdmins(`⚠️ Dacha #${e.id}: Instagram ${Math.min((e.rasmlar || []).length, IG_MAX)} ta rasmni qabul qilmadi, 10 ta rasm bilan chiqdi.\nInstagram javobi: ${esc(String((err as Error)?.message || err))}`).catch(() => {});
-    return r;
+// Instagram ba'zan bitta rasmda vaqtincha xato beradi ("Не удалось создать медиафайл, попробуйте повторить попытку",
+// kod 2207032 — "qaytadan yarating"). Shuning uchun har bir rasm alohida, bir necha marta qayta yaratiladi;
+// bir vaqtda ko'pi bilan IG_PAR ta rasm yuboriladi (18–20 tasini birdan yuborsak Instagram ulgurmay qoladi).
+// Rasm soni va hajmi cheklanmaydi: hammasi chiqishi uchun urinadi. Faqat butun ish server vaqtiga (IG_VAQT) sig'ishi kerak.
+const IG_PAR = 4, IG_URINISH = 5, IG_VAQT = 120 * 1000;
+async function igRetry<T>(fn: (n: number) => Promise<T>, until: number, n = IG_URINISH): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < n; i++) {
+    try { return await fn(i); } catch (err) {
+      last = err;
+      const pause = 2000 * (i + 1);
+      if (i === n - 1 || Date.now() + pause > until) break;
+      await sleep(pause);
+    }
   }
+  throw last;
 }
-async function igPublishN(e: any, tok: string, igId: string, max: number) {
-  const photos: string[] = (await socialPhotos(e)).slice(0, max);
+// Bitta karusel bo'lagi: yaratish + tayyor bo'lishini kutish; xato bo'lsa butunlay qaytadan yaratiladi.
+// 3-urinishdan boshlab manzilga ?r=N qo'shiladi — Instagram rasmni yangidan yuklab oladi (rasmning o'zi o'zgarmaydi).
+function igChild(url: string, tok: string, igId: string, until: number): Promise<string> {
+  return igRetry(async (n) => {
+    const u = n >= 2 ? url + (url.includes("?") ? "&" : "?") + "r=" + n : url;
+    const id = (await graph("POST", `/${igId}/media`, { image_url: u, is_carousel_item: "true", access_token: tok })).id;
+    await igWait(id, tok, 15);
+    return id as string;
+  }, until);
+}
+async function poolMap<T, R>(items: T[], par: number, fn: (x: T, i: number) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
+  const out: PromiseSettledResult<R>[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(par, items.length) }, async () => {
+    while (next < items.length) {
+      const i = next++;
+      try { out[i] = { status: "fulfilled", value: await fn(items[i], i) }; } catch (reason) { out[i] = { status: "rejected", reason }; }
+    }
+  }));
+  return out;
+}
+
+async function igPublish(e: any, tok: string, igId: string) {
+  const until = Date.now() + IG_VAQT;
+  const photos: string[] = (await socialPhotos(e)).slice(0, IG_MAX);
   const caption = socialCaption(e, "ig");
   let creation: string;
+  let tushdi: number[] = [];
   if (photos.length === 1) {
-    creation = (await graph("POST", `/${igId}/media`, { image_url: photos[0], caption, access_token: tok })).id;
+    creation = await igRetry(async () => {
+      const id = (await graph("POST", `/${igId}/media`, { image_url: photos[0], caption, access_token: tok })).id;
+      await igWait(id, tok);
+      return id as string;
+    }, until);
   } else {
-    // Karusel bo'laklari parallel yaratiladi va parallel kutiladi (tartib saqlanadi)
-    const kids: string[] = await Promise.all(photos.map((url) =>
-      graph("POST", `/${igId}/media`, { image_url: url, is_carousel_item: "true", access_token: tok }).then((d) => d.id)));
-    await Promise.all(kids.map((k) => igWait(k, tok)));
-    creation = (await graph("POST", `/${igId}/media`, { media_type: "CAROUSEL", children: kids.join(","), caption, access_token: tok })).id;
+    // Bo'laklar navbat bilan (IG_PAR tadan) yaratiladi, tartib saqlanadi
+    const res = await poolMap(photos, IG_PAR, (u) => igChild(u, tok, igId, until));
+    // Qaytadan urinib ham o'tmagan rasm bo'lsa — yana bir marta (vaqt qolgan bo'lsa)
+    for (let i = 0; i < res.length; i++) {
+      if (res[i].status === "rejected" && Date.now() + 20000 < until) {
+        try { res[i] = { status: "fulfilled", value: await igChild(photos[i], tok, igId, until) }; } catch (_) { /* */ }
+      }
+    }
+    const kids = res.flatMap((r) => r.status === "fulfilled" ? [r.value] : []);
+    tushdi = res.flatMap((r, i) => r.status === "rejected" ? [i + 1] : []);
+    if (kids.length < 2) throw (res.find((r) => r.status === "rejected") as PromiseRejectedResult)?.reason ?? new Error("Instagram rasmlarni qabul qilmadi");
+    creation = await igRetry(async () => {
+      const id = (await graph("POST", `/${igId}/media`, { media_type: "CAROUSEL", children: kids.join(","), caption, access_token: tok })).id;
+      await igWait(id, tok);
+      return id as string;
+    }, until, 3);
+    if (tushdi.length) {
+      const sabab = String(((res.find((r) => r.status === "rejected") as PromiseRejectedResult)?.reason as Error)?.message || "");
+      await notifyAdmins(`⚠️ Dacha #${e.id}: Instagram ${photos.length} ta rasmdan ${tushdi.join(", ")}-rasm(lar)ni bir necha urinishda ham qabul qilmadi, qolgan ${kids.length} tasi bilan chiqdi.\nInstagram javobi: ${esc(sabab)}`).catch(() => {});
+    }
   }
-  await igWait(creation, tok);
-  const pub = await graph("POST", `/${igId}/media_publish`, { creation_id: creation, access_token: tok });
+  // Joylash: xato bo'lsa qayta uriniladi, lekin avval tekshiriladi — chiqib bo'lgan bo'lsa ikkinchi marta chiqarilmaydi
+  const pub = await igRetry(async (n) => {
+    if (n > 0) {
+      const st = await graph("GET", `/${creation}`, { fields: "status_code", access_token: tok }).catch(() => ({}));
+      if (st.status_code === "PUBLISHED") {
+        const last = await graph("GET", `/${igId}/media`, { fields: "id", limit: "1", access_token: tok });
+        if (last.data?.[0]?.id) return { id: last.data[0].id };
+      }
+    }
+    return await graph("POST", `/${igId}/media_publish`, { creation_id: creation, access_token: tok });
+  }, Date.now() + 40000, 3);
   let permalink = "";
   try { permalink = (await graph("GET", `/${pub.id}`, { fields: "permalink", access_token: tok })).permalink || ""; } catch (_) { /* */ }
   return { media_id: pub.id, permalink };
