@@ -879,6 +879,65 @@ function ytTitle(e: any): string {
   const t = `${nom} — dacha ijarasi${e.hudud ? ", " + e.hudud : ""}${e.sigim ? " | " + e.sigim + " kishi" : ""} #shorts`;
   return t.replace(/[<>]/g, "").slice(0, 100);
 }
+// Video fon musiqasi: Supabase Storage'dagi yopiq "musiqa" papkasi (Pixabay kuylari, admin o'zi yuklaydi).
+// Fayllar ochiq emas: GitHub'ga faqat 1 soatlik vaqtinchalik havola beriladi.
+async function ytMusiqa(): Promise<string[]> {
+  try {
+    const { data: b } = await db.storage.getBucket("musiqa");
+    if (!b) await db.storage.createBucket("musiqa", { public: false });
+    const { data } = await db.storage.from("musiqa").list("", { limit: 200, sortBy: { column: "name", order: "asc" } });
+    const names = (data || []).map((f: any) => f.name).filter((n: string) => /\.(mp3|m4a|wav)$/i.test(n));
+    if (!names.length) return [];
+    const { data: su } = await db.storage.from("musiqa").createSignedUrls(names, 3600);
+    return (su || []).map((x: any) => x.signedUrl).filter(Boolean);
+  } catch (_) {
+    return [];
+  }
+}
+
+// Kuylarni "musiqa" papkasiga ko'chirish: fayllar repoda faqat bot ochiq kaliti bilan shifrlangan holda turadi
+// (RSA-OAEP + AES-GCM), ochiq ko'rinishda hech qayerda tarqalmaydi. Yopiq kalit faqat bot_sozlamalar'da.
+// ?ytpub — ochiq kalit (JWK). ?ytimport=<commit> — o'sha commitdagi musiqa-import/ fayllarini ochib, papkaga yozadi.
+async function ytPrivKey(): Promise<CryptoKey> {
+  const alg = { name: "RSA-OAEP", hash: "SHA-256" };
+  let jwk = await getSet("yt_musiqa_priv");
+  if (!jwk) {
+    const kp = await crypto.subtle.generateKey({ ...alg, modulusLength: 3072, publicExponent: new Uint8Array([1, 0, 1]) }, true, ["encrypt", "decrypt"]) as CryptoKeyPair;
+    jwk = JSON.stringify(await crypto.subtle.exportKey("jwk", kp.privateKey));
+    await setSet("yt_musiqa_priv", jwk);
+  }
+  return crypto.subtle.importKey("jwk", JSON.parse(jwk), alg, true, ["decrypt"]);
+}
+async function ytPub(): Promise<JsonWebKey> {
+  const j = await crypto.subtle.exportKey("jwk", await ytPrivKey());
+  return { kty: j.kty, n: j.n, e: j.e, alg: "RSA-OAEP-256", ext: true, key_ops: ["encrypt"] };
+}
+async function ytImport(ref: string) {
+  if (!/^[0-9a-f]{40}$/.test(ref)) return { error: "ref" };
+  const base = `https://raw.githubusercontent.com/luxdachalar-collab/dachalux-ijara/${ref}/musiqa-import/`;
+  const list = (await (await fetch(base + "list.txt")).text()).split("\n").map((x) => x.trim()).filter((x) => /^[\w.-]+\.mp3$/.test(x));
+  const pk = await ytPrivKey();
+  const { data: b } = await db.storage.getBucket("musiqa");
+  if (!b) await db.storage.createBucket("musiqa", { public: false });
+  const ok: string[] = [], bad: string[] = [];
+  for (const name of list) {
+    try {
+      const r = await fetch(base + name + ".bin");
+      const u = new Uint8Array(await r.arrayBuffer());
+      const wl = (u[0] << 8) | u[1];
+      const raw = await crypto.subtle.decrypt({ name: "RSA-OAEP" }, pk, u.slice(2, 2 + wl));
+      const ak = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+      const iv = u.slice(2 + wl, 14 + wl);
+      const mp3 = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, ak, u.slice(14 + wl));
+      const { error } = await db.storage.from("musiqa").upload(name, new Blob([mp3], { type: "audio/mpeg" }), { upsert: true, contentType: "audio/mpeg" });
+      (error ? bad : ok).push(name);
+    } catch (_) {
+      bad.push(name);
+    }
+  }
+  return { ok: ok.length, bad };
+}
+
 async function ytQueue() {
   const { data } = await db.from(TABLE).select("*").eq("holat", "faol").order("id", { ascending: true });
   return (data || []).filter(ytPending).slice(0, 3).map((e: any) => ({
@@ -888,7 +947,7 @@ async function ytQueue() {
     hudud: e.hudud || null,
     telefon: ph(e.telefon || "+998997770222").replace(/[()]/g, " ").replace(/-/g, " ").replace(/\s+/g, " ").trim(),
     sharoitlar: (e.sharoitlar || []).filter((t: string) => !BASE_TAGS.includes(t)),
-    rasmlar: (e.rasmlar || []).slice(0, 10),
+    rasmlar: (e.rasmlar || []).slice(0, 20), // hamma rasmlar (20 tagacha), har biri 2,6 soniya
     title: ytTitle(e),
     description: socialCaption(e, "fb").replace(/[<>]/g, "").slice(0, 4900),
   }));
@@ -1398,9 +1457,12 @@ Deno.serve(async (req) => {
     if (only) later(postNow(only, [], ALL_ACCS));
     return new Response("ok");
   }
+  if (url.searchParams.has("ytpub")) return Response.json(await ytPub());
+  if (url.searchParams.has("ytimport")) return Response.json(await ytImport(url.searchParams.get("ytimport") || ""));
   if (url.searchParams.has("ytnavbat")) {
     if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
-    return Response.json({ items: await ytQueue() });
+    const items = await ytQueue();
+    return Response.json({ items, musiqa: items.length ? await ytMusiqa() : [] });
   }
   if (url.searchParams.has("yttayyor") && req.method === "POST") {
     if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
