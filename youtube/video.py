@@ -3,9 +3,8 @@
 Foydalanish (run.py chaqiradi): make_video(dacha, rasm_fayllari, chiqish.mp4)
 Tuzilishi: 1-rasm + dacha nomi va sig'imi -> qolgan rasmlar (sekin yaqinlashadi, yumshoq almashadi)
 -> "Sharoitlar" ro'yxati (bitta sahifada) -> oxirida logo va oltin tugmada telefon raqami.
-Fon musiqasi: Pixabay Music (ruxsatli, bepul) dan 21 ta "luxury" kuy (youtube/musiqa/*.enc,
-shifrlangan, chunki faylni alohida tarqatish mumkin emas; kalit GitHub Secrets YT_MUSIQA_KEY). Har dachaga id bo'yicha
-navbat bilan bittasi tushadi. Kalit bo'lmasa — musiqa.py dagi o'zimiz yasagan kuy.
+Fon musiqasi: Supabase Storage'dagi yopiq "musiqa" papkasidan (Pixabay kuylari), har dachaga navbat bilan bittasi,
+eng jonli 62 soniyasi olinadi (prep_music). Papka bo'sh bo'lsa — musiqa.py dagi o'zimiz yasagan kuy.
 Rasm ustiga sharoit yozilmaydi: qaysi rasmda nima borligini bilmaymiz.
 """
 import math
@@ -87,26 +86,25 @@ def fit_font(d, text, size, maxw, w="ExtraBold"):
     return font(size, w)
 
 
-MUS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "musiqa")
-
-
-def pick_music(dacha, seconds, td):
-    """Fonoteka kuyi (id bo'yicha navbat) yoki o'zimiz yasagan kuy. WAV/MP3 yo'lini qaytaradi."""
-    key = os.environ.get("YT_MUSIQA_KEY", "").strip()
-    tracks = sorted(f for f in os.listdir(MUS_DIR) if f.endswith(".mp3.enc")) if os.path.isdir(MUS_DIR) else []
-    if key and tracks:
-        f = tracks[int(dacha.get("id") or 0) % len(tracks)]
-        out = os.path.join(td, "musiqa.mp3")
-        r = subprocess.run(["openssl", "enc", "-d", "-aes-256-cbc", "-pbkdf2", "-in", os.path.join(MUS_DIR, f), "-out", out, "-pass", "env:YT_MUSIQA_KEY"])
-        if r.returncode == 0:
-            print(f"  musiqa: {f[:-8]}")
-            return out
-    out = os.path.join(td, "musiqa.wav")
-    make_music(seconds, out)
+def prep_music(src, td, length=62):
+    """Kuyning eng jonli 62 soniyalik qismini kesib oladi. Kuy 50 soniyadan qisqa bo'lsa None."""
+    import numpy as np
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], capture_output=True).stdout
+    a = np.frombuffer(raw, np.int16).astype(np.float32)
+    sec = len(a) / 8000
+    if sec < 50:
+        return None
+    best = 0
+    if sec > length + 2:
+        e = np.array([np.sqrt(np.mean(a[i * 8000:(i + 1) * 8000] ** 2)) for i in range(int(sec))])
+        w = np.convolve(e, np.ones(length), "valid")[: max(1, int(sec - length))]
+        best = int(np.argmax(w))
+    out = os.path.join(td, "musiqa.mp3")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(best), "-t", str(length), "-i", src, "-ac", "2", "-b:a", "160k", out], check=True)
     return out
 
 
-def make_video(dacha, files, out, seg_sek=None):
+def make_video(dacha, files, out, seg_sek=None, music=None):
     """seg_sek: har rasm necha soniya (bo'sh bo'lsa rasm soniga qarab 2.6 s atrofida)."""
     logo = Image.open(LOGO).convert("RGBA")
     small = logo.resize((74, int(74 * logo.height / logo.width)))
@@ -206,7 +204,10 @@ def make_video(dacha, files, out, seg_sek=None):
         starts.append(s)
         s += dur - XF
     total = sum(c[0] for c in clips) - XF * (len(clips) - 1)
-    wav = pick_music(dacha, total, tempfile.mkdtemp())
+    wav = music
+    if not wav:  # Storage'da kuy bo'lmasa — o'zimiz yasagan kuy
+        wav = os.path.join(tempfile.mkdtemp(), "musiqa.wav")
+        make_music(total, wav)
     ff = subprocess.Popen(
         ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
          "-stream_loop", "-1", "-i", wav,

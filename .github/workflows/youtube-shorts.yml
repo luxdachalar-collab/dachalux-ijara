@@ -37,6 +37,5 @@ jobs:
           YT_CLIENT_ID: 996782646248-ibld5tvvilcg1v6i1jclp9snr5hokjcp.apps.googleusercontent.com
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          YT_MUSIQA_KEY: ${{ secrets.YT_MUSIQA_KEY }}
           YT_OCHIQ: ${{ vars.YT_OCHIQ }}
         run: python3 youtube/run.py
