@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "32"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "33"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -1151,7 +1151,9 @@ async function api(req: Request, name: string) {
     const order = arr(form.get("order"));
     const newUrls: string[] = [];
     for (const file of files.slice(0, 20)) {
-      const path = `${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.jpg`;
+      // "-t" — Mini App tiniqlashtirgan rasm (tahrirda qayta tiniqlashib ketmasligi uchun belgi)
+      const tq = /-t\.jpg$/i.test(file.name || "") ? "-t" : "";
+      const path = `${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}${tq}.jpg`;
       const { error } = await db.storage.from(BUCKET).upload(path, file, { contentType: file.type || "image/jpeg" });
       if (error) return json({ error: "Rasm yuklanmadi: " + error.message }, 500);
       newUrls.push(db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl);
