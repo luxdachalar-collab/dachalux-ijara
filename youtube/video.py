@@ -3,7 +3,7 @@
 Foydalanish (run.py chaqiradi): make_video(dacha, rasm_fayllari, chiqish.mp4)
 Tuzilishi: 1-rasm + dacha nomi va sig'imi -> qolgan rasmlar (sekin yaqinlashadi, yumshoq almashadi)
 -> "Sharoitlar" ro'yxati (bitta sahifada) -> oxirida logo va oltin tugmada telefon raqami.
-Fon musiqasi: YouTube Fonotekasidan "muallifni ko'rsatish shart emas" turidagi 6 ta kuy (youtube/musiqa/*.enc,
+Fon musiqasi: Pixabay Music (ruxsatli, bepul) dan 21 ta "luxury" kuy (youtube/musiqa/*.enc,
 shifrlangan, chunki faylni alohida tarqatish mumkin emas; kalit GitHub Secrets YT_MUSIQA_KEY). Har dachaga id bo'yicha
 navbat bilan bittasi tushadi. Kalit bo'lmasa — musiqa.py dagi o'zimiz yasagan kuy.
 Rasm ustiga sharoit yozilmaydi: qaysi rasmda nima borligini bilmaymiz.
