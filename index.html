@@ -2160,13 +2160,13 @@ function renderPhotos() {
     `<div class="p" data-pi="${i}" style="background-image:url('${esc(p.url)}')"><button type="button" data-i="${i}">✕</button>` +
     (i === 0 ? `<span class="cover">Muqova</span>` : `<button type="button" class="mv" data-mv="${i}" title="Oldinga">◀</button>`) +
     `<button type="button" class="zm" data-zm="${i}" title="Katta ko'rish">🔍</button>` +
-    `<button type="button" class="en${p.enh ? " on" : ""}${p.busy ? " busy" : ""}" data-en="${i}" title="${p.enh ? "Tiniqlashtirilgan. Bossangiz — asl rasm" : "Asl rasm. Bossangiz — tiniqlashtiriladi"}">${p.busy ? "…" : p.enh ? "✨ Tiniq" : "Asl"}</button>` +
+    `<button type="button" class="en${p.enh ? " on" : ""}${p.busy ? " busy" : ""}" data-en="${i}" title="${p.done ? "Avval tiniqlashtirilgan" : p.enh ? "Tiniqlashtirilgan. Bossangiz — asl rasm" : "Asl rasm. Bossangiz — tiniqlashtiriladi"}">${p.busy ? "…" : p.enh ? "✨ Tiniq" : "Asl"}</button>` +
     `<span class="no">${i + 1}</span></div>`).join("") +
     `<label class="add" for="file">＋</label>`;
   const pc = $("#pcount"), n = photos.length, over = n - MAX_PHOTOS;
   pc.textContent = !n ? "" : over > 0 ? `${n}/${MAX_PHOTOS} — yana ${over} tasini o'chiring` : `${n}/${MAX_PHOTOS} ta rasm`;
   pc.classList.toggle("over", over > 0);
-  const et = $("#entools"), noEnh = photos.filter((p) => !p.enh && !p.busy).length, isEnh = photos.filter((p) => p.enh).length;
+  const et = $("#entools"), noEnh = photos.filter((p) => !p.enh && !p.busy).length, isEnh = photos.filter((p) => p.enh && !p.done).length;
   et.classList.toggle("hidden", !n);
   $("#enAll").disabled = !noEnh || enBusy; $("#enAll").textContent = enBusy ? "✨ Tiniqlashtirilmoqda…" : `✨ Hammasini tiniq qilish${noEnh ? ` (${noEnh})` : ""}`;
   $("#enNone").disabled = !isEnh || enBusy;
@@ -2372,9 +2372,20 @@ async function enhancedBlobFrom(src, cors) {
   await nextFrame();
   return await toJpeg(enhanceCanvas(shrinkCanvas(img)));
 }
+// Serverdagi rasm avval tiniqlashtirilganmi? Yangi rasmlar nomi "-t.jpg" bilan tugaydi.
+// Belgidan oldingi rasmlar: 10-dekabrdan keyin yuklanganlari tiniq; 9-dekabrdagilari — dacha
+// tiniqlash ishga tushgandan keyin (9-dek 14:41 UTC) qo'shilgan bo'lsa tiniq. Ikki marta tiniqlashib ketmasligi uchun.
+function wasEnhanced(u, e) {
+  if (/-t\.jpg$/i.test(u)) return true;
+  const d = (/\/(\d{4}-\d{2}-\d{2})\//.exec(u) || [])[1];
+  if (!d) return false;
+  if (d > "2026-12-09") return true;
+  return d === "2026-12-09" && String(e?.yaratilgan || "") >= "2026-12-09T14:41";
+}
 // Rasm: tiniq ↔ asl. Yangi rasmda asl nusxa p.orig da, eski (serverdagi) rasmda p.origRemote da saqlanadi.
 async function toggleEnh(p) {
   if (!p || p.busy) return;
+  if (p.done) { alertMsg("Bu rasm avval tiniqlashtirilgan ✨ Asl nusxasi saqlanmagan. Asl rasm kerak bo'lsa, ✕ bilan o'chirib, rasmni qayta yuklang."); return; }
   if (p.enh) {
     URL.revokeObjectURL(p.url);
     if (p.origRemote) { p.remote = p.origRemote; p.url = p.origRemote; p.blob = null; }
@@ -2403,7 +2414,7 @@ $("#enAll").addEventListener("click", async () => {
   for (const p of photos.slice()) if (!p.enh) { await toggleEnh(p); }
   enBusy = false; renderPhotos(); haptic("medium");
 });
-$("#enNone").addEventListener("click", () => { photos.forEach((p) => { if (p.enh) toggleEnh(p); }); haptic(); });
+$("#enNone").addEventListener("click", () => { photos.forEach((p) => { if (p.enh && !p.done) toggleEnh(p); }); haptic(); });
 
 async function addFiles(list) {
   // Tanlash ketma-ketligi saqlanadi; ko'p tanlash mumkin, ortiqchasi ✕ bilan o'chiriladi
@@ -2566,7 +2577,7 @@ async function submitForm() {
   fd.set("initData", initData);
   let n = 0;
   const order = photos.map((p) => (p.remote ? "r:" + p.remote : "n:" + n++));
-  photos.filter((p) => !p.remote).forEach((p, i) => fd.append("photos", p.blob, `photo${i}.jpg`));
+  photos.filter((p) => !p.remote).forEach((p, i) => fd.append("photos", p.blob, `photo${i}${p.enh ? "-t" : ""}.jpg`));
   fd.set("order", JSON.stringify(order));
   if (photos[0]) { try { fd.append("kichik", await makeThumb(photos[0]), "kichik.jpg"); } catch (err) { console.warn("kichik", err); } }
   // Instagram/Facebook/OLX/Joymee uchun yozuvli muqova (botdagi rasmlar toza qoladi)
@@ -2807,7 +2818,7 @@ function startEdit(e) {
   (e.isitish || []).forEach((t) => picked.isitish.add(t));
   // Eski belgilar: "Instagram"/"Facebook" = dacha_lux juftligi
   picked.platformalar.clear(); (e.platformalar || []).forEach((t) => picked.platformalar.add(t === "Instagram" || t === "Facebook" ? "dacha_lux" : t));
-  photos = (e.rasmlar || []).map((u) => ({ remote: u, url: u }));
+  photos = (e.rasmlar || []).map((u) => (wasEnhanced(u, e) ? { remote: u, url: u, enh: true, done: true } : { remote: u, url: u }));
   renderPhotos(); renderSeg(); renderTags(); syncPool();
   openTab("new"); syncEditUi();
 }
