@@ -1,8 +1,9 @@
 """DachaLux -> TikTok (Content Posting API, Direct Post).
 
 Kirish kaliti botdan olinadi (?tttoken, GitHub OIDC bilan) — GitHub'da TikTok kaliti saqlanmaydi.
-TikTok tekshiruvi (audit) tugamaguncha video faqat egasiga ko'rinadi (SELF_ONLY).
-Tekshiruv tugagach repo Variables'da TT_OCHIQ=1 qo'yiladi -> hammaga ochiq.
+TikTok tekshiruvi (audit) tugamaguncha ochiq akkauntga to'g'ridan-to'g'ri joylab bo'lmaydi, shuning uchun
+video TikTok ilovasiga qoralama (inbox) bo'lib boradi, admin o'zi "Joylash"ni bosadi.
+Tekshiruv tugagach repo Variables'da TT_OCHIQ=1 qo'yiladi -> to'g'ridan-to'g'ri, hammaga ochiq.
 """
 import json
 import os
@@ -21,16 +22,27 @@ def _post(http, tok, path, body):
     return d.get("data") or {}
 
 
+def _put(http, up, path, size):
+    with open(path, "rb") as f:
+        st, b = http(up, f.read(), {"Content-Type": "video/mp4", "Content-Range": f"bytes 0-{size - 1}/{size}"}, "PUT", timeout=600)
+    if st not in (200, 201):
+        raise RuntimeError(f"TikTok fayl yuklash xatosi {st}: {b[:200]!r}")
+
+
 def upload(http, tok, path, caption):
-    """Videoni TikTok'ga yuklaydi. Qaytaradi: (publish_id, post_id yoki None, username, yopiqmi)."""
-    info = _post(http, tok, "/post/publish/creator_info/query/", {})
-    opts = info.get("privacy_level_options") or ["SELF_ONLY"]
-    ochiq = os.environ.get("TT_OCHIQ") == "1" and "PUBLIC_TO_EVERYONE" in opts
-    privacy = "PUBLIC_TO_EVERYONE" if ochiq else "SELF_ONLY"
+    """Videoni TikTok'ga yuklaydi. Qaytaradi: (publish_id, post_id yoki None, username, yopiqmi, qoralamami)."""
     size = os.path.getsize(path)
-    # 64 MB gacha bitta bo'lak (bizning video ~20 MB)
     if size > 64 * 1024 * 1024:
         raise RuntimeError(f"video juda katta: {size // 1048576} MB")
+    src = {"source": "FILE_UPLOAD", "video_size": size, "chunk_size": size, "total_chunk_count": 1}
+    if os.environ.get("TT_OCHIQ") != "1":
+        # Tekshiruvgacha: qoralama sifatida TikTok ilovasining "Inbox"iga
+        d = _post(http, tok, "/post/publish/inbox/video/init/", {"source_info": src})
+        _put(http, d["upload_url"], path, size)
+        return d["publish_id"], None, "", True, True
+    info = _post(http, tok, "/post/publish/creator_info/query/", {})
+    opts = info.get("privacy_level_options") or ["SELF_ONLY"]
+    privacy = "PUBLIC_TO_EVERYONE" if "PUBLIC_TO_EVERYONE" in opts else "SELF_ONLY"
     d = _post(http, tok, "/post/publish/video/init/", {
         "post_info": {
             "title": caption[:2200],
@@ -40,13 +52,10 @@ def upload(http, tok, path, caption):
             "disable_stitch": bool(info.get("stitch_disabled")),
             "video_cover_timestamp_ms": 1000,
         },
-        "source_info": {"source": "FILE_UPLOAD", "video_size": size, "chunk_size": size, "total_chunk_count": 1},
+        "source_info": src,
     })
-    pid, up = d["publish_id"], d["upload_url"]
-    with open(path, "rb") as f:
-        st, b = http(up, f.read(), {"Content-Type": "video/mp4", "Content-Range": f"bytes 0-{size - 1}/{size}"}, "PUT", timeout=600)
-    if st not in (200, 201):
-        raise RuntimeError(f"TikTok fayl yuklash xatosi {st}: {b[:200]!r}")
+    pid = d["publish_id"]
+    _put(http, d["upload_url"], path, size)
     # TikTok videoni o'zi qayta ishlaydi; 5 daqiqagacha kutamiz
     post_id = None
     for _ in range(30):
@@ -59,4 +68,4 @@ def upload(http, tok, path, caption):
             ids = s.get("publicaly_available_post_id") or []
             post_id = str(ids[0]) if ids else None
             break
-    return pid, post_id, info.get("creator_username") or "", privacy != "PUBLIC_TO_EVERYONE"
+    return pid, post_id, info.get("creator_username") or "", privacy != "PUBLIC_TO_EVERYONE", False

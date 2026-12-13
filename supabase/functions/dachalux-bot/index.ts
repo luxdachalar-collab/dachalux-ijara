@@ -943,8 +943,10 @@ async function ttDone(id: number, e: any, b: any) {
   if (b.publish_id) {
     const url = b.post_id ? "https://www.tiktok.com/@" + String(b.username || "dachalux").replace(/[^\w.]/g, "") + "/video/" + String(b.post_id).replace(/\D/g, "") : null;
     await updJoy(id, (j) => { j.tt = { publish_id: String(b.publish_id), url }; j.tarix.tt = new Date().toISOString(); delete j.tt_qayta; delete j.tt_xato; });
-    await notifyAdmins(`🎵 <b>Dacha #${id}${e.nomi ? " " + esc(e.nomi) : ""}</b>\nTikTok'ga yuklandi${url ? ": " + url : ""}` +
-      (b.private ? "\n(TikTok tekshiruvi tugaguncha video faqat sizga ko'rinadi)" : "")).catch(() => {});
+    await notifyAdmins(b.qoralama
+      ? `🎵 <b>Dacha #${id}${e.nomi ? " " + esc(e.nomi) : ""}</b>\nTikTok ilovangizga qoralama keldi. TikTok'ni oching (🔔 bildirishnoma yoki Profil → Qoralamalar), matnni qo'yib "Joylash"ni bosing.\n\nMatn:\n${esc(String(b.matn || "").slice(0, 1500))}`
+      : `🎵 <b>Dacha #${id}${e.nomi ? " " + esc(e.nomi) : ""}</b>\nTikTok'ga yuklandi${url ? ": " + url : ""}` +
+        (b.private ? "\n(Video faqat sizga ko'rinadi)" : "")).catch(() => {});
   } else {
     let n = 0;
     await updJoy(id, (j) => { j.tt_xato = n = (j.tt_xato || 0) + 1; j.oxirgi_xato = ("TikTok: " + String(b.xato || "xato")).slice(0, 300); });
