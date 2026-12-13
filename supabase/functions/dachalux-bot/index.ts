@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "34"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "35"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -333,6 +333,11 @@ const JADVAL_YT = [
 const JADVAL_TT = [
   ["11:05", "21:20"], ["12:25", "20:15"], ["11:20", "21:40"], ["12:40", "20:00"],
   ["11:35", "21:10"], ["12:15", "20:45"], ["11:50", "21:25"],
+];
+// Threads (dacha.lux): kuniga 2 ta, boshqa tarmoqlar vaqtiga to'g'ri kelmaydi (2026-12-14)
+const JADVAL_TH = [
+  ["10:10", "18:20"], ["10:20", "18:00"], ["10:30", "18:30"], ["10:35", "18:15"],
+  ["10:50", "16:40"], ["09:30", "18:10"], ["09:20", "18:40"],
 ];
 const JADVAL_BOSH = Date.UTC(2026, 11, 14); // 1-kun (Toshkent sanasi, dushanba)
 const TASH = 5 * 3600 * 1000; // Toshkent = UTC+5
@@ -835,9 +840,9 @@ function jadvalVaqtlar(acc: number, kun: number): string[] {
   return (daLux === juft ? JADVAL_3 : JADVAL_2)[haftaKuni(kun)];
 }
 // Jadval turi: 0..n = Instagram profili (PAGES), "yt" = YouTube, "tt" = TikTok
-type JTur = number | "yt" | "tt";
+type JTur = number | "yt" | "tt" | "th";
 const turVaqtlar = (tur: JTur, kun: number): string[] =>
-  tur === "yt" ? JADVAL_YT[haftaKuni(kun)] : tur === "tt" ? JADVAL_TT[haftaKuni(kun)] : jadvalVaqtlar(tur, kun);
+  tur === "yt" ? JADVAL_YT[haftaKuni(kun)] : tur === "tt" ? JADVAL_TT[haftaKuni(kun)] : tur === "th" ? JADVAL_TH[haftaKuni(kun)] : jadvalVaqtlar(tur, kun);
 // Shu kunning vaqtlari (UTC ms)
 function kunSlotlari(tur: JTur, kun: number): number[] {
   const bosh = JADVAL_BOSH + kun * 86400000 - TASH; // Toshkent 00:00 (UTC)
@@ -869,7 +874,146 @@ async function jadvalIshla() {
     const q = await queueList([acc]);
     if (q[0]) await postNow(q[0].id, [], [acc]);
   }
+  await thJadval(now);
 }
+// ---------- Threads (dacha.lux) ----------
+// "Qayerga joylansin" → "Threads" belgilansa, jadval bo'yicha (kuniga 2 ta) rasmlar (20 tagacha) + qisqa matn chiqadi.
+// Kalit: Supabase secret THREADS_TOKEN (Meta ilova → Threads → User Token Generator, 60 kunlik).
+// Bot uni o'zi yangilab turadi va yangisini bot_sozlamalar "threads_token" da saqlaydi (ekranga chiqmaydi).
+// joylangan.th = { media_id, permalink }, tarix.th, th_qayta, th_xato.
+const TH = "Threads";
+const THG = "https://graph.threads.net/v1.0";
+const TH_MAX = 20;
+async function thGraph(method: string, path: string, params: Record<string, unknown> = {}) {
+  const u = new URL(THG + path);
+  const init: RequestInit = { method };
+  if (method === "GET" || method === "DELETE") {
+    for (const [k, v] of Object.entries(params)) u.searchParams.set(k, String(v));
+  } else {
+    const f = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) f.set(k, String(v));
+    init.body = f;
+  }
+  const r = await fetch(u, init);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.error) throw new Error(String(d.error?.error_user_msg || d.error?.message || "Threads xatosi " + r.status).replace(/TH[A-Za-z0-9_-]{20,}/g, "TH…"));
+  return d;
+}
+// Amaldagi kalit: secret o'zgargan bo'lsa — yangi secret, aks holda bazadagi yangilangan kalit. 5 kunda bir yangilanadi.
+async function thTok(): Promise<string | null> {
+  const env = (Deno.env.get("THREADS_TOKEN") ?? "").trim().split(/\s+/)[0];
+  if (!env) return null;
+  const src = hex(await hmac(enc.encode("threads"), env)).slice(0, 16);
+  let tok = env, vaqt = 0;
+  const saved = await getSet("threads_token");
+  if (saved) {
+    const [s, t, v] = saved.split("|");
+    if (s === src && t) { tok = t; vaqt = Number(v) || 0; }
+  }
+  if (!vaqt) { vaqt = Date.now() - 4 * 864e5; await setSet("threads_token", [src, tok, vaqt].join("|")); } // 1 kundan keyin yangilanadi
+  if (Date.now() - vaqt > 5 * 864e5) {
+    try {
+      const u = new URL("https://graph.threads.net/refresh_access_token");
+      u.searchParams.set("grant_type", "th_refresh_token");
+      u.searchParams.set("access_token", tok);
+      const d = await (await fetch(u)).json();
+      if (d.access_token) { tok = d.access_token; await setSet("threads_token", [src, tok, Date.now()].join("|")); }
+    } catch (_) { /* eski kalit bilan davom etadi */ }
+  }
+  return tok;
+}
+// Konteyner tayyor bo'lguncha kutish
+async function thWait(id: string, tok: string) {
+  for (let i = 0; i < 30; i++) {
+    const s = await thGraph("GET", "/" + id, { fields: "status,error_message", access_token: tok }).catch(() => ({}));
+    if (s.status === "FINISHED" || s.status === "PUBLISHED") return;
+    if (s.status === "ERROR" || s.status === "EXPIRED") throw new Error("Threads: " + (s.error_message || s.status));
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+}
+// Threads matni (foydalanuvchi namunasi, 2026-12-14): qisqa, o'zbekcha + ruscha, 500 belgigacha
+function thText(e: any): string {
+  const nom = String(e.nomi || "").replace(/^dacha\s*[-–—:]?\s*/i, "").trim();
+  const tel = ph(e.telefon || "+998997770222");
+  const link = `t.me/${BOT_USERNAME}`;
+  const uz = [`🏡 Dacha${nom ? " - " + nom : ""}`, e.hudud && `📍 ${e.hudud}da joylashgan`, e.sigim && `👥 ${e.sigim} kishi uchun`, `📞 To'liq ma'lumot: ${tel}`, `🤖 ${link}`];
+  const rus = [`🏡 Дача${nom ? " - " + nom : ""}`, e.hudud && `📍 Расположение: ${ru(e.hudud)}`, e.sigim && `👥 На ${e.sigim} человек`, `📞 Подробная информация: ${tel}`, `🤖 ${link}`];
+  return (uz.filter(Boolean).join("\n") + "\n\n" + rus.filter(Boolean).join("\n")).slice(0, 500);
+}
+async function thPublish(e: any, tok: string) {
+  const photos = (await socialPhotos(e)).slice(0, TH_MAX);
+  const text = thText(e);
+  let creation: string;
+  if (photos.length === 1) {
+    creation = (await thGraph("POST", "/me/threads", { media_type: "IMAGE", image_url: photos[0], text, access_token: tok })).id;
+  } else {
+    const kid = async (u: string) => {
+      let err: unknown;
+      for (let i = 0; i < 4; i++) {
+        try { return (await thGraph("POST", "/me/threads", { media_type: "IMAGE", image_url: u, is_carousel_item: "true", access_token: tok })).id as string; }
+        catch (x) { err = x; await new Promise((r) => setTimeout(r, 2000 * (i + 1))); }
+      }
+      throw err;
+    };
+    const res = await poolMap(photos, 4, (u) => kid(u));
+    const kids = res.flatMap((r) => r.status === "fulfilled" ? [r.value] : []);
+    if (kids.length < 2) throw (res.find((r) => r.status === "rejected") as PromiseRejectedResult)?.reason ?? new Error("Threads rasmlarni qabul qilmadi");
+    for (const k of kids) await thWait(k, tok);
+    creation = (await thGraph("POST", "/me/threads", { media_type: "CAROUSEL", children: kids.join(","), text, access_token: tok })).id;
+  }
+  await thWait(creation, tok);
+  const pub = await thGraph("POST", "/me/threads_publish", { creation_id: creation, access_token: tok });
+  let permalink = "";
+  try { permalink = (await thGraph("GET", "/" + pub.id, { fields: "permalink", access_token: tok })).permalink || ""; } catch (_) { /* */ }
+  return { media_id: String(pub.id), permalink };
+}
+const thPending = (e: any) => (e.platformalar || []).includes(TH) && (!(e.joylangan?.tarix?.th || e.joylangan?.th) || !!e.joylangan?.th_qayta) &&
+  (e.rasmlar || []).length > 0 && (e.joylangan?.th_xato || 0) < 3 && !locked(e.joylangan);
+async function thPost(id: number) {
+  const { data: e } = await db.from(TABLE).select("*").eq("id", id).maybeSingle();
+  if (!e || e.holat !== "faol") return;
+  const nom = `<b>Dacha #${id}${e.nomi ? " " + esc(e.nomi) : ""}</b>`;
+  try {
+    const tok = await thTok();
+    if (!tok) throw new Error("THREADS_TOKEN kaliti qo'yilmagan");
+    const post = await thPublish(e, tok);
+    await updJoy(id, (j) => { j.th = post; j.tarix.th = new Date().toISOString(); delete j.th_qayta; delete j.th_xato; });
+    await notifyAdmins(`🧵 ${nom}\nThreads'ga joylandi${post.permalink ? ": " + post.permalink : ""}`).catch(() => {});
+  } catch (err) {
+    const msg = String((err as Error).message || err).replace(/TH[A-Za-z0-9_-]{20,}/g, "TH…");
+    await updJoy(id, (j) => { j.th_xato = (j.th_xato || 0) + 1; j.oxirgi_xato = ("Threads: " + msg).slice(0, 300); });
+    await notifyAdmins(`⚠️ ${nom}\nThreads: ${esc(msg)}`).catch(() => {});
+  }
+}
+// Threads postini o'chirish. Natija: "ok" | "yoq" (post yo'q edi) | "xato"
+async function thRemove(id: number, tozala = false): Promise<"ok" | "yoq" | "xato"> {
+  const { data: e } = await db.from(TABLE).select("joylangan").eq("id", id).maybeSingle();
+  const post = e?.joylangan?.th;
+  if (!post?.media_id) return "yoq";
+  try {
+    const tok = await thTok();
+    if (!tok) return "xato";
+    await thGraph("DELETE", "/" + post.media_id, { access_token: tok }).catch((err) => {
+      if (!/does not exist|cannot be loaded|not found/i.test((err as Error).message)) throw err;
+    });
+  } catch (err) {
+    await notifyAdmins(`⚠️ Dacha #${id}: Threads'dan o'chirib bo'lmadi\n${esc((err as Error).message)}`).catch(() => {});
+    return "xato";
+  }
+  await updJoy(id, (j) => { delete j.th; if (tozala) delete j.tarix.th; });
+  return "ok";
+}
+async function thJadval(now: number) {
+  const slot = oxirgiSlot("th", now);
+  if (slot == null || now - slot > SLOT_KECH) return;
+  if (Number(await getSet("jadval_oxirgi_th") || 0) >= slot) return;
+  await setSet("jadval_oxirgi_th", String(slot)); // avval belgilaymiz — ikki marta chiqmasligi uchun
+  if (!Deno.env.get("THREADS_TOKEN")) return;
+  const { data } = await db.from(TABLE).select("id,platformalar,joylangan,rasmlar").eq("holat", "faol").order("id", { ascending: true });
+  const e = (data || []).find(thPending);
+  if (e) await thPost(e.id);
+}
+
 // ---------- YouTube Shorts ----------
 // "Qayerga joylansin" → "YouTube" belgilansa, GitHub Actions (.github/workflows/youtube-shorts.yml) har 5 daqiqada
 // ?ytnavbat dan navbatni oladi, rasmlardan tik video yasaydi, YouTube'ga yuklaydi va ?yttayyor ga natijani yuboradi.
@@ -1318,7 +1462,7 @@ async function api(req: Request, name: string) {
     const { error } = await db.from(TABLE).update({ holat }).eq("id", Number(body.id));
     if (error) return json({ error: error.message }, 500);
     // Yashirildi — postlar tarmoqlardan olinadi; qayta faol bo'lsa avtomatik qayta chiqmaydi
-    later(holat !== "faol" ? removeFrom(Number(body.id), ALL_ACCS).then(() => undefined) : postNow(Number(body.id)));
+    later(holat !== "faol" ? Promise.all([removeFrom(Number(body.id), ALL_ACCS), thRemove(Number(body.id))]) : postNow(Number(body.id)));
     return json({ ok: true });
   }
 
@@ -1447,6 +1591,8 @@ async function api(req: Request, name: string) {
     else if (row.platformalar.includes(YT)) await updJoy(id, (j) => { delete j.yt_xato; }); // qayta saqlansa — yana urinadi
     if (qaytaAll.includes(TT)) await updJoy(id, (j) => { j.tt_qayta = true; delete j.tt_xato; });
     else if (row.platformalar.includes(TT)) await updJoy(id, (j) => { delete j.tt_xato; });
+    if (row.platformalar.includes(TH)) await updJoy(id, (j) => { delete j.th_xato; });
+    if (qaytaAll.includes(TH)) later(thPost(id)); // "Ha" — darhol qayta chiqadi
     later(postNow(id, qayta));
     return json({ ok: true, id });
   }
@@ -1478,7 +1624,12 @@ async function api(req: Request, name: string) {
     if (!old) return json({ error: "Dacha topilmadi" }, 404);
     const accs = all ? ALL_ACCS : ALL_ACCS.filter((a) => joylar.includes(PAGES[a].plat));
     const plats = accs.map((a) => PAGES[a].plat);
-    const { done, fail } = accs.length ? await removeFrom(id, accs, true) : { done: [], fail: [] };
+    const { done, fail } = accs.length ? await removeFrom(id, accs, true) : { done: [] as string[], fail: [] as string[] };
+    if (all || joylar.includes(TH)) {
+      const r = await thRemove(id, true);
+      if (r === "ok") done.push(TH); else if (r === "xato") fail.push(TH);
+      if (!all) plats.push(TH);
+    }
     if (!all && !joylar.includes("bot")) {
       // Faqat tarmoqdan: "Qayerga joylansin"dagi shu belgi ham olib tashlanadi (muvaffaqiyatli o'chganlari)
       const left = (old.platformalar || []).filter((p: string) => !done.includes(p) && !(plats.includes(p) && !fail.includes(p)));
@@ -1586,10 +1737,32 @@ Deno.serve(async (req) => {
         ertaga: turVaqtlar(tur, k + 1),
       });
     }
+    {
+      const q = (hammasi || []).filter(thPending);
+      const k = tashKun(now);
+      profillar.push({
+        profil: TH,
+        ...(Deno.env.get("THREADS_TOKEN") ? {} : { ulanmagan: true }),
+        navbatda: q.length,
+        keyingi_elon: q[0] ? { id: q[0].id, nomi: q[0].nomi } : null,
+        keyingi_vaqt: tashVaqt(keyingiSlot("th", now)),
+        bugun: turVaqtlar("th", k),
+        ertaga: turVaqtlar("th", k + 1),
+      });
+    }
     return Response.json({ jadval: JADVAL_ON, hozir: tashVaqt(now), profillar });
   }
 
   if (req.method === "GET") {
+    if (url.searchParams.has("thtest")) {
+      // Threads ulanganini tekshirish (hech narsa joylanmaydi): faqat akkaunt nomi
+      try {
+        const tok = await thTok();
+        if (!tok) return Response.json({ ok: false, error: "THREADS_TOKEN qo'yilmagan" });
+        const me = await thGraph("GET", "/me", { fields: "id,username", access_token: tok });
+        return Response.json({ ok: true, username: me.username });
+      } catch (e) { return Response.json({ ok: false, error: (e as Error).message }); }
+    }
     if (url.searchParams.has("igtest")) {
       // 20 rasm testi (hech narsa joylanmaydi). 10 daqiqada 1 marta.
       const last = await getSet("igtest_vaqt");
