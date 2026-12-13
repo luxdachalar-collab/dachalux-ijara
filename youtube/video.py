@@ -115,11 +115,18 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
     par = [None] * n
     try:
         from depth3d import depth_map, Parallax
+        import random
+        rnd = random.Random(dacha.get("id") or 0)
+        modes, prev = [], None
+        for i in range(n):  # effektlar aralash, ketma-ket bir xil bo'lmaydi
+            m = rnd.choice([x for x in ("side", "in", "out", "rise") if x != prev])
+            modes.append(m)
+            prev = m
         for i, b in enumerate(base):
             dm = depth_map(b)
             if dm is None:
                 break
-            par[i] = Parallax(b, dm, zin=(i % 2 == 0), pan=(1 if i % 3 else -1))
+            par[i] = Parallax(b, dm, zin=(i % 2 == 0), pan=rnd.choice((1, -1)), mode=modes[i])
     except Exception as ex:  # noqa: BLE001
         print("3D effekt ishlamadi, oddiy zoom:", ex)
         par = [None] * n
