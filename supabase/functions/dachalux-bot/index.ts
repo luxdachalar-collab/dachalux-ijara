@@ -931,23 +931,14 @@ async function thWait(id: string, tok: string) {
     await new Promise((r) => setTimeout(r, 3000));
   }
 }
-// Threads matni: 500 belgigacha (o'zbekcha + ruscha qisqa, havola bilan)
+// Threads matni (foydalanuvchi namunasi, 2026-12-14): qisqa, o'zbekcha + ruscha, 500 belgigacha
 function thText(e: any): string {
-  const sh = (e.sharoitlar || []).filter((t: string) => !BASE_TAGS.includes(t));
-  const link = `🔎 Batafsil / Подробнее: t.me/${BOT_USERNAME}?startapp=e${e.id}`;
-  const make = (nSh: number) => {
-    const L: string[] = [];
-    L.push(`🏡 ${e.nomi ? e.nomi + " — " : ""}dacha ijaraga${e.hudud ? ", " + e.hudud : ""}`);
-    for (const p of narxLines(e, false)) L.push(`💰 ${p}`);
-    const inf = [e.sigim && `👥 ${e.sigim} kishi`, e.yotoqxona && `🛏 ${e.yotoqxona} yotoqxona`].filter(Boolean).join(" · ");
-    if (inf) L.push(inf);
-    if (nSh > 0 && sh.length) L.push("✅ " + sh.slice(0, nSh).join(", ") + (sh.length > nSh ? "…" : ""));
-    L.push("", `🇷🇺 Дача в аренду${e.hudud ? ", " + ru(e.hudud) : ""}${e.sigim ? ` · ${e.sigim} чел.` : ""}`);
-    L.push("", `📞 ${ph(e.telefon || "+998997770222")}`, link);
-    return L.join("\n");
-  };
-  for (let n = sh.length; n >= 0; n--) { const t = make(n); if (t.length <= 500) return t; }
-  return make(0).slice(0, 500);
+  const nom = String(e.nomi || "").replace(/^dacha\s*[-–—:]?\s*/i, "").trim();
+  const tel = ph(e.telefon || "+998997770222");
+  const link = `t.me/${BOT_USERNAME}?startapp=e${e.id}`;
+  const uz = [`Dacha${nom ? " - " + nom : ""}`, e.hudud && `${e.hudud}da joylashgan`, e.sigim && `${e.sigim} kishi uchun`, `To'liq ma'lumot: ${tel}`, link];
+  const rus = [`Дача${nom ? " - " + nom : ""}`, e.hudud && `Расположение: ${ru(e.hudud)}`, e.sigim && `На ${e.sigim} человек`, `Подробная информация: ${tel}`, link];
+  return (uz.filter(Boolean).join("\n") + "\n\n" + rus.filter(Boolean).join("\n")).slice(0, 500);
 }
 async function thPublish(e: any, tok: string) {
   const photos = (await socialPhotos(e)).slice(0, TH_MAX);
