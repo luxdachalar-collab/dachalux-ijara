@@ -15,7 +15,7 @@ import urllib.request
 import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from video import make_video  # noqa: E402
+from video import make_video, prep_music  # noqa: E402
 
 BOT = "https://xmuatfimdtuhpaitnwnt.supabase.co/functions/v1/dachalux-bot"
 UA = {"User-Agent": "dachalux-shorts/1.0"}
@@ -91,7 +91,10 @@ def upload(tok, path, title, desc):
 
 
 def main():
-    items = bot("ytnavbat").get("items", [])
+    q = bot("ytnavbat")
+    items = q.get("items", [])
+    musiqa = q.get("musiqa", [])
+    print(f"Musiqa: {len(musiqa)} ta kuy")
     print(f"Navbatda: {len(items)}")
     if not items:
         return
@@ -110,7 +113,17 @@ def main():
                 if not files:
                     raise RuntimeError("rasmlar yuklab olinmadi")
                 out = os.path.join(td, "shorts.mp4")
-                dur = make_video(e, files, out)
+                mus = None
+                # har dachaga navbat bilan bitta kuy; qisqa (50 s dan kam) kuy bo'lsa keyingisi
+                for k in range(len(musiqa)):
+                    st, b = http(musiqa[(int(e["id"]) + k) % len(musiqa)])
+                    if st == 200 and b:
+                        mp = os.path.join(td, "musiqa_asl")
+                        open(mp, "wb").write(b)
+                        mus = prep_music(mp, td)
+                        if mus:
+                            break
+                dur = make_video(e, files, out, music=mus)
                 print(f"  video {dur:.1f}s, {os.path.getsize(out) // 1024} KB")
                 vid = upload(tok, out, e["title"], e["description"])
                 print(f"  yuklandi: {vid}")

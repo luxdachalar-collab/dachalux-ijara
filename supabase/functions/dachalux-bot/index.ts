@@ -879,6 +879,22 @@ function ytTitle(e: any): string {
   const t = `${nom} — dacha ijarasi${e.hudud ? ", " + e.hudud : ""}${e.sigim ? " | " + e.sigim + " kishi" : ""} #shorts`;
   return t.replace(/[<>]/g, "").slice(0, 100);
 }
+// Video fon musiqasi: Supabase Storage'dagi yopiq "musiqa" papkasi (Pixabay kuylari, admin o'zi yuklaydi).
+// Fayllar ochiq emas: GitHub'ga faqat 1 soatlik vaqtinchalik havola beriladi.
+async function ytMusiqa(): Promise<string[]> {
+  try {
+    const { data: b } = await db.storage.getBucket("musiqa");
+    if (!b) await db.storage.createBucket("musiqa", { public: false });
+    const { data } = await db.storage.from("musiqa").list("", { limit: 200, sortBy: { column: "name", order: "asc" } });
+    const names = (data || []).map((f: any) => f.name).filter((n: string) => /\.(mp3|m4a|wav)$/i.test(n));
+    if (!names.length) return [];
+    const { data: su } = await db.storage.from("musiqa").createSignedUrls(names, 3600);
+    return (su || []).map((x: any) => x.signedUrl).filter(Boolean);
+  } catch (_) {
+    return [];
+  }
+}
+
 async function ytQueue() {
   const { data } = await db.from(TABLE).select("*").eq("holat", "faol").order("id", { ascending: true });
   return (data || []).filter(ytPending).slice(0, 3).map((e: any) => ({
@@ -888,7 +904,7 @@ async function ytQueue() {
     hudud: e.hudud || null,
     telefon: ph(e.telefon || "+998997770222").replace(/[()]/g, " ").replace(/-/g, " ").replace(/\s+/g, " ").trim(),
     sharoitlar: (e.sharoitlar || []).filter((t: string) => !BASE_TAGS.includes(t)),
-    rasmlar: (e.rasmlar || []).slice(0, 10),
+    rasmlar: (e.rasmlar || []).slice(0, 20), // hamma rasmlar (20 tagacha), har biri 2,6 soniya
     title: ytTitle(e),
     description: socialCaption(e, "fb").replace(/[<>]/g, "").slice(0, 4900),
   }));
@@ -1400,7 +1416,8 @@ Deno.serve(async (req) => {
   }
   if (url.searchParams.has("ytnavbat")) {
     if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
-    return Response.json({ items: await ytQueue() });
+    const items = await ytQueue();
+    return Response.json({ items, musiqa: items.length ? await ytMusiqa() : [] });
   }
   if (url.searchParams.has("yttayyor") && req.method === "POST") {
     if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
