@@ -965,7 +965,7 @@ async function ttState(ts: number) {
   return ts + "." + hex(await hmac(enc.encode("tiktok:" + TOKEN), String(ts))).slice(0, 32);
 }
 async function ttAuthUrl() {
-  const q = new URLSearchParams({ client_key: TT_KEY, scope: "user.info.basic,video.publish", response_type: "code",
+  const q = new URLSearchParams({ client_key: TT_KEY, scope: "user.info.basic,video.publish,video.upload", response_type: "code",
     redirect_uri: TT_REDIRECT, state: await ttState(Math.floor(Date.now() / 1000)) });
   return "https://www.tiktok.com/v2/auth/authorize/?" + q;
 }
