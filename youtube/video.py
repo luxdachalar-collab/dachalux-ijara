@@ -151,9 +151,9 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
         d = brand(im)
         a = min(1, t / 0.6)
         yo = int(40 * (1 - a))
-        stext(d, (W / 2, 1420 + yo), name, fit_font(d, name, 130, W - 100), GOLD + (int(255 * a),))
+        stext(d, (W / 2, 1180 + yo), name, fit_font(d, name, 130, W - 100), GOLD + (int(255 * a),))
         if cap:
-            stext(d, (W / 2, 1540 + yo), cap, font(52, "SemiBold"), (255, 255, 255, int(255 * a)))
+            stext(d, (W / 2, 1300 + yo), cap, font(52, "SemiBold"), (255, 255, 255, int(255 * a)))
         return im.convert("RGB")
 
     def photo_frame(i, t):
@@ -192,9 +192,9 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
             d.ellipse([x, y - r, x + 2 * r, y + r], fill=GOLD + (int(255 * a),))
             d.line([(x + 11, y + 1), (x + 19, y + 9), (x + 33, y - 9)], fill=(20, 20, 20, int(255 * a)), width=6)
             d.text((x + 2 * r + 24, y), txt, font=ff, fill=(255, 255, 255, int(255 * a)), anchor="lm")
-        stext(d, (W / 2, 1600), name, fit_font(d, name, 64, W - 160), GOLD, sh=2)
+        stext(d, (W / 2, 1440), name, fit_font(d, name, 64, W - 160), GOLD, sh=2)
         if cap:
-            d.text((W / 2, 1680), cap, font=font(42, "Medium"), fill=(230, 230, 230), anchor="mm")
+            d.text((W / 2, 1520), cap, font=font(42, "Medium"), fill=(230, 230, 230), anchor="mm")
         return im.convert("RGB")
 
     endbg = ImageEnhance.Brightness(base[0].filter(ImageFilter.GaussianBlur(28))).enhance(0.35)
