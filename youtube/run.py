@@ -143,10 +143,11 @@ def main():
                         bot("yttayyor", {"id": e["id"], "xato": str(ex)[:300]})
                 if e.get("tt") and tt_tok:
                     try:
-                        pid, post_id, user, yopiq = tiktok.upload(http, tt_tok, out, e["description"])
-                        print(f"  TikTok: {pid} {post_id or ''}")
+                        pid, post_id, user, yopiq, qoralama = tiktok.upload(http, tt_tok, out, e["description"])
+                        print(f"  TikTok: {pid} {post_id or ''}{' (qoralama)' if qoralama else ''}")
                         bot("yttayyor", {"id": e["id"], "platforma": "tt", "publish_id": pid, "post_id": post_id,
-                                         "username": user, "private": yopiq})
+                                         "username": user, "private": yopiq, "qoralama": qoralama,
+                                         "matn": e["description"]})
                     except Exception as ex:
                         traceback.print_exc()
                         bot("yttayyor", {"id": e["id"], "platforma": "tt", "xato": str(ex)[:300]})
