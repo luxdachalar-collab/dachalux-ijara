@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "33"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "34"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -310,16 +310,34 @@ const PAGES = [
   { plat: "dacha_lux", nom: "Dacha Lux Ijara", ig: "dacha_lux", page: "1542893275569684" },
   { plat: "dacha.lux", nom: "Dachalux", ig: "dacha.lux", page: "122388364188950" },
 ];
-// Vaqt bo'yicha (jadval) avto-post YONIQ (foydalanuvchi so'rovi, 2026-12-11).
+// Vaqt bo'yicha (jadval) avto-post YONIQ (foydalanuvchi so'rovi, 2026-12-11; yangi haftalik jadval 2026-12-14).
 // Saqlangan e'lon navbatga tushadi; har bir vaqtda shu profilga navbatdagi 1 ta e'lon chiqadi
-// (Instagram + unga ulangan Facebook sahifasi). Vaqtlar Toshkent bo'yicha; 0 = yarim tun (kun oxiri).
-// Ikki to'plam har kuni almashadi: 1-kun (2026-12-12) dacha.lux = A, dacha_lux = B; 2-kun aksincha va h.k.
+// (Instagram + unga ulangan Facebook sahifasi). Vaqtlar Toshkent bo'yicha, hafta kuniga qarab.
+// Har kuni bir profil "3 ta" to'plam, ikkinchisi "2 ta" to'plam bilan chiqadi va ular har kuni almashadi:
+// 1-kun (2026-12-14, dushanba) dacha_lux = 3 ta, dacha.lux = 2 ta; 2-kun aksincha va h.k. (hafta 7 kun — keyingi dushanba aksincha boshlanadi).
 const JADVAL_ON = true;
-const JADVAL_A = [8, 13, 18, 21];
-const JADVAL_B = [11, 15, 17, 0];
-const JADVAL_BOSH = Date.UTC(2026, 11, 12); // 1-kun (Toshkent sanasi)
+// Hafta kunlari: 0 = dushanba … 6 = yakshanba
+const JADVAL_3 = [
+  ["09:15", "14:30", "19:40"], ["08:50", "15:10", "22:05"], ["09:40", "14:05", "19:15"], ["09:05", "15:25", "21:50"],
+  ["10:00", "14:45", "19:30"], ["10:30", "15:40", "22:20"], ["10:15", "14:20", "19:55"],
+];
+const JADVAL_2 = [
+  ["13:20", "22:30"], ["13:50", "19:05"], ["13:05", "22:15"], ["13:35", "19:20"],
+  ["13:15", "22:40"], ["14:00", "19:50"], ["13:40", "22:00"],
+];
+// YouTube Shorts (kuniga 3 ta) va TikTok (kuniga 2 ta): har hafta bir xil
+const JADVAL_YT = [
+  ["12:10", "17:20", "20:40"], ["11:45", "16:50", "21:15"], ["12:35", "17:40", "20:10"], ["12:00", "17:05", "21:00"],
+  ["12:50", "18:00", "20:25"], ["11:30", "16:35", "21:30"], ["12:20", "17:30", "20:50"],
+];
+const JADVAL_TT = [
+  ["11:05", "21:20"], ["12:25", "20:15"], ["11:20", "21:40"], ["12:40", "20:00"],
+  ["11:35", "21:10"], ["12:15", "20:45"], ["11:50", "21:25"],
+];
+const JADVAL_BOSH = Date.UTC(2026, 11, 14); // 1-kun (Toshkent sanasi, dushanba)
 const TASH = 5 * 3600 * 1000; // Toshkent = UTC+5
 const SLOT_KECH = 60 * 60 * 1000; // vaqtidan 1 soatgacha kechiksa ham chiqadi, undan ko'p bo'lsa o'tkazib yuboriladi
+const SLOT_KECH_GH = 2 * 60 * 60 * 1000; // YouTube/TikTok: GitHub Actions cron kechikishi mumkin — 2 soatgacha
 const metaUserTok = () => (Deno.env.get("META_USER_TOKEN") ?? "").trim().split(/\s+/)[0] || null;
 async function pageTokFor(page: string): Promise<string | null> {
   const key = "fb_page_token_" + page;
@@ -809,27 +827,32 @@ async function queueList(accs: number[] = ALL_ACCS) {
 }
 
 // ---------- Jadval: qaysi kun qaysi vaqtlar ----------
-// Toshkent kun raqami (1-kun = 0). Juft kun: dacha.lux = A, dacha_lux = B; toq kun: aksincha
-function jadvalSoatlar(acc: number, kun: number): number[] {
+// kun = Toshkent kun raqami (1-kun = 0). Juft kun: dacha_lux = 3 ta, dacha.lux = 2 ta; toq kun: aksincha
+const haftaKuni = (kun: number) => (((new Date(JADVAL_BOSH + kun * 86400000).getUTCDay() + 6) % 7) + 7) % 7; // 0 = dushanba
+function jadvalVaqtlar(acc: number, kun: number): string[] {
   const juft = ((kun % 2) + 2) % 2 === 0;
-  const daLux = PAGES[acc].plat === "dacha.lux";
-  return daLux === juft ? JADVAL_A : JADVAL_B;
+  const daLux = PAGES[acc].plat === "dacha_lux";
+  return (daLux === juft ? JADVAL_3 : JADVAL_2)[haftaKuni(kun)];
 }
-// Shu kunning vaqtlari (UTC ms). 0 soat = shu kunning oxiri (keyingi sana 00:00)
-function kunSlotlari(acc: number, kun: number): number[] {
+// Jadval turi: 0..n = Instagram profili (PAGES), "yt" = YouTube, "tt" = TikTok
+type JTur = number | "yt" | "tt";
+const turVaqtlar = (tur: JTur, kun: number): string[] =>
+  tur === "yt" ? JADVAL_YT[haftaKuni(kun)] : tur === "tt" ? JADVAL_TT[haftaKuni(kun)] : jadvalVaqtlar(tur, kun);
+// Shu kunning vaqtlari (UTC ms)
+function kunSlotlari(tur: JTur, kun: number): number[] {
   const bosh = JADVAL_BOSH + kun * 86400000 - TASH; // Toshkent 00:00 (UTC)
-  return jadvalSoatlar(acc, kun).map((h) => bosh + (h === 0 ? 24 : h) * 3600000).sort((a, b) => a - b);
+  return turVaqtlar(tur, kun).map((v) => { const [h, m] = v.split(":").map(Number); return bosh + (h * 60 + m) * 60000; }).sort((a, b) => a - b);
 }
 const tashKun = (t: number) => Math.floor((t + TASH - JADVAL_BOSH) / 86400000);
 // Oxirgi kelgan vaqt (t dan oldin yoki teng)
-function oxirgiSlot(acc: number, t: number): number | null {
+function oxirgiSlot(tur: JTur, t: number): number | null {
   const k = tashKun(t);
-  const all = [...kunSlotlari(acc, k - 1), ...kunSlotlari(acc, k)].filter((x) => x <= t);
+  const all = [...kunSlotlari(tur, k - 1), ...kunSlotlari(tur, k)].filter((x) => x <= t);
   return all.length ? Math.max(...all) : null;
 }
-function keyingiSlot(acc: number, t: number): number {
+function keyingiSlot(tur: JTur, t: number): number {
   const k = tashKun(t);
-  return [...kunSlotlari(acc, k - 1), ...kunSlotlari(acc, k), ...kunSlotlari(acc, k + 1)].filter((x) => x > t).sort((a, b) => a - b)[0];
+  return [...kunSlotlari(tur, k), ...kunSlotlari(tur, k + 1)].filter((x) => x > t).sort((a, b) => a - b)[0];
 }
 const tashVaqt = (t: number) => new Date(t + TASH).toISOString().slice(0, 16).replace("T", " ");
 
@@ -848,7 +871,7 @@ async function jadvalIshla() {
   }
 }
 // ---------- YouTube Shorts ----------
-// "Qayerga joylansin" → "YouTube" belgilansa, GitHub Actions (.github/workflows/youtube-shorts.yml) har 10 daqiqada
+// "Qayerga joylansin" → "YouTube" belgilansa, GitHub Actions (.github/workflows/youtube-shorts.yml) har 5 daqiqada
 // ?ytnavbat dan navbatni oladi, rasmlardan tik video yasaydi, YouTube'ga yuklaydi va ?yttayyor ga natijani yuboradi.
 // joylangan.yt = { video_id, url }, tarix.yt = vaqt, yt_qayta = qayta qo'yish so'ralgan, yt_xato = urinishlar soni.
 const YT = "YouTube";
@@ -904,14 +927,32 @@ async function ytMusiqa(): Promise<string[]> {
   }
 }
 
-async function ytQueue() {
+// Jadval: har bir YouTube/TikTok vaqtida navbatdagi 1 ta dacha chiqadi.
+// ol = true — GitHub Actions videoni yasashga oladi (vaqt "band" deb belgilanadi); false — faqat ko'rish (workflow tekshiruvi).
+// Vaqt kelganda navbat bo'sh bo'lsa, vaqt o'tib ketgan hisoblanadi (keyin saqlangan dacha keyingi vaqtni kutadi).
+async function ytSlot(tur: "yt" | "tt", ol: boolean, bor: boolean): Promise<boolean> {
+  const now = Date.now();
+  const slot = oxirgiSlot(tur, now);
+  if (slot == null || now - slot > SLOT_KECH_GH) return false;
+  const kalit = "jadval_oxirgi_" + tur;
+  if (Number(await getSet(kalit) || 0) >= slot) return false;
+  if (ol || !bor) await setSet(kalit, String(slot)); // avval belgilaymiz — ikki marta chiqmasligi uchun
+  return bor;
+}
+async function ytQueue(ol = false) {
   const { data } = await db.from(TABLE).select("*").eq("holat", "faol").order("id", { ascending: true });
   const ttOn = !!(await getSet("tiktok")); // TikTok ulanmagan bo'lsa, faqat TikTok uchun video yasalmaydi
-  const tt = (e: any) => ttOn && ttPending(e);
-  return (data || []).filter((e: any) => ytPending(e) || tt(e)).slice(0, 3).map((e: any) => ({
+  const ytE = (data || []).find(ytPending);
+  const ttE = ttOn ? (data || []).find(ttPending) : undefined;
+  const ytOk = await ytSlot("yt", ol, !!ytE);
+  const ttOk = ttOn ? await ytSlot("tt", ol, !!ttE) : false;
+  const tanlov = new Map<number, { yt: boolean; tt: boolean; e: any }>();
+  if (ytOk) tanlov.set(ytE.id, { yt: true, tt: false, e: ytE });
+  if (ttOk) { const x = tanlov.get(ttE.id); if (x) x.tt = true; else tanlov.set(ttE.id, { yt: false, tt: true, e: ttE }); }
+  return [...tanlov.values()].map(({ yt, tt, e }) => ({
     id: e.id,
-    yt: ytPending(e),
-    tt: tt(e),
+    yt,
+    tt,
     nomi: String(e.nomi || "Dacha").replace(/^dacha\s*[-–—:]?\s*/i, "").trim().toUpperCase() || "DACHA",
     sigim: e.sigim || null,
     hudud: e.hudud || null,
@@ -1493,7 +1534,7 @@ Deno.serve(async (req) => {
   }
   if (url.searchParams.has("ytnavbat")) {
     if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
-    const items = await ytQueue();
+    const items = await ytQueue(url.searchParams.has("ol"));
     return Response.json({ items, musiqa: items.length ? await ytMusiqa() : [] });
   }
   if (url.searchParams.has("yttayyor") && req.method === "POST") {
@@ -1526,8 +1567,23 @@ Deno.serve(async (req) => {
         navbatda: q.length,
         keyingi_elon: q[0] ? { id: q[0].id, nomi: q[0].nomi || q[0].turi } : null,
         keyingi_vaqt: JADVAL_ON ? tashVaqt(keyingiSlot(acc, now)) : null,
-        bugun: jadvalSoatlar(acc, k).map((h) => String(h).padStart(2, "0") + ":00"),
-        ertaga: jadvalSoatlar(acc, k + 1).map((h) => String(h).padStart(2, "0") + ":00"),
+        bugun: jadvalVaqtlar(acc, k),
+        ertaga: jadvalVaqtlar(acc, k + 1),
+      });
+    }
+    const { data: hammasi } = await db.from(TABLE).select("id,nomi,platformalar,joylangan,rasmlar").eq("holat", "faol").order("id", { ascending: true });
+    const ttOn = !!(await getSet("tiktok"));
+    for (const [tur, nom, f] of [["yt", "YouTube", ytPending], ["tt", "TikTok", ttPending]] as const) {
+      const q = (hammasi || []).filter(f);
+      const k = tashKun(now);
+      profillar.push({
+        profil: nom,
+        ...(tur === "tt" && !ttOn ? { ulanmagan: true } : {}),
+        navbatda: q.length,
+        keyingi_elon: q[0] ? { id: q[0].id, nomi: q[0].nomi } : null,
+        keyingi_vaqt: tashVaqt(keyingiSlot(tur, now)),
+        bugun: turVaqtlar(tur, k),
+        ertaga: turVaqtlar(tur, k + 1),
       });
     }
     return Response.json({ jadval: JADVAL_ON, hozir: tashVaqt(now), profillar });
