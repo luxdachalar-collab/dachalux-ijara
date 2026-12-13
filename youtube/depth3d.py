@@ -41,36 +41,53 @@ def depth_map(img):
     lo, hi = np.percentile(d, 2), np.percentile(d, 98)
     d = np.clip((d - lo) / max(1e-6, hi - lo), 0, 1).astype(np.float32)
     d = cv2.resize(d, (a.shape[1], a.shape[0]), interpolation=cv2.INTER_CUBIC)
-    # kuchli silliqlash: chuqurlik sekin o'zgarsa, stol/devor chetlari egilmaydi
-    d = cv2.GaussianBlur(d, (0, 0), 80)
+    d = cv2.GaussianBlur(d, (0, 0), 9)
     return d
 
 
 class Parallax:
-    """Bitta rasm uchun tayyorlangan 3D harakat. frame(t) t=0..1."""
+    """Bitta rasm uchun 3D harakat. frame(t) t=0..1.
+
+    Rasm chuqurlik bo'yicha bir nechta qatlamga bo'linadi (uzoq -> yaqin).
+    Har qatlam o'zicha "qattiq" kattalashadi va siljiydi, shuning uchun
+    stol, devor kabi to'g'ri chiziqlar egilmaydi; yaqin qatlamlar ko'proq
+    harakat qiladi — haqiqiy kameradagidek chuqurlik hissi.
+    """
+
+    LAYERS = 4
 
     def __init__(self, img, depth, zin=True, pan=0.0):
         import cv2
         self.cv2 = cv2
         self.src = np.asarray(img.convert("RGB"))
-        h, w = self.src.shape[:2]
-        self.h, self.w = h, w
+        self.h, self.w = self.src.shape[:2]
         self.zin, self.pan = zin, pan
-        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-        self.cx, self.cy = w / 2.0, h / 2.0
-        self.dx, self.dy = xx - self.cx, yy - self.cy
-        self.d = depth
+        n = self.LAYERS
+        self.layers = []
+        for i in range(n):
+            c = (i + 0.5) / n
+            m = None
+            if i:
+                m = np.clip((depth - (c - 0.5 / n)) * n * 2, 0, 1).astype(np.float32)
+                m = cv2.GaussianBlur(m, (0, 0), 4)
+            self.layers.append((c, m))
 
     def frame(self, t):
-        # Kamera bir tekis tezlikda sekin oldinga suriladi va biroz yon tomonga siljiydi:
-        # yaqin narsalar uzoqdagilardan ko'proq siljiydi (haqiqiy kameradagidek).
+        cv2 = self.cv2
         k = t if self.zin else 1 - t
-        base = 1.06 + 0.05 * k            # umumiy kattalashish (chetlar ko'rinmasin)
-        near = 0.06 * k                   # yaqin narsalar qo'shimcha kattalashadi
-        sc = base + near * self.d
         side = self.pan * (t - 0.5)
-        mx = self.cx + self.dx / sc + side * (16 + 30 * self.d)
-        my = self.cy + self.dy / sc
-        out = self.cv2.remap(self.src, mx, my, self.cv2.INTER_LINEAR, borderMode=self.cv2.BORDER_REFLECT)
+        cx, cy = self.w / 2.0, self.h / 2.0
+        res = None
+        for c, m in self.layers:
+            z = 1.06 + 0.05 * k + 0.11 * k * c        # yaqin qatlam ko'proq kattalashadi
+            sh = side * (24 + 70 * c)                 # yaqin qatlam ko'proq siljiydi
+            vy = -16 * k * (c - 0.5)
+            M = np.float32([[z, 0, (1 - z) * cx - sh * z], [0, z, (1 - z) * cy - vy * z]])
+            img = cv2.warpAffine(self.src, M, (self.w, self.h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+            if res is None:
+                res = img.astype(np.float32)
+                continue
+            mw = cv2.warpAffine(m, M, (self.w, self.h))[..., None]
+            res = img * mw + res * (1 - mw)
         from PIL import Image
-        return Image.fromarray(out)
+        return Image.fromarray(res.astype(np.uint8))
