@@ -92,7 +92,7 @@ def upload(tok, path, title, desc):
 
 
 def main():
-    q = bot("ytnavbat")
+    q = bot("ytnavbat&ol=1")
     items = q.get("items", [])
     musiqa = q.get("musiqa", [])
     print(f"Musiqa: {len(musiqa)} ta kuy")

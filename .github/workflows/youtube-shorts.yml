@@ -2,7 +2,7 @@ name: YouTube Shorts
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/5 * * * *" # jadval vaqtlari bot ichida (Toshkent): har vaqtda 1 ta dacha
   workflow_dispatch:
 
 permissions:
