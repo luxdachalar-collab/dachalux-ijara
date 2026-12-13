@@ -232,6 +232,11 @@ async function reply(u: any, send: Send) {
   if (text === "/id") {
     return send("sendMessage", { chat_id: chat, text: "Sizning Telegram ID: " + from });
   }
+  if (text === "/tiktok" && admin) {
+    if (!TT_KEY || !TT_SECRET) return send("sendMessage", { chat_id: chat, text: "TikTok kalitlari (TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET) hali Supabase'ga qo'shilmagan." });
+    return send("sendMessage", { chat_id: chat, text: "🎵 DachaLux TikTok akkauntini ulash (havola 1 soat ishlaydi):",
+      reply_markup: { inline_keyboard: [[{ text: "TikTok'ni ulash", url: await ttAuthUrl() }]] } });
+  }
 
   // Ulashilgan post orqali kelgan: /start e123 -> e'lonni Mini App'da ochish tugmasi
   const sp = text.match(/^\/start e(\d+)$/);
@@ -849,6 +854,10 @@ async function jadvalIshla() {
 const YT = "YouTube";
 const ytPending = (e: any) => (e.platformalar || []).includes(YT) && (!(e.joylangan?.tarix?.yt || e.joylangan?.yt) || !!e.joylangan?.yt_qayta) &&
   (e.rasmlar || []).length > 0 && (e.joylangan?.yt_xato || 0) < 3;
+// TikTok: xuddi shu video. joylangan.tt = { publish_id, url? }, tarix.tt, tt_qayta, tt_xato.
+const TT = "TikTok";
+const ttPending = (e: any) => (e.platformalar || []).includes(TT) && (!(e.joylangan?.tarix?.tt || e.joylangan?.tt) || !!e.joylangan?.tt_qayta) &&
+  (e.rasmlar || []).length > 0 && (e.joylangan?.tt_xato || 0) < 3;
 // Kirish: faqat shu repozitoriydagi GitHub Actions (OIDC token: GitHub imzolagan JWT). Umumiy maxfiy kalit kerak emas.
 const GH_ISS = "https://token.actions.githubusercontent.com";
 const GH_REPO = "luxdachalar-collab/dachalux-ijara";
@@ -897,8 +906,12 @@ async function ytMusiqa(): Promise<string[]> {
 
 async function ytQueue() {
   const { data } = await db.from(TABLE).select("*").eq("holat", "faol").order("id", { ascending: true });
-  return (data || []).filter(ytPending).slice(0, 3).map((e: any) => ({
+  const ttOn = !!(await getSet("tiktok")); // TikTok ulanmagan bo'lsa, faqat TikTok uchun video yasalmaydi
+  const tt = (e: any) => ttOn && ttPending(e);
+  return (data || []).filter((e: any) => ytPending(e) || tt(e)).slice(0, 3).map((e: any) => ({
     id: e.id,
+    yt: ytPending(e),
+    tt: tt(e),
     nomi: String(e.nomi || "Dacha").replace(/^dacha\s*[-–—:]?\s*/i, "").trim().toUpperCase() || "DACHA",
     sigim: e.sigim || null,
     hudud: e.hudud || null,
@@ -913,6 +926,7 @@ async function ytDone(b: any) {
   const id = Number(b.id);
   const { data: e } = await db.from(TABLE).select("nomi").eq("id", id).maybeSingle();
   if (!e) return;
+  if (b.platforma === "tt") return ttDone(id, e, b);
   if (b.video_id) {
     const url = "https://youtube.com/shorts/" + String(b.video_id).replace(/[^\w-]/g, "");
     await updJoy(id, (j) => { j.yt = { video_id: String(b.video_id), url }; j.tarix.yt = new Date().toISOString(); delete j.yt_qayta; delete j.yt_xato; });
@@ -923,6 +937,65 @@ async function ytDone(b: any) {
     await updJoy(id, (j) => { j.yt_xato = n = (j.yt_xato || 0) + 1; j.oxirgi_xato = ("YouTube: " + String(b.xato || "xato")).slice(0, 300); });
     if (n >= 3) await notifyAdmins(`⚠️ Dacha #${id}: YouTube'ga yuklab bo'lmadi (3 marta)\n${esc(String(b.xato || "").slice(0, 300))}`).catch(() => {});
   }
+}
+
+async function ttDone(id: number, e: any, b: any) {
+  if (b.publish_id) {
+    const url = b.post_id ? "https://www.tiktok.com/@" + String(b.username || "dachalux").replace(/[^\w.]/g, "") + "/video/" + String(b.post_id).replace(/\D/g, "") : null;
+    await updJoy(id, (j) => { j.tt = { publish_id: String(b.publish_id), url }; j.tarix.tt = new Date().toISOString(); delete j.tt_qayta; delete j.tt_xato; });
+    await notifyAdmins(`🎵 <b>Dacha #${id}${e.nomi ? " " + esc(e.nomi) : ""}</b>\nTikTok'ga yuklandi${url ? ": " + url : ""}` +
+      (b.private ? "\n(TikTok tekshiruvi tugaguncha video faqat sizga ko'rinadi)" : "")).catch(() => {});
+  } else {
+    let n = 0;
+    await updJoy(id, (j) => { j.tt_xato = n = (j.tt_xato || 0) + 1; j.oxirgi_xato = ("TikTok: " + String(b.xato || "xato")).slice(0, 300); });
+    if (n >= 3) await notifyAdmins(`⚠️ Dacha #${id}: TikTok'ga yuklab bo'lmadi (3 marta)\n${esc(String(b.xato || "").slice(0, 300))}`).catch(() => {});
+  }
+}
+
+// ---------- TikTok kirish (OAuth) ----------
+// Admin botga /tiktok yozadi → 1 soatlik havola. TikTok ruxsatdan keyin tiktok.html (GitHub Pages) ga qaytaradi,
+// u esa kod bilan ?ttcallback ga yuboradi. Kalit (refresh token) bot_sozlamalar "tiktok" da, faqat bot o'qiydi.
+// GitHub Actions videoni yuklashdan oldin ?tttoken dan qisqa muddatli kirish kalitini oladi (OIDC bilan).
+const TT_KEY = Deno.env.get("TIKTOK_CLIENT_KEY") ?? "";
+const TT_SECRET = Deno.env.get("TIKTOK_CLIENT_SECRET") ?? "";
+const TT_REDIRECT = MINI_URL.replace(/\/?$/, "/") + "tiktok.html";
+async function ttState(ts: number) {
+  return ts + "." + hex(await hmac(enc.encode("tiktok:" + TOKEN), String(ts))).slice(0, 32);
+}
+async function ttAuthUrl() {
+  const q = new URLSearchParams({ client_key: TT_KEY, scope: "user.info.basic,video.publish", response_type: "code",
+    redirect_uri: TT_REDIRECT, state: await ttState(Math.floor(Date.now() / 1000)) });
+  return "https://www.tiktok.com/v2/auth/authorize/?" + q;
+}
+async function ttTokenReq(params: Record<string, string>) {
+  const r = await fetch("https://open.tiktokapis.com/v2/oauth/token/", {
+    method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_key: TT_KEY, client_secret: TT_SECRET, ...params }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!d.access_token) throw new Error("TikTok: " + (d.error_description || d.error || r.status));
+  const saqla = { refresh_token: d.refresh_token, open_id: d.open_id, access_token: d.access_token,
+    tugaydi: Date.now() + (Number(d.expires_in || 0) - 600) * 1000 };
+  await setSet("tiktok", JSON.stringify(saqla));
+  return saqla;
+}
+async function ttCallback(code: string, state: string): Promise<string> {
+  const [ts] = state.split(".");
+  if (!code || !ts || Date.now() / 1000 - Number(ts) > 3600 || state !== await ttState(Number(ts))) return "Havola eskirgan. Botga /tiktok deb qayta yozing.";
+  try {
+    await ttTokenReq({ code, grant_type: "authorization_code", redirect_uri: TT_REDIRECT });
+    await notifyAdmins("🎵 TikTok akkaunti ulandi. Endi \"TikTok\" belgilangan dachalar videosi TikTok'ga ham chiqadi.").catch(() => {});
+    return "✅ TikTok ulandi. Bu oynani yopishingiz mumkin.";
+  } catch (e) {
+    return "Xato: " + String(e).slice(0, 200);
+  }
+}
+async function ttAccess(): Promise<string | null> {
+  const raw = await getSet("tiktok");
+  if (!raw) return null;
+  const t = JSON.parse(raw);
+  if (t.access_token && Date.now() < t.tugaydi) return t.access_token;
+  return (await ttTokenReq({ grant_type: "refresh_token", refresh_token: t.refresh_token })).access_token;
 }
 
 async function cronKey(): Promise<string | null> {
@@ -1329,6 +1402,8 @@ async function api(req: Request, name: string) {
     const qayta = qaytaAll.filter((p) => accOfPlat(p) >= 0);
     if (qaytaAll.includes(YT)) await updJoy(id, (j) => { j.yt_qayta = true; delete j.yt_xato; });
     else if (row.platformalar.includes(YT)) await updJoy(id, (j) => { delete j.yt_xato; }); // qayta saqlansa — yana urinadi
+    if (qaytaAll.includes(TT)) await updJoy(id, (j) => { j.tt_qayta = true; delete j.tt_xato; });
+    else if (row.platformalar.includes(TT)) await updJoy(id, (j) => { delete j.tt_xato; });
     later(postNow(id, qayta));
     return json({ ok: true, id });
   }
@@ -1423,6 +1498,19 @@ Deno.serve(async (req) => {
     if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
     await ytDone(await req.json().catch(() => ({})));
     return Response.json({ ok: true });
+  }
+  if (url.searchParams.has("tttoken")) {
+    if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
+    try {
+      return Response.json({ access_token: await ttAccess() });
+    } catch (e) {
+      return Response.json({ access_token: null, xato: String(e).slice(0, 200) });
+    }
+  }
+  if (url.searchParams.has("ttcallback")) {
+    const t = await ttCallback(url.searchParams.get("code") || "", url.searchParams.get("state") || "");
+    return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font:18px sans-serif;padding:40px;text-align:center">${esc(t)}</body>`,
+      { headers: { "content-type": "text/html; charset=utf-8" } });
   }
   if (url.searchParams.has("navbat")) {
     // Navbat holatini ko'rish (faqat sonlar va vaqtlar, Toshkent)

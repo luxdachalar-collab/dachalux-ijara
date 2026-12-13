@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="uz"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DachaLux — TikTok</title>
+</head><body style="font:18px system-ui,sans-serif;padding:40px;text-align:center">
+<p id="t">TikTok ulanmoqda…</p>
+<script>
+// TikTok ruxsatdan keyin shu sahifaga qaytaradi (kod + state). Kod botga uzatiladi, bot o'zi tekshirib saqlaydi.
+const q = new URLSearchParams(location.search);
+if (q.get("code")) {
+  location.replace("https://xmuatfimdtuhpaitnwnt.supabase.co/functions/v1/dachalux-bot?ttcallback&code=" +
+    encodeURIComponent(q.get("code")) + "&state=" + encodeURIComponent(q.get("state") || ""));
+} else {
+  document.getElementById("t").textContent = "TikTok ulanmadi: " + (q.get("error_description") || q.get("error") || "kod yo'q");
+}
+</script>
+</body></html>
