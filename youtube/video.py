@@ -105,20 +105,33 @@ def prep_music(src, td, length=62):
 
 
 def make_video(dacha, files, out, seg_sek=None, music=None):
-    """seg_sek: har rasm necha soniya (bo'sh bo'lsa rasm soniga qarab 2.6 s atrofida)."""
+    """seg_sek: har rasm necha soniya (bo'sh bo'lsa 2 s)."""
     logo = Image.open(LOGO).convert("RGBA")
     small = logo.resize((74, int(74 * logo.height / logo.width)))
     big = logo.resize((240, int(240 * logo.height / logo.width)))
     base = [fill(f) for f in files]
     n = len(base)
+    # 3D (chuqurlik) zoom: model bo'lsa har rasm uchun parallax, bo'lmasa oddiy zoom
+    par = [None] * n
+    try:
+        from depth3d import depth_map, Parallax
+        for i, b in enumerate(base):
+            dm = depth_map(b)
+            if dm is None:
+                break
+            par[i] = Parallax(b, dm, zin=(i % 2 == 0), pan=(1 if i % 3 else -1))
+    except Exception as ex:  # noqa: BLE001
+        print("3D effekt ishlamadi, oddiy zoom:", ex)
+        par = [None] * n
+
+    def move(i, t):
+        return par[i].frame(t) if par[i] else kb(base[i], t, zin=(i % 2 == 0))
     name = dacha.get("nomi") or "DACHA"
     cap = f"{dacha['sigim']} kishilik" if dacha.get("sigim") else ""
     phone = dacha.get("telefon") or "+998 99 777 02 22"
     sharoit = [x for x in (dacha.get("sharoitlar") or []) if len(x) <= 24][:14]
     intro = INTRO if n > 1 else 8.0
-    seg = 2.6
-    if n > 1:
-        seg = seg_sek or min(5.0, max(2.6, (15 - intro - END + XF * n) / (n - 1)))
+    seg = seg_sek or 2.0  # har rasm 2 soniya (video uzunligi rasm soniga bog'liq)
 
     def brand(im):
         d = ImageDraw.Draw(im)
@@ -127,7 +140,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
         return d
 
     def intro_frame(t):
-        im = shade(kb(base[0], t / (intro + 0.5)))
+        im = shade(move(0, t / (intro + 0.5)))
         d = brand(im)
         a = min(1, t / 0.6)
         yo = int(40 * (1 - a))
@@ -137,7 +150,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
         return im.convert("RGB")
 
     def photo_frame(i, t):
-        im = shade(kb(base[i], t, zin=(i % 2 == 0)))
+        im = shade(move(i, t))
         d = brand(im)
         for k in range(n):
             x = W / 2 - (n - 1) * 18 + k * 36
@@ -193,11 +206,12 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
         d.text((W / 2, 1520), "Barcha dachalar - bot ichida", font=font(38, "Medium"), fill=(220, 220, 220), anchor="mm")
         return im.convert("RGB")
 
+    # Tartib: 1) nom  2) sharoitlar  3) rasmlar (Mini App'dagi tartibda)  4) aloqa
     clips = [(intro, intro_frame)]
-    for i in range(1, n):
-        clips.append((seg, lambda t, i=i: photo_frame(i, t / seg)))
     if sharoit:
         clips.append((SH, sharoit_frame))
+    for i in range(1, n):
+        clips.append((seg, lambda t, i=i: photo_frame(i, t / seg)))
     clips.append((END, end_frame))
     starts, s = [], 0.0
     for dur, _ in clips:
