@@ -62,13 +62,15 @@ class Parallax:
         self.d = depth
 
     def frame(self, t):
-        t = t * t * (3 - 2 * t)  # silliq boshlanib, silliq tugaydi
+        # Kamera bir tekis tezlikda sekin oldinga suriladi va biroz yon tomonga siljiydi:
+        # yaqin narsalar uzoqdagilardan ko'proq siljiydi (haqiqiy kameradagidek).
         k = t if self.zin else 1 - t
-        base = 1.04 + 0.05 * k             # umumiy kattalashish (chetlar ko'rinmasin)
-        near = 0.07 * k                    # yaqin narsalar qo'shimcha kattalashadi
+        base = 1.06 + 0.05 * k            # umumiy kattalashish (chetlar ko'rinmasin)
+        near = 0.11 * k                   # yaqin narsalar qo'shimcha kattalashadi
         sc = base + near * self.d
-        mx = self.cx + self.dx / sc + self.pan * (t - 0.5) * 40 * (self.d - 0.5)
-        my = self.cy + self.dy / sc - 12 * k * (self.d - 0.5)
+        side = self.pan * (t - 0.5)
+        mx = self.cx + self.dx / sc + side * (24 + 70 * self.d)
+        my = self.cy + self.dy / sc - 16 * k * (self.d - 0.5)
         out = self.cv2.remap(self.src, mx, my, self.cv2.INTER_LINEAR, borderMode=self.cv2.BORDER_REFLECT)
         from PIL import Image
         return Image.fromarray(out)

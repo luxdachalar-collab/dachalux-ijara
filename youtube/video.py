@@ -21,7 +21,7 @@ FONT = os.path.join(ROOT, "dachalux-yordamchi", "Montserrat.ttf")
 LOGO = os.path.join(ROOT, "logo-mark.png")
 W, H, FPS = 1080, 1920, 30
 GOLD = (226, 184, 92)
-INTRO, END, XF, SH = 3.0, 4.5, 0.5, 4.0
+INTRO, END, XF, SH = 3.0, 4.5, 0.2, 4.0  # XF: rasmdan rasmga o'tish (bilinar-bilinmas)
 
 
 def font(sz, w="ExtraBold"):
