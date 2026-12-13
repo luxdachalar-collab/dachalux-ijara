@@ -935,9 +935,9 @@ async function thWait(id: string, tok: string) {
 function thText(e: any): string {
   const nom = String(e.nomi || "").replace(/^dacha\s*[-–—:]?\s*/i, "").trim();
   const tel = ph(e.telefon || "+998997770222");
-  const link = `t.me/${BOT_USERNAME}?startapp=e${e.id}`;
-  const uz = [`Dacha${nom ? " - " + nom : ""}`, e.hudud && `${e.hudud}da joylashgan`, e.sigim && `${e.sigim} kishi uchun`, `To'liq ma'lumot: ${tel}`, link];
-  const rus = [`Дача${nom ? " - " + nom : ""}`, e.hudud && `Расположение: ${ru(e.hudud)}`, e.sigim && `На ${e.sigim} человек`, `Подробная информация: ${tel}`, link];
+  const link = `t.me/${BOT_USERNAME}`;
+  const uz = [`🏡 Dacha${nom ? " - " + nom : ""}`, e.hudud && `📍 ${e.hudud}da joylashgan`, e.sigim && `👥 ${e.sigim} kishi uchun`, `📞 To'liq ma'lumot: ${tel}`, `🤖 ${link}`];
+  const rus = [`🏡 Дача${nom ? " - " + nom : ""}`, e.hudud && `📍 Расположение: ${ru(e.hudud)}`, e.sigim && `👥 На ${e.sigim} человек`, `📞 Подробная информация: ${tel}`, `🤖 ${link}`];
   return (uz.filter(Boolean).join("\n") + "\n\n" + rus.filter(Boolean).join("\n")).slice(0, 500);
 }
 async function thPublish(e: any, tok: string) {
