@@ -151,9 +151,9 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
         d = brand(im)
         a = min(1, t / 0.6)
         yo = int(40 * (1 - a))
-        stext(d, (W / 2, 1180 + yo), name, fit_font(d, name, 130, W - 100), GOLD + (int(255 * a),))
+        stext(d, (W / 2, 1300 + yo), name, fit_font(d, name, 130, W - 100), GOLD + (int(255 * a),))
         if cap:
-            stext(d, (W / 2, 1300 + yo), cap, font(52, "SemiBold"), (255, 255, 255, int(255 * a)))
+            stext(d, (W / 2, 1420 + yo), cap, font(52, "SemiBold"), (255, 255, 255, int(255 * a)))
         return im.convert("RGB")
 
     def photo_frame(i, t):
