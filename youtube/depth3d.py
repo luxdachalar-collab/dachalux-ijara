@@ -41,8 +41,8 @@ def depth_map(img):
     lo, hi = np.percentile(d, 2), np.percentile(d, 98)
     d = np.clip((d - lo) / max(1e-6, hi - lo), 0, 1).astype(np.float32)
     d = cv2.resize(d, (a.shape[1], a.shape[0]), interpolation=cv2.INTER_CUBIC)
-    # chegaralar yirtilmasligi uchun silliqlash
-    d = cv2.GaussianBlur(d, (0, 0), 9)
+    # kuchli silliqlash: chuqurlik sekin o'zgarsa, stol/devor chetlari egilmaydi
+    d = cv2.GaussianBlur(d, (0, 0), 80)
     return d
 
 
@@ -66,11 +66,11 @@ class Parallax:
         # yaqin narsalar uzoqdagilardan ko'proq siljiydi (haqiqiy kameradagidek).
         k = t if self.zin else 1 - t
         base = 1.06 + 0.05 * k            # umumiy kattalashish (chetlar ko'rinmasin)
-        near = 0.11 * k                   # yaqin narsalar qo'shimcha kattalashadi
+        near = 0.06 * k                   # yaqin narsalar qo'shimcha kattalashadi
         sc = base + near * self.d
         side = self.pan * (t - 0.5)
-        mx = self.cx + self.dx / sc + side * (24 + 70 * self.d)
-        my = self.cy + self.dy / sc - 16 * k * (self.d - 0.5)
+        mx = self.cx + self.dx / sc + side * (16 + 30 * self.d)
+        my = self.cy + self.dy / sc
         out = self.cv2.remap(self.src, mx, my, self.cv2.INTER_LINEAR, borderMode=self.cv2.BORDER_REFLECT)
         from PIL import Image
         return Image.fromarray(out)
