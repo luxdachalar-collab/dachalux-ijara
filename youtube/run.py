@@ -16,6 +16,7 @@ import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from video import make_video, prep_music  # noqa: E402
+import tiktok  # noqa: E402
 
 BOT = "https://xmuatfimdtuhpaitnwnt.supabase.co/functions/v1/dachalux-bot"
 UA = {"User-Agent": "dachalux-shorts/1.0"}
@@ -98,7 +99,13 @@ def main():
     print(f"Navbatda: {len(items)}")
     if not items:
         return
-    tok = access_token()
+    tok = access_token() if any(e.get("yt", True) for e in items) else None
+    tt_tok = None
+    if any(e.get("tt") for e in items):
+        r = bot("tttoken")
+        tt_tok = r.get("access_token")
+        if not tt_tok:
+            print(f"TikTok kaliti yo'q: {r.get('xato') or 'botga /tiktok deb yozib ulang'}")
     for e in items:
         print(f"Dacha #{e['id']}: {len(e['rasmlar'])} rasm")
         try:
@@ -125,13 +132,30 @@ def main():
                             break
                 dur = make_video(e, files, out, music=mus)
                 print(f"  video {dur:.1f}s, {os.path.getsize(out) // 1024} KB")
-                vid = upload(tok, out, e["title"], e["description"])
-                print(f"  yuklandi: {vid}")
-                # Google tekshiruvi (audit) tugamaguncha API videolari yopiq turadi; tugagach YT_OCHIQ=1 (repo Variables)
-                bot("yttayyor", {"id": e["id"], "video_id": vid, "private": os.environ.get("YT_OCHIQ") != "1"})
+                if e.get("yt", True):
+                    try:
+                        vid = upload(tok, out, e["title"], e["description"])
+                        print(f"  YouTube: {vid}")
+                        # Google tekshiruvi (audit) tugamaguncha API videolari yopiq turadi; tugagach YT_OCHIQ=1 (repo Variables)
+                        bot("yttayyor", {"id": e["id"], "video_id": vid, "private": os.environ.get("YT_OCHIQ") != "1"})
+                    except Exception as ex:
+                        traceback.print_exc()
+                        bot("yttayyor", {"id": e["id"], "xato": str(ex)[:300]})
+                if e.get("tt") and tt_tok:
+                    try:
+                        pid, post_id, user, yopiq = tiktok.upload(http, tt_tok, out, e["description"])
+                        print(f"  TikTok: {pid} {post_id or ''}")
+                        bot("yttayyor", {"id": e["id"], "platforma": "tt", "publish_id": pid, "post_id": post_id,
+                                         "username": user, "private": yopiq})
+                    except Exception as ex:
+                        traceback.print_exc()
+                        bot("yttayyor", {"id": e["id"], "platforma": "tt", "xato": str(ex)[:300]})
         except Exception as ex:
             traceback.print_exc()
-            bot("yttayyor", {"id": e["id"], "xato": str(ex)[:300]})
+            if e.get("yt", True):
+                bot("yttayyor", {"id": e["id"], "xato": str(ex)[:300]})
+            if e.get("tt"):
+                bot("yttayyor", {"id": e["id"], "platforma": "tt", "xato": str(ex)[:300]})
 
 
 if __name__ == "__main__":
