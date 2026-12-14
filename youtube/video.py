@@ -112,12 +112,15 @@ YT_TOP = 130  # YouTube: rasm tepasi (tepadagi bo'sh joyda logo)
 YT_PH = 1500  # YouTube: rasm balandligi (tepa-pastda ~210 px joy qoladi, rasm kengroq ko'rinadi)
 
 
-def make_video(dacha, files, out, seg_sek=None, music=None, yt=False):
+def make_video(dacha, files, out, seg_sek=None, music=None, yt=False, ig=False):
     """seg_sek: har rasm necha soniya (bo'sh bo'lsa 2 s). yt=True: YouTube uchun rasm tepa-pastdan joy tashlab, kengroq."""
     logo = Image.open(LOGO).convert("RGBA")
     small = logo.resize((74, int(74 * logo.height / logo.width)))
     big = logo.resize((240, int(240 * logo.height / logo.width)))
-    base = [fill(f, YT_PH if yt else H) for f in files]
+    # ig=True: keng variant Instagram uchun - hammasi pastroq ("Reels" sarlavhasi va ism ostida qolmasin)
+    top, ph = (220, 1420) if ig else (YT_TOP, YT_PH)
+    yt = yt or ig
+    base = [fill(f, ph if yt else H) for f in files]
     n = len(base)
     # 3D (chuqurlik) zoom: model bo'lsa har rasm uchun parallax, bo'lmasa oddiy zoom
     par = [None] * n
@@ -151,14 +154,14 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False):
             ytbg[i] = ImageEnhance.Brightness(base[i].resize((W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(40))).enhance(0.8)
         fr = ytbg[i].copy().convert(im.mode)
         if "m" not in ytbg:  # rasm cheti fonga silliq o'tadi (chegarasi bilinmaydi)
-            m = Image.new("L", (W, YT_PH), 255)
+            m = Image.new("L", (W, ph), 255)
             md = ImageDraw.Draw(m)
             for yy in range(120):
                 v = int(255 * (yy / 120) ** 1.5)
                 md.line([(0, yy), (W, yy)], fill=v)
-                md.line([(0, YT_PH - 1 - yy), (W, YT_PH - 1 - yy)], fill=v)
+                md.line([(0, ph - 1 - yy), (W, ph - 1 - yy)], fill=v)
             ytbg["m"] = m
-        fr.paste(im, (0, YT_TOP), ytbg["m"])
+        fr.paste(im, (0, top), ytbg["m"])
         return fr
     name = dacha.get("nomi") or "DACHA"
     cap = f"{dacha['sigim']} kishilik" if dacha.get("sigim") else ""
@@ -171,7 +174,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False):
         d = ImageDraw.Draw(im)
         # telefon xavfsiz zonasi: Shorts sarlavhasi (tepada ~210 px) va yon kesilishi (~100 px) ostida qolmasin
         lx = (W - 74 - 14 - int(d.textlength("DACHA LUX", font=font(40)))) // 2
-        ly = YT_TOP + 110 if yt else 340  # Instagram/TikTok: "Reels" sarlavhasi ostida qolmasin
+        ly = top + 110 if yt else 340  # Instagram/TikTok: "Reels" sarlavhasi ostida qolmasin
         im.alpha_composite(small, (lx, ly))
         stext(d, (lx + 88, ly + 38), "DACHA LUX", font(40), GOLD, anchor="lm", sh=2)
         return d
@@ -191,7 +194,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False):
         d = brand(im)
         for k in range(n):
             x = W / 2 - (n - 1) * 18 + k * 36
-            dy = YT_TOP + YT_PH + 50 if yt else 1760
+            dy = top + ph + 50 if yt else 1760
             d.ellipse([x - 7, dy - 7, x + 7, dy + 7], fill=GOLD if k == i else (255, 255, 255, 120))
         return im.convert("RGB")
 
@@ -200,7 +203,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False):
     def sharoit_frame(t):
         im = shbg.copy().convert("RGBA")
         d = brand(im)
-        so = 0 if yt else 100  # logo pastroq bo'lgani uchun sarlavha ham pastroq
+        so = (top - YT_TOP) if yt else 100  # logo pastroq bo'lgani uchun sarlavha ham pastroq
         d.text((W / 2, 420 + so), "SHAROITLAR", font=font(76), fill=GOLD, anchor="mm")
         d.line([(W / 2 - 120, 480 + so), (W / 2 + 120, 480 + so)], fill=GOLD, width=4)
         f = font(44, "SemiBold")
