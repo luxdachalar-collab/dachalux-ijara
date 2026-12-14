@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "35"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "36"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -1025,6 +1025,11 @@ const ytPending = (e: any) => (e.platformalar || []).includes(YT) && (!(e.joylan
 const TT = "TikTok";
 const ttPending = (e: any) => (e.platformalar || []).includes(TT) && (!(e.joylangan?.tarix?.tt || e.joylangan?.tt) || !!e.joylangan?.tt_qayta) &&
   (e.rasmlar || []).length > 0 && (e.joylangan?.tt_xato || 0) < 3;
+// Instagram Reels (dacha_lux): xuddi shu video, faqat Reels bo'limida (share_to_feed=false, umumiy setkada chiqmaydi).
+// joylangan.rl = { media_id, permalink }, tarix.rl, rl_qayta, rl_xato. YouTube vaqtida birga yasaladi.
+const RL = "Reels dacha_lux";
+const rlPending = (e: any) => (e.platformalar || []).includes(RL) && (!(e.joylangan?.tarix?.rl || e.joylangan?.rl) || !!e.joylangan?.rl_qayta) &&
+  (e.rasmlar || []).length > 0 && (e.joylangan?.rl_xato || 0) < 3;
 // Kirish: faqat shu repozitoriydagi GitHub Actions (OIDC token: GitHub imzolagan JWT). Umumiy maxfiy kalit kerak emas.
 const GH_ISS = "https://token.actions.githubusercontent.com";
 const GH_REPO = "luxdachalar-collab/dachalux-ijara";
@@ -1086,23 +1091,24 @@ async function ytSlot(tur: "yt" | "tt", ol: boolean, bor: boolean): Promise<bool
 async function ytQueue(ol = false) {
   const { data } = await db.from(TABLE).select("*").eq("holat", "faol").order("id", { ascending: true });
   const ttOn = !!(await getSet("tiktok")); // TikTok ulanmagan bo'lsa, faqat TikTok uchun video yasalmaydi
-  const ytE = (data || []).find(ytPending);
+  const ytE = (data || []).find((e: any) => ytPending(e) || rlPending(e));
   const ttE = ttOn ? (data || []).find(ttPending) : undefined;
   const ytOk = await ytSlot("yt", ol, !!ytE);
   const ttOk = ttOn ? await ytSlot("tt", ol, !!ttE) : false;
   const tanlov = new Map<number, { yt: boolean; tt: boolean; e: any }>();
-  if (ytOk) tanlov.set(ytE.id, { yt: true, tt: false, e: ytE });
+  if (ytOk) tanlov.set(ytE.id, { yt: ytPending(ytE), tt: false, e: ytE });
   if (ttOk) { const x = tanlov.get(ttE.id); if (x) x.tt = true; else tanlov.set(ttE.id, { yt: false, tt: true, e: ttE }); }
   return [...tanlov.values()].map(({ yt, tt, e }) => ({
     id: e.id,
     yt,
     tt,
+    rl: rlPending(e),
     nomi: String(e.nomi || "Dacha").replace(/^dacha\s*[-–—:]?\s*/i, "").trim().toUpperCase() || "DACHA",
     sigim: e.sigim || null,
     hudud: e.hudud || null,
     telefon: ph(e.telefon || "+998997770222").replace(/[()]/g, " ").replace(/-/g, " ").replace(/\s+/g, " ").trim(),
     sharoitlar: (e.sharoitlar || []).filter((t: string) => !BASE_TAGS.includes(t)),
-    rasmlar: (e.rasmlar || []).slice(0, 20), // hamma rasmlar (20 tagacha), har biri 2,6 soniya
+    rasmlar: (e.rasmlar || []).slice(0, 20), // Mini App'dagi tartibda, 20 tagacha, har biri 2 soniya
     title: ytTitle(e),
     description: socialCaption(e, "fb").replace(/[<>]/g, "").slice(0, 4900),
   }));
@@ -1112,6 +1118,7 @@ async function ytDone(b: any) {
   const { data: e } = await db.from(TABLE).select("nomi").eq("id", id).maybeSingle();
   if (!e) return;
   if (b.platforma === "tt") return ttDone(id, e, b);
+  if (b.platforma === "rl") return rlDone(id, e, b);
   if (b.video_id) {
     const url = "https://youtube.com/shorts/" + String(b.video_id).replace(/[^\w-]/g, "");
     await updJoy(id, (j) => { j.yt = { video_id: String(b.video_id), url }; j.tarix.yt = new Date().toISOString(); delete j.yt_qayta; delete j.yt_xato; });
@@ -1122,6 +1129,48 @@ async function ytDone(b: any) {
     await updJoy(id, (j) => { j.yt_xato = n = (j.yt_xato || 0) + 1; j.oxirgi_xato = ("YouTube: " + String(b.xato || "xato")).slice(0, 300); });
     if (n >= 3) await notifyAdmins(`⚠️ Dacha #${id}: YouTube'ga yuklab bo'lmadi (3 marta)\n${esc(String(b.xato || "").slice(0, 300))}`).catch(() => {});
   }
+}
+
+async function rlDone(id: number, e: any, b: any) {
+  if (b.media_id) {
+    await updJoy(id, (j) => { j.rl = { media_id: String(b.media_id), permalink: b.permalink || "" }; j.tarix.rl = new Date().toISOString(); delete j.rl_qayta; delete j.rl_xato; });
+    await notifyAdmins(`🎬 <b>Dacha #${id}${e.nomi ? " " + esc(e.nomi) : ""}</b>\nInstagram dacha_lux Reels'ga joylandi${b.permalink ? ": " + b.permalink : ""}`).catch(() => {});
+  } else {
+    let n = 0;
+    await updJoy(id, (j) => { j.rl_xato = n = (j.rl_xato || 0) + 1; j.oxirgi_xato = ("Reels: " + String(b.xato || "xato")).slice(0, 300); });
+    if (n >= 3) await notifyAdmins(`⚠️ Dacha #${id}: Instagram Reels'ga joylab bo'lmadi (3 marta)\n${esc(String(b.xato || "").slice(0, 300))}`).catch(() => {});
+  }
+}
+// Reels videosi: GitHub Actions videoni ochiq "videolar" papkasiga yuklaydi (?rlurl), keyin bot Instagram'ga beradi (?rlpost),
+// Instagram videoni qayta ishlab bo'lgach joylanadi (?rlholat). Joylangach fayl o'chiriladi.
+async function rlUrl(id: number) {
+  const { data: b } = await db.storage.getBucket("videolar");
+  if (!b) await db.storage.createBucket("videolar", { public: true });
+  const path = `reels/${id}-${Date.now()}.mp4`;
+  const { data, error } = await db.storage.from("videolar").createSignedUploadUrl(path);
+  if (error || !data) throw new Error("yuklash havolasi: " + (error?.message || "xato"));
+  return { url: data.signedUrl, path };
+}
+async function rlPost(id: number, path: string) {
+  const { data: e } = await db.from(TABLE).select("*").eq("id", id).maybeSingle();
+  if (!e) throw new Error("dacha topilmadi");
+  const a = await accInfo(accOfPlat("dacha_lux"));
+  if (!a?.ig) throw new Error("dacha_lux Instagram ulanmagan");
+  const video_url = db.storage.from("videolar").getPublicUrl(path).data.publicUrl;
+  const c = await graph("POST", `/${a.ig}/media`, { media_type: "REELS", video_url, caption: socialCaption(e, "ig"), share_to_feed: "false", access_token: a.tok });
+  return { creation: c.id };
+}
+async function rlHolat(id: number, creation: string, path: string) {
+  const a = await accInfo(accOfPlat("dacha_lux"));
+  if (!a?.ig) throw new Error("dacha_lux Instagram ulanmagan");
+  const st = await graph("GET", `/${creation}`, { fields: "status_code,status", access_token: a.tok });
+  if (st.status_code === "ERROR" || st.status_code === "EXPIRED") throw new Error("Instagram videoni qabul qilmadi: " + (st.status || st.status_code));
+  if (st.status_code !== "FINISHED") return { done: false, holat: st.status_code || "" };
+  const pub = await graph("POST", `/${a.ig}/media_publish`, { creation_id: creation, access_token: a.tok });
+  let permalink = "";
+  try { permalink = (await graph("GET", `/${pub.id}`, { fields: "permalink", access_token: a.tok })).permalink || ""; } catch (_) { /* */ }
+  await db.storage.from("videolar").remove([path]).catch(() => {});
+  return { done: true, media_id: pub.id, permalink };
 }
 
 async function ttDone(id: number, e: any, b: any) {
@@ -1589,6 +1638,8 @@ async function api(req: Request, name: string) {
     const qayta = qaytaAll.filter((p) => accOfPlat(p) >= 0);
     if (qaytaAll.includes(YT)) await updJoy(id, (j) => { j.yt_qayta = true; delete j.yt_xato; });
     else if (row.platformalar.includes(YT)) await updJoy(id, (j) => { delete j.yt_xato; }); // qayta saqlansa — yana urinadi
+    if (qaytaAll.includes(RL)) await updJoy(id, (j) => { j.rl_qayta = true; delete j.rl_xato; });
+    else if (row.platformalar.includes(RL)) await updJoy(id, (j) => { delete j.rl_xato; });
     if (qaytaAll.includes(TT)) await updJoy(id, (j) => { j.tt_qayta = true; delete j.tt_xato; });
     else if (row.platformalar.includes(TT)) await updJoy(id, (j) => { delete j.tt_xato; });
     if (row.platformalar.includes(TH)) await updJoy(id, (j) => { delete j.th_xato; });
@@ -1692,6 +1743,17 @@ Deno.serve(async (req) => {
     if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
     await ytDone(await req.json().catch(() => ({})));
     return Response.json({ ok: true });
+  }
+  if ((url.searchParams.has("rlurl") || url.searchParams.has("rlpost") || url.searchParams.has("rlholat")) && req.method === "POST") {
+    if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
+    const b = await req.json().catch(() => ({}));
+    try {
+      if (url.searchParams.has("rlurl")) return Response.json(await rlUrl(Number(b.id)));
+      if (url.searchParams.has("rlpost")) return Response.json(await rlPost(Number(b.id), String(b.path || "")));
+      return Response.json(await rlHolat(Number(b.id), String(b.creation || ""), String(b.path || "")));
+    } catch (err) {
+      return Response.json({ xato: String((err as Error)?.message || err).slice(0, 300) });
+    }
   }
   if (url.searchParams.has("tttoken")) {
     if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });

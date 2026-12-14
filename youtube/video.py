@@ -86,8 +86,9 @@ def fit_font(d, text, size, maxw, w="ExtraBold"):
     return font(size, w)
 
 
-def prep_music(src, td, length=62):
-    """Kuyning eng jonli 62 soniyalik qismini kesib oladi. Kuy 50 soniyadan qisqa bo'lsa None."""
+def prep_music(src, td, length=62, start=None):
+    """Kuyning 62 soniyalik qismini kesib oladi: start berilsa o'sha soniyadan, bo'lmasa eng jonli joyidan.
+    Kuy 50 soniyadan qisqa bo'lsa None."""
     import numpy as np
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], capture_output=True).stdout
     a = np.frombuffer(raw, np.int16).astype(np.float32)
@@ -95,7 +96,9 @@ def prep_music(src, td, length=62):
     if sec < 50:
         return None
     best = 0
-    if sec > length + 2:
+    if start is not None:
+        best = max(0, min(int(start), int(sec) - 30))
+    elif sec > length + 2:
         e = np.array([np.sqrt(np.mean(a[i * 8000:(i + 1) * 8000] ** 2)) for i in range(int(sec))])
         w = np.convolve(e, np.ones(length), "valid")[: max(1, int(sec - length))]
         best = int(np.argmax(w))
