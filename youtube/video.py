@@ -118,8 +118,8 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False, ig=False, 
     small = logo.resize((74, int(74 * logo.height / logo.width)))
     big = logo.resize((240, int(240 * logo.height / logo.width)))
     # ig=True: keng variant Instagram uchun - hammasi pastroq ("Reels" sarlavhasi va ism ostida qolmasin)
-    # fb=True: Facebook - rasm pastgacha tushadi (pastda xira joy qolmaydi), nuqtalar rasm ichida
-    top, ph = (220, 1420) if ig else (260, H - 260) if fb else (YT_TOP, YT_PH)
+    # fb=True: Facebook - keng rasm pastroqda (pastdagi xira joy ~120 px), nuqtalar rasm ichida
+    top, ph = (220, 1420) if ig else (300, YT_PH) if fb else (YT_TOP, YT_PH)
     yt = yt or ig or fb
     base = [fill(f, ph if yt else H) for f in files]
     n = len(base)
@@ -196,7 +196,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False, ig=False, 
         d = brand(im)
         for k in range(n):
             x = W / 2 - (n - 1) * 18 + k * 36
-            dy = 1680 if fb else top + ph + 50 if yt else 1760
+            dy = 1690 if fb else top + ph + 50 if yt else 1760
             d.ellipse([x - 7, dy - 7, x + 7, dy + 7], fill=GOLD if k == i else (255, 255, 255, 120))
         return im.convert("RGB")
 
