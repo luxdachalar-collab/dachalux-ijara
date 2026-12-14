@@ -176,8 +176,14 @@ def main():
                         mus = prep_music(mp, td, start=kuy_boshi(mu))
                         if mus:
                             break
-                dur = make_video(e, files, out, music=mus)
-                print(f"  video {dur:.1f}s, {os.path.getsize(out) // 1024} KB")
+                # 2 xil video: YouTube uchun keng (yt), Reels/TikTok/Facebook uchun o'z shabloni (reels)
+                out_rl = os.path.join(td, "reels.mp4")
+                if e.get("yt", True):
+                    dur = make_video(e, files, out, music=mus, yt=True)
+                    print(f"  YouTube video {dur:.1f}s, {os.path.getsize(out) // 1024} KB")
+                if e.get("rl") or e.get("frl") or (e.get("tt") and tt_tok):
+                    dur = make_video(e, files, out_rl, music=mus, reels=True)
+                    print(f"  Reels video {dur:.1f}s, {os.path.getsize(out_rl) // 1024} KB")
                 if e.get("yt", True):
                     try:
                         vid = upload(tok, out, e["title"], e["description"])
@@ -189,13 +195,13 @@ def main():
                         bot("yttayyor", {"id": e["id"], "xato": str(ex)[:300]})
                 if e.get("rl"):
                     try:
-                        reels(e, out)
+                        reels(e, out_rl)
                     except Exception as ex:
                         traceback.print_exc()
                         bot("yttayyor", {"id": e["id"], "platforma": "rl", "xato": str(ex)[:300]})
                 if e.get("tt") and tt_tok:
                     try:
-                        pid, post_id, user, yopiq, qoralama = tiktok.upload(http, tt_tok, out, e["description"])
+                        pid, post_id, user, yopiq, qoralama = tiktok.upload(http, tt_tok, out_rl, e["description"])
                         print(f"  TikTok: {pid} {post_id or ''}{' (qoralama)' if qoralama else ''}")
                         bot("yttayyor", {"id": e["id"], "platforma": "tt", "publish_id": pid, "post_id": post_id,
                                          "username": user, "private": yopiq, "qoralama": qoralama,

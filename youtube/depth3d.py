@@ -93,10 +93,10 @@ class Parallax:
         cx, cy = self.w / 2.0, self.h / 2.0
         res = None
         for c, m in self.layers:
-            z = 1.10 + 0.06 * k + 0.20 * k * c        # yaqin qatlam ko'proq kattalashadi
-            sh = side * (30 + 130 * c)                # yaqin qatlam ko'proq siljiydi
+            z = 1.04 + 0.04 * k + 0.12 * k * c        # yaqin qatlam ko'proq kattalashadi
+            sh = side * (20 + 90 * c)                # yaqin qatlam ko'proq siljiydi
             if mode == "rise":
-                vy = -(t - 0.5) * (30 + 130 * c)      # kamera ko'tariladi: yaqin narsalar pastga ko'proq tushadi
+                vy = -(t - 0.5) * (20 + 90 * c)      # kamera ko'tariladi: yaqin narsalar pastga ko'proq tushadi
             else:
                 vy = -28 * k * (c - 0.5)
             M = np.float32([[z, 0, (1 - z) * cx - sh * z], [0, z, (1 - z) * cy - vy * z]])

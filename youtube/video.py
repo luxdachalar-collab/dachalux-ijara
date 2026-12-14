@@ -30,8 +30,8 @@ def font(sz, w="ExtraBold"):
     return f
 
 
-def fill(path):
-    """Rasmni 9:16 kadrga joylaydi. Tik rasm - to'liq kadr, keng rasm - xira fon ustida markazda."""
+def fill(path, H=H):
+    """Rasmni W x H kadrga joylaydi. Tik rasm - to'liq kadr, keng rasm - xira fon ustida markazda."""
     im = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
     s = max(W / im.width, H / im.height)
     bg = im.resize((int(im.width * s) + 1, int(im.height * s) + 1), Image.BICUBIC)
@@ -40,20 +40,21 @@ def fill(path):
     if im.width / im.height <= 0.85:
         return bg
     bg = ImageEnhance.Brightness(bg.filter(ImageFilter.GaussianBlur(30))).enhance(0.6)
-    fh = 1200
+    fh = min(1200, H)
     fg = im.resize((int(im.width * fh / im.height), fh), Image.BICUBIC)
     if fg.width > W:
         cx = (fg.width - W) // 2
         fg = fg.crop((cx, 0, cx + W, fh))
-    bg.paste(fg, ((W - fg.width) // 2, (H - fh) // 2 - 60))
+    bg.paste(fg, ((W - fg.width) // 2, max(0, (H - fh) // 2 - 60)))
     return bg
 
 
 def kb(img, t, zin=True):
     z = 1 + 0.08 * (t if zin else 1 - t)
-    w, h = W / z, H / z
-    x, y = (W - w) / 2, (H - h) / 2
-    return img.resize((W, H), Image.BICUBIC, box=(x, y, x + w, y + h))
+    iw, ih = img.size
+    w, h = iw / z, ih / z
+    x, y = (iw - w) / 2, (ih - h) / 2
+    return img.resize((iw, ih), Image.BICUBIC, box=(x, y, x + w, y + h))
 
 
 _ov = {}
@@ -107,12 +108,20 @@ def prep_music(src, td, length=62, start=None):
     return out
 
 
-def make_video(dacha, files, out, seg_sek=None, music=None):
-    """seg_sek: har rasm necha soniya (bo'sh bo'lsa 2 s)."""
+YT_TOP = 130  # YouTube: rasm tepasi (tepadagi bo'sh joyda logo)
+YT_PH = 1500  # YouTube: rasm balandligi (tepa-pastda ~210 px joy qoladi, rasm kengroq ko'rinadi)
+
+
+def make_video(dacha, files, out, seg_sek=None, music=None, yt=False, ig=False, reels=False):
+    """seg_sek: har rasm necha soniya (bo'sh bo'lsa 2 s). yt=True: YouTube uchun rasm tepa-pastdan joy tashlab, kengroq."""
     logo = Image.open(LOGO).convert("RGBA")
     small = logo.resize((74, int(74 * logo.height / logo.width)))
     big = logo.resize((240, int(240 * logo.height / logo.width)))
-    base = [fill(f) for f in files]
+    # ig=True: keng variant Instagram uchun - hammasi pastroq ("Reels" sarlavhasi va ism ostida qolmasin)
+    # reels=True: Instagram Reels, TikTok, Facebook - keng rasm pastroqda (pastdagi xira joy ~120 px), nuqtalar rasm ichida
+    top, ph = (220, 1420) if ig else (150, 1650) if reels else (YT_TOP, YT_PH)
+    yt = yt or ig or reels
+    base = [fill(f, ph if yt else H) for f in files]
     n = len(base)
     # 3D (chuqurlik) zoom: model bo'lsa har rasm uchun parallax, bo'lmasa oddiy zoom
     par = [None] * n
@@ -134,8 +143,28 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
         print("3D effekt ishlamadi, oddiy zoom:", ex)
         par = [None] * n
 
+    ytbg = {}
+
     def move(i, t):
-        return par[i].frame(t) if par[i] else kb(base[i], t, zin=(i % 2 == 0))
+        im = par[i].frame(t) if par[i] else kb(base[i], t, zin=(i % 2 == 0))
+        if not yt:
+            return im
+        if not isinstance(im, Image.Image):
+            im = Image.fromarray(im)
+        if i not in ytbg:  # tepa-past: shu rasmning xira, qoraytirilgan cho'zilgan nusxasi
+            ytbg[i] = ImageEnhance.Brightness(base[i].resize((W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(40))).enhance(0.8)
+        fr = ytbg[i].copy().convert(im.mode)
+        if "m" not in ytbg:  # rasm cheti fonga silliq o'tadi (chegarasi bilinmaydi)
+            m = Image.new("L", (W, ph), 255)
+            md = ImageDraw.Draw(m)
+            for yy in range(120):
+                v = int(255 * (yy / 120) ** 1.5)
+                md.line([(0, yy), (W, yy)], fill=v)
+                if top + ph < H:
+                    md.line([(0, ph - 1 - yy), (W, ph - 1 - yy)], fill=v)
+            ytbg["m"] = m
+        fr.paste(im, (0, top), ytbg["m"])
+        return fr
     name = dacha.get("nomi") or "DACHA"
     cap = f"{dacha['sigim']} kishilik" if dacha.get("sigim") else ""
     phone = dacha.get("telefon") or "+998 99 777 02 22"
@@ -145,8 +174,11 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
 
     def brand(im):
         d = ImageDraw.Draw(im)
-        im.alpha_composite(small, (60, 110))
-        stext(d, (150, 148), "DACHA LUX", font(40), GOLD, anchor="lm", sh=2)
+        # telefon xavfsiz zonasi: Shorts sarlavhasi (tepada ~210 px) va yon kesilishi (~100 px) ostida qolmasin
+        lx = (W - 74 - 14 - int(d.textlength("DACHA LUX", font=font(40)))) // 2
+        ly = 330 if reels else top + 110 if yt else 340  # Instagram/TikTok: "Reels" sarlavhasi ostida qolmasin
+        im.alpha_composite(small, (lx, ly))
+        stext(d, (lx + 88, ly + 38), "DACHA LUX", font(40), GOLD, anchor="lm", sh=2)
         return d
 
     def intro_frame(t):
@@ -154,7 +186,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
         d = brand(im)
         a = min(1, t / 0.6)
         yo = int(40 * (1 - a))
-        stext(d, (W / 2, 1300 + yo), name, fit_font(d, name, 130, W - 100), GOLD + (int(255 * a),))
+        stext(d, (W / 2, 1300 + yo), name, fit_font(d, name, 120, 640), GOLD + (int(255 * a),))
         if cap:
             stext(d, (W / 2, 1420 + yo), cap, font(52, "SemiBold"), (255, 255, 255, int(255 * a)))
         return im.convert("RGB")
@@ -164,23 +196,23 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
         d = brand(im)
         for k in range(n):
             x = W / 2 - (n - 1) * 18 + k * 36
-            d.ellipse([x - 7, 1753, x + 7, 1767], fill=GOLD if k == i else (255, 255, 255, 120))
+            dy = 1690 if reels else top + ph + 50 if yt else 1760
+            d.ellipse([x - 7, dy - 7, x + 7, dy + 7], fill=GOLD if k == i else (255, 255, 255, 120))
         return im.convert("RGB")
 
-    shbg = ImageEnhance.Brightness(base[min(1, n - 1)].filter(ImageFilter.GaussianBlur(24))).enhance(0.3)
+    shbg = ImageEnhance.Brightness(base[min(1, n - 1)].resize((W, H)).filter(ImageFilter.GaussianBlur(24))).enhance(0.3)
 
     def sharoit_frame(t):
         im = shbg.copy().convert("RGBA")
-        d = ImageDraw.Draw(im)
-        im.alpha_composite(small, (60, 110))
-        d.text((150, 148), "DACHA LUX", font=font(40), fill=GOLD, anchor="lm")
-        d.text((W / 2, 420), "SHAROITLAR", font=font(76), fill=GOLD, anchor="mm")
-        d.line([(W / 2 - 120, 480), (W / 2 + 120, 480)], fill=GOLD, width=4)
+        d = brand(im)
+        so = (90 if reels else top - YT_TOP) if yt else 100  # logo pastroq bo'lgani uchun sarlavha ham pastroq
+        d.text((W / 2, 420 + so), "SHAROITLAR", font=font(76), fill=GOLD, anchor="mm")
+        d.line([(W / 2 - 120, 480 + so), (W / 2 + 120, 480 + so)], fill=GOLD, width=4)
         f = font(44, "SemiBold")
         rows = len(sharoit)
         two = rows > 6
         per = (rows + 1) // 2 if two else rows
-        y0 = 620 if rows <= 8 else 580
+        y0 = (620 if rows <= 8 else 580) + so
         gap = 100 if per <= 6 else 86
         for idx, txt in enumerate(sharoit):
             col, row = (idx // per, idx % per) if two else (0, idx)
@@ -188,19 +220,19 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
             a = max(0.0, min(1.0, (t - 0.15 * idx) / 0.35))
             if a <= 0:
                 continue
-            x = (110 if col == 0 else 580) if two else 230
+            x = (120 if col == 0 else 530) if two else 200
             y = y0 + row * gap
-            ff = fit_font(d, txt, 44 if two else 52, (420 if two else 700) - 70, "SemiBold") if two else font(52, "SemiBold")
+            ff = fit_font(d, txt, 44 if two else 52, (390 if two else 620) - 70, "SemiBold") if two else font(52, "SemiBold")
             r = 22
             d.ellipse([x, y - r, x + 2 * r, y + r], fill=GOLD + (int(255 * a),))
             d.line([(x + 11, y + 1), (x + 19, y + 9), (x + 33, y - 9)], fill=(20, 20, 20, int(255 * a)), width=6)
             d.text((x + 2 * r + 24, y), txt, font=ff, fill=(255, 255, 255, int(255 * a)), anchor="lm")
-        stext(d, (W / 2, 1440), name, fit_font(d, name, 64, W - 160), GOLD, sh=2)
+        stext(d, (W / 2, 1440), name, fit_font(d, name, 64, 640), GOLD, sh=2)
         if cap:
             d.text((W / 2, 1520), cap, font=font(42, "Medium"), fill=(230, 230, 230), anchor="mm")
         return im.convert("RGB")
 
-    endbg = ImageEnhance.Brightness(base[0].filter(ImageFilter.GaussianBlur(28))).enhance(0.35)
+    endbg = ImageEnhance.Brightness(base[0].resize((W, H)).filter(ImageFilter.GaussianBlur(28))).enhance(0.35)
 
     def end_frame(t):
         im = endbg.copy().convert("RGBA")
