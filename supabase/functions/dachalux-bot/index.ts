@@ -861,18 +861,36 @@ function keyingiSlot(tur: JTur, t: number): number {
 }
 const tashVaqt = (t: number) => new Date(t + TASH).toISOString().slice(0, 16).replace("T", " ");
 
+// ---------- Qo'lda belgilangan vaqt (admin panel "🗓 Jadval": vaqtini o'zgartirish / joyini almashtirish) ----------
+// joylangan.reja = { "dacha_lux" | "dacha.lux" | "yt" | "tt" | "th": UTC ms } — shu e'lon shu tarmoqqa aynan shu vaqtda chiqadi.
+// Qo'lda belgilangan vaqt jadval vaqtiga to'g'ri kelsa, o'sha vaqt "band": navbatdagi boshqa e'lon u vaqtda chiqmaydi.
+// Vaqtidan juda kechiksa (bot ishlamay qolsa), belgi o'chadi va e'lon oddiy navbatga qaytadi.
+const rejaKey = (tur: JTur) => typeof tur === "number" ? PAGES[tur].plat : tur;
+const rejaOf = (e: any, tur: JTur) => Number(e?.joylangan?.reja?.[rejaKey(tur)] || 0);
+const rejaOchir = (id: number, tur: JTur) =>
+  updJoy(id, (j) => { if (j.reja) { delete j.reja[rejaKey(tur)]; if (!Object.keys(j.reja).length) delete j.reja; } });
+
 // ?ping (har 5 daqiqa) chaqiradi: vaqti kelgan profilga navbatdagi 1 ta e'lon
 async function jadvalIshla() {
   if (!JADVAL_ON) return;
   const now = Date.now();
   for (const acc of ALL_ACCS) {
+    const q = await queueList([acc]);
+    const band = new Set(q.map((e: any) => rejaOf(e, acc)).filter(Boolean));
+    for (const e of q) {
+      const r = rejaOf(e, acc);
+      if (!r || r > now) continue;
+      await rejaOchir(e.id, acc); // avval o'chiramiz — ikki marta chiqmasligi uchun
+      if (now - r <= SLOT_KECH) await postNow(e.id, [], [acc]);
+    }
     const slot = oxirgiSlot(acc, now);
     if (slot == null || now - slot > SLOT_KECH) continue;
     const kalit = "jadval_oxirgi_" + PAGES[acc].plat;
     if (Number(await getSet(kalit) || 0) >= slot) continue;
     await setSet(kalit, String(slot)); // avval belgilaymiz — ikki marta chiqmasligi uchun
-    const q = await queueList([acc]);
-    if (q[0]) await postNow(q[0].id, [], [acc]);
+    if (band.has(slot)) continue;
+    const e = q.find((x: any) => !rejaOf(x, acc));
+    if (e) await postNow(e.id, [], [acc]);
   }
   await thJadval(now);
 }
@@ -1004,13 +1022,22 @@ async function thRemove(id: number, tozala = false): Promise<"ok" | "yoq" | "xat
   return "ok";
 }
 async function thJadval(now: number) {
+  if (!Deno.env.get("THREADS_TOKEN")) return;
+  const { data } = await db.from(TABLE).select("id,platformalar,joylangan,rasmlar").eq("holat", "faol").order("id", { ascending: true });
+  const q = (data || []).filter(thPending);
+  const band = new Set(q.map((e: any) => rejaOf(e, "th")).filter(Boolean));
+  for (const e of q) {
+    const r = rejaOf(e, "th");
+    if (!r || r > now) continue;
+    await rejaOchir(e.id, "th");
+    if (now - r <= SLOT_KECH) await thPost(e.id);
+  }
   const slot = oxirgiSlot("th", now);
   if (slot == null || now - slot > SLOT_KECH) return;
   if (Number(await getSet("jadval_oxirgi_th") || 0) >= slot) return;
   await setSet("jadval_oxirgi_th", String(slot)); // avval belgilaymiz — ikki marta chiqmasligi uchun
-  if (!Deno.env.get("THREADS_TOKEN")) return;
-  const { data } = await db.from(TABLE).select("id,platformalar,joylangan,rasmlar").eq("holat", "faol").order("id", { ascending: true });
-  const e = (data || []).find(thPending);
+  if (band.has(slot)) return;
+  const e = q.find((x: any) => !rejaOf(x, "th"));
   if (e) await thPost(e.id);
 }
 
@@ -1030,9 +1057,11 @@ const ttPending = (e: any) => (e.platformalar || []).includes(TT) && (!(e.joylan
 const RL = "Reels dacha_lux";
 const rlPending = (e: any) => (e.platformalar || []).includes(RL) && (!(e.joylangan?.tarix?.rl || e.joylangan?.rl) || !!e.joylangan?.rl_qayta) &&
   (e.rasmlar || []).length > 0 && (e.joylangan?.rl_xato || 0) < 3;
-// ---------- Admin panel: "🗓 Jadval" (bugun va ertaga qaysi dacha qayerga soat nechida chiqadi) ----------
+// ---------- Admin panel: "🗓 Jadval" (qaysi dacha qayerga soat nechida chiqadi) ----------
 // Navbatdagi dachalar vaqtlarga tartib bilan taqsimlanadi (bot ham xuddi shu tartibda chiqaradi).
+// Qo'lda belgilangan vaqtlar (joylangan.reja) alohida qator bo'lib chiqadi va o'sha jadval vaqtini band qiladi.
 // O'tgan vaqtlar uchun joylangan.tarix dan haqiqatda chiqqan dacha topiladi.
+const JADVAL_PLATS: Record<string, string[]> = { yt: [YT, RL, "FB Reels"], tt: [TT], th: [TH] };
 async function jadvalKorish() {
   const now = Date.now();
   const k = tashKun(now);
@@ -1070,11 +1099,21 @@ async function jadvalKorish() {
   const navbat: any[] = [];
   for (const t of turlar) {
     navbat.push({ nom: t.nom, soni: t.q.length, ...(t.ulanmagan ? { ulanmagan: true } : {}) });
+    const rk = rejaKey(t.tur);
+    const yangi = (s: number, extra: any) => ({ vaqt: tashVaqt(s).slice(11), sana: tashVaqt(s).slice(0, 10), kun: tashKun(s) - k, tur: t.nom, rk, ts: s, ...extra });
+    // Qo'lda belgilangan (hali kechikib ketmagan) vaqtlar
+    const pin = (e: any) => { const r = rejaOf(e, t.tur); return r && now - r <= t.kech ? r : 0; };
+    const qolda = t.ulanmagan ? [] : t.q.filter(pin);
+    const band = new Set(qolda.map(pin));
+    for (const e of qolda) {
+      const r = pin(e);
+      qatorlar.push(yangi(r, { holat: r <= now ? "chiqyapti" : "navbatda", qolda: true, dacha: qisqa(e), joy: t.badge(e) }));
+    }
+    const oddiy = t.q.filter((e: any) => !pin(e));
     const belgi = Number(await getSet(t.kalit) || 0);
     let i = 0;
     for (const kun of [k, k + 1]) {
       for (const s of kunSlotlari(t.tur, kun)) {
-        const r: any = { vaqt: tashVaqt(s).slice(11), kun: kun - k, tur: t.nom, ts: s };
         const otdi = s <= now && (belgi >= s || now - s > t.kech);
         if (otdi) {
           // Shu vaqtda haqiqatda chiqqan dacha (tarix vaqti slotdan keyin, oyna ichida)
@@ -1084,25 +1123,59 @@ async function jadvalKorish() {
             const ks = t.keys.filter((x) => { const v = Date.parse(e.joylangan?.tarix?.[x] || ""); return v >= s - 10 * 60000 && v <= oyna; });
             if (ks.length && (!top || e.id < top.id)) { top = e; keys = ks; }
           }
-          r.holat = top ? "chiqdi" : "bosh";
+          if (!top && band.has(s)) continue;
+          const r: any = yangi(s, { holat: top ? "chiqdi" : "bosh", joy: [nomi(t.nom)] });
           if (top) {
             r.dacha = qisqa(top);
             r.joy = keys.map((x) => BADGE[x]);
             const p = top.joylangan?.[keys[0]];
             r.link = p?.permalink || p?.url || (p?.post_id ? "https://facebook.com/" + p.post_id : "");
-          } else r.joy = [nomi(t.nom)];
+          }
+          qatorlar.push(r);
         } else {
-          const e = t.ulanmagan ? null : t.q[i++];
-          r.holat = t.ulanmagan ? "ulanmagan" : e ? (s <= now ? "chiqyapti" : "navbatda") : "bosh";
-          r.dacha = qisqa(e);
-          r.joy = e ? t.badge(e) : [nomi(t.nom)];
+          if (band.has(s)) continue; // bu vaqtga qo'lda boshqa dacha qo'yilgan
+          const e = t.ulanmagan ? null : oddiy[i++];
+          qatorlar.push(yangi(s, {
+            holat: t.ulanmagan ? "ulanmagan" : e ? (s <= now ? "chiqyapti" : "navbatda") : "bosh",
+            dacha: qisqa(e), joy: e ? t.badge(e) : [nomi(t.nom)],
+          }));
         }
-        qatorlar.push(r);
       }
     }
   }
   qatorlar.sort((a, b) => a.ts - b.ts);
-  return { hozir: tashVaqt(now), hafta: haftaKuni(k), jadval: JADVAL_ON, navbat, qatorlar: qatorlar.map(({ ts: _ts, ...r }) => r) };
+  return { hozir: tashVaqt(now), hafta: haftaKuni(k), jadval: JADVAL_ON, navbat, qatorlar };
+}
+// Admin panel: navbatni qo'lda o'zgartirish. amal: "vaqt" (yangi vaqt), "almash" (ikki e'lon joy almashadi), "olib" (shu tarmoqdan olib tashlash)
+const RK_OK = (rk: string) => PAGES.some((x) => x.plat === rk) || rk in JADVAL_PLATS;
+async function jadvalOzgar(b: any): Promise<string | null> {
+  const rk = String(b.rk || ""), id = Number(b.id), now = Date.now();
+  if (!RK_OK(rk) || !id) return "Noto'g'ri so'rov";
+  const qoy = (eid: number, t: number) => updJoy(eid, (j) => { j.reja = { ...(j.reja || {}), [rk]: t }; });
+  if (b.amal === "vaqt") {
+    const t = Number(b.vaqt);
+    if (!(t > now)) return "O'tgan vaqtni tanlab bo'lmaydi";
+    if (t > now + 120 * 86400000) return "Juda uzoq sana";
+    await qoy(id, t);
+    return null;
+  }
+  if (b.amal === "almash") {
+    const id2 = Number(b.id2), t1 = Number(b.ts), t2 = Number(b.ts2);
+    if (!id2 || id2 === id || !(t1 > now) || !(t2 > now)) return "Bu postlarni almashtirib bo'lmaydi";
+    await qoy(id, t2);
+    await qoy(id2, t1);
+    return null;
+  }
+  if (b.amal === "olib") {
+    const olinadi = JADVAL_PLATS[rk] || [rk];
+    const { data: e } = await db.from(TABLE).select("platformalar").eq("id", id).maybeSingle();
+    if (!e) return "E'lon topilmadi";
+    const { error } = await db.from(TABLE).update({ platformalar: (e.platformalar || []).filter((p: string) => !olinadi.includes(p)) }).eq("id", id);
+    if (error) return error.message;
+    await updJoy(id, (j) => { if (j.reja) { delete j.reja[rk]; if (!Object.keys(j.reja).length) delete j.reja; } });
+    return null;
+  }
+  return "Noto'g'ri amal";
 }
 // Kirish: faqat shu repozitoriydagi GitHub Actions (OIDC token: GitHub imzolagan JWT). Umumiy maxfiy kalit kerak emas.
 const GH_ISS = "https://token.actions.githubusercontent.com";
@@ -1153,12 +1226,13 @@ async function ytMusiqa(): Promise<string[]> {
 // Jadval: har bir YouTube/TikTok vaqtida navbatdagi 1 ta dacha chiqadi.
 // ol = true — GitHub Actions videoni yasashga oladi (vaqt "band" deb belgilanadi); false — faqat ko'rish (workflow tekshiruvi).
 // Vaqt kelganda navbat bo'sh bo'lsa, vaqt o'tib ketgan hisoblanadi (keyin saqlangan dacha keyingi vaqtni kutadi).
-async function ytSlot(tur: "yt" | "tt", ol: boolean, bor: boolean): Promise<boolean> {
+async function ytSlot(tur: "yt" | "tt", ol: boolean, bor: boolean, band: Set<number> = new Set()): Promise<boolean> {
   const now = Date.now();
   const slot = oxirgiSlot(tur, now);
   if (slot == null || now - slot > SLOT_KECH_GH) return false;
   const kalit = "jadval_oxirgi_" + tur;
   if (Number(await getSet(kalit) || 0) >= slot) return false;
+  if (band.has(slot)) bor = false; // bu vaqtga qo'lda boshqa dacha qo'yilgan
   if (ol || !bor) await setSet(kalit, String(slot)); // avval belgilaymiz — ikki marta chiqmasligi uchun
   return bor;
 }
@@ -1174,13 +1248,30 @@ async function ytQueue(ol = false) {
     if (e) return [{ ...ytItem(e), yt: true, tt: false, rl: false, kuy: o.kuy || null }];
   }
   const ttOn = !!(await getSet("tiktok")); // TikTok ulanmagan bo'lsa, faqat TikTok uchun video yasalmaydi
-  const ytE = (data || []).find((e: any) => ytPending(e) || rlPending(e));
-  const ttE = ttOn ? (data || []).find(ttPending) : undefined;
-  const ytOk = await ytSlot("yt", ol, !!ytE);
-  const ttOk = ttOn ? await ytSlot("tt", ol, !!ttE) : false;
+  const now = Date.now();
+  const ytQ = (data || []).filter((e: any) => ytPending(e) || rlPending(e));
+  const ttQ = ttOn ? (data || []).filter(ttPending) : [];
+  // Qo'lda belgilangan vaqt (admin panel "🗓 Jadval"): vaqti kelgani jadvalni kutmasdan chiqadi
+  const qolda = async (q: any[], tur: "yt" | "tt") => {
+    let tanla: any = null;
+    for (const e of q) {
+      const r = rejaOf(e, tur);
+      if (!r || r > now) continue;
+      if (now - r > SLOT_KECH_GH) { if (ol) await rejaOchir(e.id, tur); continue; } // juda kech — oddiy navbatga qaytadi
+      if (!tanla) { tanla = e; if (ol) await rejaOchir(e.id, tur); }
+    }
+    return tanla;
+  };
+  const ytPin = await qolda(ytQ, "yt");
+  const ttPin = ttOn ? await qolda(ttQ, "tt") : null;
+  const ytE = ytQ.find((e: any) => !rejaOf(e, "yt"));
+  const ttE = ttQ.find((e: any) => !rejaOf(e, "tt"));
+  const ytOk = ytPin ? false : await ytSlot("yt", ol, !!ytE, new Set(ytQ.map((e: any) => rejaOf(e, "yt")).filter(Boolean)));
+  const ttOk = ttOn && !ttPin ? await ytSlot("tt", ol, !!ttE, new Set(ttQ.map((e: any) => rejaOf(e, "tt")).filter(Boolean))) : false;
+  const ytT = ytPin || (ytOk ? ytE : null), ttT = ttPin || (ttOk ? ttE : null);
   const tanlov = new Map<number, { yt: boolean; tt: boolean; e: any }>();
-  if (ytOk) tanlov.set(ytE.id, { yt: ytPending(ytE), tt: false, e: ytE });
-  if (ttOk) { const x = tanlov.get(ttE.id); if (x) x.tt = true; else tanlov.set(ttE.id, { yt: false, tt: true, e: ttE }); }
+  if (ytT) tanlov.set(ytT.id, { yt: ytPending(ytT), tt: false, e: ytT });
+  if (ttT) { const x = tanlov.get(ttT.id); if (x) x.tt = true; else tanlov.set(ttT.id, { yt: false, tt: true, e: ttT }); }
   return [...tanlov.values()].map(({ yt, tt, e }) => ({ ...ytItem(e), yt, tt, rl: rlPending(e) }));
 }
 function ytItem(e: any) {
@@ -1589,6 +1680,11 @@ async function api(req: Request, name: string) {
   }
 
   if (name === "jadval") return json(await jadvalKorish());
+  if (name === "jadval_ozgar") {
+    const xato = await jadvalOzgar(body);
+    if (xato) return json({ error: xato }, 400);
+    return json(await jadvalKorish());
+  }
 
   if (name === "status") {
     const holat = String(body.holat);

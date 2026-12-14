@@ -1089,6 +1089,36 @@
   .jst { flex: none; width: 66px; font-size: 11px; color: var(--hint); text-align: right; }
   .jst.ok { color: #5fd38d; } .jst.w { color: var(--gold2, var(--link)); }
   .jr .hint, .jnote { color: var(--hint); }
+  .jr.jsel { border-color: #7fb3ff; box-shadow: 0 0 0 1px #7fb3ff inset; }
+  .jr.off { opacity: .35; }
+  .jr[data-jpick] { cursor: pointer; }
+  .jq { display: block; font-style: normal; font-size: 9.5px; font-weight: 600; color: var(--gold2, var(--link)); }
+  .jdots { flex: none; width: 30px; height: 30px; border-radius: 9px; border: 0; background: var(--bg2); color: inherit; font-weight: 800; font-size: 16px; }
+  .jsana { margin: 10px 2px 6px; font-size: 13px; color: var(--hint); font-weight: 600; }
+  .jbanner { background: #1f3566; color: #cfe0ff; border-radius: 12px; padding: 9px 11px; font-size: 12.5px; margin-bottom: 10px; }
+  .jalmash { position: sticky; bottom: 0; padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); background: var(--bg); }
+  .jalmash p { font-size: 12.5px; margin: 0 2px 8px; }
+  .jdim { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 50; }
+  .jsheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 51; max-width: 520px; margin: 0 auto; background: var(--card); border-top: 1px solid var(--sep);
+    border-radius: 18px 18px 0 0; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); max-height: 92vh; overflow-y: auto; }
+  .jsh-t { font-weight: 700; font-size: 16px; }
+  .jsh-c { font-size: 12px; margin: 2px 2px 10px; }
+  .jbtn { display: block; width: 100%; padding: 13px; border-radius: 13px; border: 0; background: var(--bg2); color: inherit; margin-bottom: 8px; font-weight: 600; font-size: 15px; text-align: left; }
+  .jbtn.del { color: #ff8a8a; } .jbtn.muted { color: var(--hint); text-align: center; }
+  .jbtn.gold { background: var(--gold, var(--btn)); color: #080A0C; text-align: center; }
+  .jbtn:disabled { opacity: .45; }
+  .jcal { background: var(--bg2); border-radius: 14px; padding: 10px; margin: 4px 0 8px; }
+  .jch { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 8px; }
+  .jch button { border: 0; background: none; color: var(--gold2, var(--link)); font-size: 22px; padding: 0 10px; }
+  .jch button:disabled { opacity: .25; }
+  .jcg { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+  .jcg > * { padding: 7px 0; border-radius: 9px; font-size: 14px; border: 1px solid transparent; background: none; color: inherit; }
+  .jcg .w { color: var(--hint); font-size: 11px; } .jcg .o { color: var(--hint); opacity: .4; }
+  .jcg .td { border-color: var(--gold, var(--btn)); } .jcg .on { background: var(--gold, var(--btn)); color: #080A0C; font-weight: 800; }
+  .jtp { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .jtp select { flex: 1; appearance: none; -webkit-appearance: none; text-align: center; text-align-last: center; font-size: 22px; font-weight: 700; padding: 10px;
+    border-radius: 12px; border: 0; background: var(--bg2); color: inherit; }
+  .jtp span { font-size: 22px; font-weight: 700; }
   .jnote { font-size: 11.5px; margin-top: 10px; line-height: 1.4; }
 </style>
 <link rel="preconnect" href="https://xmuatfimdtuhpaitnwnt.supabase.co" crossorigin>
@@ -2767,44 +2797,151 @@ $("#narxList").addEventListener("click", async (ev) => {
   finally { b.disabled = false; b.textContent = old; loadNarx(); }
 });
 
-/* ---------- Jadval: bugun va ertaga qaysi dacha qayerga soat nechida chiqadi ---------- */
-let jadvalData = null, jadvalFiltr = "all";
+/* ---------- Jadval: qaysi dacha qayerga soat nechida chiqadi (+ vaqtini o'zgartirish, joy almashtirish, olib tashlash) ---------- */
+let jadvalData = null, jadvalFiltr = "all", jSheet = null, jAlmash = null;
 const HAFTA = ["dushanba", "seshanba", "chorshanba", "payshanba", "juma", "shanba", "yakshanba"];
+const OYLAR_K = ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr"];
 const JFILTR = [["all", "Hammasi"], ["ig", "Instagram"], ["yt", "YouTube"], ["tt", "TikTok"], ["th", "Threads"]];
 const jTurFiltr = (tur) => tur === "YouTube" ? "yt" : tur === "TikTok" ? "tt" : tur === "Threads" ? "th" : "ig";
 const jBadge = (b) => { const c = /^IG/.test(b) ? "ig" : /^FB/.test(b) ? "fb" : b === "YouTube" ? "yt" : b === "TikTok" ? "tt" : "th"; return `<span class="jb ${c}">${esc(b)}</span>`; };
 const JHOLAT = { chiqdi: ["ok", "✓ chiqdi"], navbatda: ["", "navbatda"], chiqyapti: ["w", "⏳ chiqyapti"], bosh: ["", "e'lon yo'q"], ulanmagan: ["", "ulanmagan"] };
+const TASH_MS = 5 * 3600 * 1000;
+// "2026-12-15" → Toshkent sanasi haqida: hafta kuni (0 = dushanba), "15-dekabr"
+const jSanaInfo = (sana) => { const [y, m, d] = sana.split("-").map(Number); const w = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; return { w, txt: `${d}-${OYLAR[m - 1]}` }; };
+const jTs = (sana, hh, mm) => { const [y, m, d] = sana.split("-").map(Number); return Date.UTC(y, m - 1, d, hh, mm) - TASH_MS; };
+const jTahrir = (r) => r.dacha && r.holat === "navbatda";
+function jRow(r, ri) {
+  const [cl, tx] = JHOLAT[r.holat] || ["", r.holat];
+  const past = r.holat === "chiqdi" || (r.holat === "bosh" && r.ts <= Date.now());
+  let sel = "", tanlanadi = false;
+  if (jAlmash) {
+    const a = jadvalData.qatorlar[jAlmash.ri];
+    tanlanadi = jTahrir(r) && r.rk === a.rk && r.dacha.id !== a.dacha.id;
+    if (ri === jAlmash.ri || ri === jAlmash.ri2) sel = " jsel";
+    else if (!tanlanadi) sel = " off";
+  }
+  const st = jAlmash && ri === jAlmash.ri2 ? `<div class="jst w">👈 shu bilan</div>`
+    : `<div class="jst ${cl}"${r.link ? ` data-jl="${esc(r.link)}"` : ""}>${tx}${r.link ? " ↗" : ""}</div>`;
+  return `<div class="jr${past ? " past" : ""}${r.holat === "chiqyapti" ? " now" : ""}${sel}"${tanlanadi ? ` data-jpick="${ri}"` : ""}>
+    <div class="jt">${esc(r.vaqt)}${r.qolda ? `<i class="jq">qo'lda</i>` : ""}</div>
+    ${r.dacha ? `<div class="jim" style="background-image:url('${esc(r.dacha.rasm)}')"></div>` : `<div class="jim e">—</div>`}
+    <div class="jm"><div class="jn"${r.dacha && !jAlmash ? ` data-jid="${r.dacha.id}"` : ""}>${r.dacha ? `#${r.dacha.id} ${esc(r.dacha.nomi)}` : `<span class="hint">Bo'sh vaqt</span>`}</div>
+      <div class="jp">${(r.joy || []).map(jBadge).join("")}</div></div>
+    ${st}
+    ${!jAlmash && jTahrir(r) ? `<button type="button" class="jdots" data-jmenu="${ri}">⋯</button>` : ""}
+  </div>`;
+}
 function renderJadval() {
   const d = jadvalData; if (!d) return;
   const sum = d.navbat.map((n) => `<div class="js"><b>${n.ulanmagan ? "—" : n.soni}</b><span>${esc(n.nom === "YouTube" ? "YouTube / Reels" : n.nom)}${n.ulanmagan ? " (ulanmagan)" : " navbatda"}</span></div>`).join("");
   const chips = JFILTR.map(([k, l]) => `<button type="button" class="jchip${k === jadvalFiltr ? " on" : ""}" data-jf="${k}">${l}</button>`).join("");
-  const rows = d.qatorlar.filter((r) => jadvalFiltr === "all" || jTurFiltr(r.tur) === jadvalFiltr);
-  const kun = (n) => {
-    const rr = rows.filter((r) => r.kun === n);
-    const sarl = `<h3 class="jh">${n ? "Ertaga" : "Bugun"}, ${HAFTA[(d.hafta + n) % 7]}${n ? "" : `<small>hozir ${esc(d.hozir.slice(11))}</small>`}</h3>`;
-    return sarl + (rr.length ? rr.map((r) => {
-      const [cl, tx] = JHOLAT[r.holat] || ["", r.holat];
-      const past = r.holat === "chiqdi" || (r.holat === "bosh" && n === 0 && r.vaqt <= d.hozir.slice(11));
-      return `<div class="jr${past ? " past" : ""}${r.holat === "chiqyapti" ? " now" : ""}">
-        <div class="jt">${esc(r.vaqt)}</div>
-        ${r.dacha ? `<div class="jim" data-jid="${r.dacha.id}" style="background-image:url('${esc(r.dacha.rasm)}')"></div>` : `<div class="jim e">—</div>`}
-        <div class="jm"><div class="jn"${r.dacha ? ` data-jid="${r.dacha.id}"` : ""}>${r.dacha ? `#${r.dacha.id} ${esc(r.dacha.nomi)}` : `<span class="hint">Bo'sh vaqt</span>`}</div>
-          <div class="jp">${(r.joy || []).map(jBadge).join("")}</div></div>
-        <div class="jst ${cl}"${r.link ? ` data-jl="${esc(r.link)}"` : ""}>${tx}${r.link ? " ↗" : ""}</div>
-      </div>`;
-    }).join("") : `<div class="hint" style="padding:6px 2px">Bu kunda vaqt yo'q</div>`);
-  };
-  $("#jadvalList").innerHTML = `<div class="jsum">${sum}</div><div class="jchips">${chips}</div>${kun(0)}${kun(1)}
-    <p class="hint jnote">Vaqtlar Toshkent bo'yicha. Navbat e'lon raqami tartibida chiqadi. Dacha nomini bossangiz, tahrirlash ochiladi; "✓ chiqdi ↗" bossangiz, post ochiladi.</p>`;
+  const rows = d.qatorlar.map((r, ri) => [r, ri]).filter(([r]) => jadvalFiltr === "all" || jTurFiltr(r.tur) === jadvalFiltr);
+  const qism = (sarl, rr) => sarl + (rr.length ? rr.map(([r, ri]) => jRow(r, ri)).join("") : `<div class="hint" style="padding:6px 2px">Bu kunda post yo'q</div>`);
+  let html = qism(`<h3 class="jh">Bugun, ${HAFTA[d.hafta]}<small>hozir ${esc(d.hozir.slice(11))}</small></h3>`, rows.filter(([r]) => r.kun === 0))
+    + qism(`<h3 class="jh">Ertaga, ${HAFTA[(d.hafta + 1) % 7]}</h3>`, rows.filter(([r]) => r.kun === 1));
+  const keyin = rows.filter(([r]) => r.kun >= 2);
+  if (keyin.length) {
+    html += `<h3 class="jh">Keyingi kunlar</h3>`;
+    for (const sana of [...new Set(keyin.map(([r]) => r.sana))]) {
+      const si = jSanaInfo(sana);
+      html += `<div class="jsana">${si.txt}, ${HAFTA[si.w]}</div>` + keyin.filter(([r]) => r.sana === sana).map(([r, ri]) => jRow(r, ri)).join("");
+    }
+  }
+  let banner = "", tugma = "";
+  if (jAlmash) {
+    const a = d.qatorlar[jAlmash.ri], b = jAlmash.ri2 != null ? d.qatorlar[jAlmash.ri2] : null;
+    banner = `<div class="jbanner">↕️ <b>#${a.dacha.id} ${esc(a.dacha.nomi)}</b> qaysi post bilan joy almashsin? Faqat shu tarmoqdagi postlarni tanlash mumkin.</div>`;
+    tugma = `<div class="jalmash">${b ? `<p class="hint">Natija: ${esc(a.vaqt)} da #${b.dacha.id} ${esc(b.dacha.nomi)}, ${esc(b.vaqt)} da #${a.dacha.id} ${esc(a.dacha.nomi)} chiqadi.</p>
+      <button type="button" class="jbtn gold" data-jact="almash">✅ Almashtirish</button>` : ""}
+      <button type="button" class="jbtn muted" data-jact="bekor">Bekor qilish</button></div>`;
+  }
+  $("#jadvalList").innerHTML = (jAlmash ? banner : `<div class="jsum">${sum}</div><div class="jchips">${chips}</div>`) + html + tugma
+    + (jAlmash ? "" : `<p class="hint jnote">Vaqtlar Toshkent bo'yicha. Navbat e'lon raqami tartibida chiqadi. ⋯ tugmasi orqali vaqtini o'zgartirish, joyini almashtirish yoki navbatdan olib tashlash mumkin. "✓ chiqdi ↗" bossangiz, post ochiladi.</p>`)
+    + (jSheet ? jSheetHtml() : "");
+}
+function jSheetHtml() {
+  const r = jadvalData.qatorlar[jSheet.ri];
+  const top = `<div class="jsh-t">#${r.dacha.id} ${esc(r.dacha.nomi)}</div><div class="hint jsh-c">${esc((r.joy || []).join(" + "))}</div>`;
+  if (jSheet.mode === "menu") {
+    const si = jSanaInfo(r.sana);
+    return `<div class="jdim" data-jact="yop"></div><div class="jsheet">${top.replace('</div><div class="hint jsh-c">', `</div><div class="hint jsh-c">${si.txt} ${esc(r.vaqt)} · `)}
+      <button type="button" class="jbtn" data-jact="vaqt">🕐 Vaqtini o'zgartirish</button>
+      <button type="button" class="jbtn" data-jact="almashbosh">↕️ Joyini almashtirish</button>
+      <button type="button" class="jbtn del" data-jact="olib">🗑 Navbatdan olib tashlash</button>
+      <button type="button" class="jbtn muted" data-jact="yop">Bekor qilish</button></div>`;
+  }
+  // Kalendar
+  const { y, m, sana, hh, mm } = jSheet;
+  const bugun = jadvalData.hozir.slice(0, 10);
+  const birinchi = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7;
+  const kunlar = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  let cells = ["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"].map((x) => `<div class="w">${x}</div>`).join("") + "<div></div>".repeat(birinchi);
+  for (let dd = 1; dd <= kunlar; dd++) {
+    const s = `${y}-${String(m + 1).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+    const cl = s < bugun ? "o" : s === sana ? "on" : s === bugun ? "td" : "";
+    cells += s < bugun ? `<div class="o">${dd}</div>` : `<button type="button" class="${cl}" data-jday="${s}">${dd}</button>`;
+  }
+  const opt = (n, v) => Array.from({ length: n }, (_, i) => `<option${i === v ? " selected" : ""}>${String(i).padStart(2, "0")}</option>`).join("");
+  const si = jSanaInfo(sana);
+  const ts = jTs(sana, hh, mm);
+  const otgan = ts <= Date.now();
+  const bm = `${y}-${String(m + 1).padStart(2, "0")}` <= bugun.slice(0, 7);
+  return `<div class="jdim" data-jact="yop"></div><div class="jsheet"><div class="jsh-t">🕐 Yangi vaqt</div><div class="hint jsh-c">#${r.dacha.id} ${esc(r.dacha.nomi)} · ${esc((r.joy || []).join(" + "))}</div>
+    <div class="jcal"><div class="jch"><button type="button" data-jact="oyoldin"${bm ? " disabled" : ""}>‹</button>${OYLAR_K[m]} ${y}<button type="button" data-jact="oykeyin">›</button></div><div class="jcg">${cells}</div></div>
+    <div class="jtp"><select id="jHH">${opt(24, hh)}</select><span>:</span><select id="jMM">${opt(60, mm)}</select></div>
+    <p class="hint jsh-c">${otgan ? "⚠️ Bu vaqt o'tib ketgan, boshqa vaqt tanlang." : `${si.txt}, ${HAFTA[si.w]}, ${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")} da chiqadi. Faqat shu post, asosiy jadval o'zgarmaydi.`}</p>
+    <button type="button" class="jbtn gold" data-jact="saqla"${otgan ? " disabled" : ""}>✅ Saqlash</button>
+    <button type="button" class="jbtn muted" data-jact="yop">Bekor qilish</button></div>`;
 }
 async function loadJadval() {
   if (!jadvalData) $("#jadvalList").innerHTML = `<div class="loader">Yuklanmoqda…</div>`;
-  try { jadvalData = await call("jadval", {}); renderJadval(); }
+  try { jadvalData = await call("jadval", {}); jSheet = null; jAlmash = null; renderJadval(); }
   catch (e) { $("#jadvalList").innerHTML = `<div class="empty">Xatolik: ${esc(e.message)}</div>`; }
 }
+async function jOzgar(payload) {
+  try { jadvalData = await call("jadval_ozgar", payload); jSheet = null; jAlmash = null; renderJadval(); haptic(); }
+  catch (e) { alertMsg("Xatolik: " + e.message); }
+}
+$("#jadvalList").addEventListener("change", (ev) => {
+  if (!jSheet || jSheet.mode !== "cal") return;
+  if (ev.target.id === "jHH") jSheet.hh = Number(ev.target.value);
+  if (ev.target.id === "jMM") jSheet.mm = Number(ev.target.value);
+  renderJadval();
+});
 $("#jadvalList").addEventListener("click", async (ev) => {
   const f = ev.target.closest("[data-jf]");
   if (f) { haptic(); jadvalFiltr = f.dataset.jf; renderJadval(); return; }
+  const menu = ev.target.closest("[data-jmenu]");
+  if (menu) { haptic(); jSheet = { ri: Number(menu.dataset.jmenu), mode: "menu" }; renderJadval(); return; }
+  const pick = ev.target.closest("[data-jpick]");
+  if (pick && jAlmash) { haptic(); jAlmash.ri2 = Number(pick.dataset.jpick); renderJadval(); return; }
+  const day = ev.target.closest("[data-jday]");
+  if (day && jSheet) { haptic(); jSheet.sana = day.dataset.jday; renderJadval(); return; }
+  const act = ev.target.closest("[data-jact]");
+  if (act) {
+    const a = act.dataset.jact;
+    const r = jSheet ? jadvalData.qatorlar[jSheet.ri] : null;
+    haptic();
+    if (a === "yop") { jSheet = null; renderJadval(); }
+    else if (a === "vaqt") {
+      const [y, m] = r.sana.split("-").map(Number); const [hh, mm] = r.vaqt.split(":").map(Number);
+      jSheet = { ri: jSheet.ri, mode: "cal", y, m: m - 1, sana: r.sana, hh, mm }; renderJadval();
+    }
+    else if (a === "oyoldin" || a === "oykeyin") { jSheet.m += a === "oykeyin" ? 1 : -1; if (jSheet.m < 0) { jSheet.m = 11; jSheet.y--; } if (jSheet.m > 11) { jSheet.m = 0; jSheet.y++; } renderJadval(); }
+    else if (a === "saqla") { act.disabled = true; await jOzgar({ amal: "vaqt", rk: r.rk, id: r.dacha.id, vaqt: jTs(jSheet.sana, jSheet.hh, jSheet.mm) }); }
+    else if (a === "almashbosh") { jAlmash = { ri: jSheet.ri }; jSheet = null; renderJadval(); window.scrollTo(0, 0); }
+    else if (a === "bekor") { jAlmash = null; renderJadval(); }
+    else if (a === "almash") {
+      const x = jadvalData.qatorlar[jAlmash.ri], y2 = jadvalData.qatorlar[jAlmash.ri2];
+      act.disabled = true;
+      await jOzgar({ amal: "almash", rk: x.rk, id: x.dacha.id, ts: x.ts, id2: y2.dacha.id, ts2: y2.ts });
+    }
+    else if (a === "olib") {
+      const ok = await new Promise((res) => { const msg = `#${r.dacha.id} ${r.dacha.nomi} ${(r.joy || []).join(" + ")} navbatidan olib tashlansinmi? Dacha saytda qoladi, faqat shu tarmoqqa chiqmaydi.`; if (tg?.showConfirm && inTelegram) tg.showConfirm(msg, (x) => res(!!x)); else res(confirm(msg)); });
+      if (ok) await jOzgar({ amal: "olib", rk: r.rk, id: r.dacha.id });
+    }
+    return;
+  }
   const l = ev.target.closest("[data-jl]");
   if (l) { haptic(); openUrl(l.dataset.jl); return; }
   const j = ev.target.closest("[data-jid]");
