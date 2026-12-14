@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "39"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "40"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -1179,6 +1179,22 @@ async function jadvalOzgar(b: any): Promise<string | null> {
 // Kirish: faqat shu repozitoriydagi GitHub Actions (OIDC token: GitHub imzolagan JWT). Umumiy maxfiy kalit kerak emas.
 const GH_ISS = "https://token.actions.githubusercontent.com";
 const GH_REPO = "luxdachalar-collab/dachalux-ijara";
+// GitHub'ning o'z soati (cron) ishonchsiz — ko'p vaqtlar o'tkazib yuboriladi. Shuning uchun bot ?ping (har 5 daqiqa) da
+// YouTube/TikTok vaqti kelganini tekshiradi va video workflow'ini o'zi ishga tushiradi (workflow_dispatch).
+// Kalit: Supabase secret GH_DISPATCH_TOKEN (GitHub fine-grained token: faqat shu repo, Actions: Read and write). Ekranga chiqmaydi.
+const GH_WF = "youtube-shorts.yml";
+const ghHeaders = (tok: string) => ({ authorization: `Bearer ${tok}`, accept: "application/vnd.github+json", "user-agent": "dachalux-bot", "x-github-api-version": "2022-11-28" });
+async function ghChaqir() {
+  const tok = Deno.env.get("GH_DISPATCH_TOKEN");
+  if (!tok) return;
+  if (Date.now() - Number(await getSet("gh_chaqiruv") || 0) < 9 * 60000) return; // bitta ishga tushirish ishlab turganda qayta chaqirmaymiz
+  const items = await ytQueue(false); // faqat ko'rish (vaqt kelgan va navbatda dacha bormi)
+  if (!items.length) return;
+  await setSet("gh_chaqiruv", String(Date.now()));
+  const r = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WF}/dispatches`,
+    { method: "POST", headers: ghHeaders(tok), body: JSON.stringify({ ref: "main" }) });
+  if (!r.ok) console.error("gh dispatch", r.status, (await r.text()).slice(0, 200));
+}
 let ghJwks: { t: number; keys: any[] } | null = null;
 const b64u = (x: string) => Uint8Array.from(atob(x.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((x.length + 3) % 4)), (c) => c.charCodeAt(0));
 async function ytKeyOk(req: Request): Promise<boolean> {
@@ -1891,6 +1907,7 @@ Deno.serve(async (req) => {
     later(syncSheet());
     later(listBody(true));
     later(jadvalIshla().catch((e) => console.error("jadval", e)));
+    later(ghChaqir().catch((e) => console.error("gh", e)));
     return new Response("pong", { headers: CORS });
   }
 
@@ -1947,6 +1964,13 @@ Deno.serve(async (req) => {
     const t = await ttCallback(url.searchParams.get("code") || "", url.searchParams.get("state") || "");
     return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font:18px sans-serif;padding:40px;text-align:center">${esc(t)}</body>`,
       { headers: { "content-type": "text/html; charset=utf-8" } });
+  }
+  if (url.searchParams.has("ghtest")) {
+    // GitHub kaliti ishlayaptimi (hech narsa ishga tushirilmaydi, kalit ko'rsatilmaydi)
+    const tok = Deno.env.get("GH_DISPATCH_TOKEN");
+    if (!tok) return Response.json({ kalit: false });
+    const r = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WF}`, { headers: ghHeaders(tok) });
+    return Response.json({ kalit: true, github: r.status, oxirgi_chaqiruv: tashVaqt(Number(await getSet("gh_chaqiruv") || 0)) });
   }
   if (url.searchParams.has("navbat")) {
     // Navbat holatini ko'rish (faqat sonlar va vaqtlar, Toshkent)
