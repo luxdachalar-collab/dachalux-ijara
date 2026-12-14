@@ -1115,7 +1115,8 @@ async function jadvalKorish() {
     const oddiy = t.q.filter((e: any) => !pin(e));
     const belgi = Number(await getSet(t.kalit) || 0);
     let i = 0;
-    for (const kun of [k, k + 1]) {
+    // Bugundan boshlab navbat tugaguncha (ko'pi bilan 120 kun); bo'sh vaqtlar ko'rsatilmaydi
+    for (let kun = k; kun <= k + 120 && (kun <= k || i < oddiy.length); kun++) {
       for (const s of kunSlotlari(t.tur, kun)) {
         const otdi = s <= now && (belgi >= s || now - s > t.kech);
         if (otdi) {
@@ -1126,8 +1127,8 @@ async function jadvalKorish() {
             const ks = t.keys.filter((x) => { const v = Date.parse(e.joylangan?.tarix?.[x] || ""); return v >= s - 10 * 60000 && v <= oyna; });
             if (ks.length && (!top || e.id < top.id)) { top = e; keys = ks; }
           }
-          if (!top && band.has(s)) continue;
-          const r: any = yangi(s, { holat: top ? "chiqdi" : "bosh", joy: [nomi(t.nom)] });
+          if (!top || kun !== k) continue; // faqat bugun chiqqanlari
+          const r: any = yangi(s, { holat: "chiqdi", joy: [nomi(t.nom)] });
           if (top) {
             r.dacha = qisqa(top);
             r.joy = keys.map((x) => BADGE[x]);
@@ -1138,10 +1139,8 @@ async function jadvalKorish() {
         } else {
           if (band.has(s)) continue; // bu vaqtga qo'lda boshqa dacha qo'yilgan
           const e = t.ulanmagan ? null : oddiy[i++];
-          qatorlar.push(yangi(s, {
-            holat: t.ulanmagan ? "ulanmagan" : e ? (s <= now ? "chiqyapti" : "navbatda") : "bosh",
-            dacha: qisqa(e), joy: e ? t.badge(e) : [nomi(t.nom)],
-          }));
+          if (!e) continue; // bo'sh vaqt ko'rsatilmaydi
+          qatorlar.push(yangi(s, { holat: s <= now ? "chiqyapti" : "navbatda", dacha: qisqa(e), joy: t.badge(e) }));
         }
       }
     }
