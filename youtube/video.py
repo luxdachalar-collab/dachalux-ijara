@@ -30,8 +30,8 @@ def font(sz, w="ExtraBold"):
     return f
 
 
-def fill(path):
-    """Rasmni 9:16 kadrga joylaydi. Tik rasm - to'liq kadr, keng rasm - xira fon ustida markazda."""
+def fill(path, H=H):
+    """Rasmni W x H kadrga joylaydi. Tik rasm - to'liq kadr, keng rasm - xira fon ustida markazda."""
     im = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
     s = max(W / im.width, H / im.height)
     bg = im.resize((int(im.width * s) + 1, int(im.height * s) + 1), Image.BICUBIC)
@@ -40,20 +40,21 @@ def fill(path):
     if im.width / im.height <= 0.85:
         return bg
     bg = ImageEnhance.Brightness(bg.filter(ImageFilter.GaussianBlur(30))).enhance(0.6)
-    fh = 1200
+    fh = min(1200, H)
     fg = im.resize((int(im.width * fh / im.height), fh), Image.BICUBIC)
     if fg.width > W:
         cx = (fg.width - W) // 2
         fg = fg.crop((cx, 0, cx + W, fh))
-    bg.paste(fg, ((W - fg.width) // 2, (H - fh) // 2 - 60))
+    bg.paste(fg, ((W - fg.width) // 2, max(0, (H - fh) // 2 - 60)))
     return bg
 
 
 def kb(img, t, zin=True):
     z = 1 + 0.08 * (t if zin else 1 - t)
-    w, h = W / z, H / z
-    x, y = (W - w) / 2, (H - h) / 2
-    return img.resize((W, H), Image.BICUBIC, box=(x, y, x + w, y + h))
+    iw, ih = img.size
+    w, h = iw / z, ih / z
+    x, y = (iw - w) / 2, (ih - h) / 2
+    return img.resize((iw, ih), Image.BICUBIC, box=(x, y, x + w, y + h))
 
 
 _ov = {}
@@ -107,12 +108,15 @@ def prep_music(src, td, length=62, start=None):
     return out
 
 
-def make_video(dacha, files, out, seg_sek=None, music=None):
-    """seg_sek: har rasm necha soniya (bo'sh bo'lsa 2 s)."""
+YT_PH = 1500  # YouTube: rasm balandligi (tepa-pastda ~210 px joy qoladi, rasm kengroq ko'rinadi)
+
+
+def make_video(dacha, files, out, seg_sek=None, music=None, yt=False):
+    """seg_sek: har rasm necha soniya (bo'sh bo'lsa 2 s). yt=True: YouTube uchun rasm tepa-pastdan joy tashlab, kengroq."""
     logo = Image.open(LOGO).convert("RGBA")
     small = logo.resize((74, int(74 * logo.height / logo.width)))
     big = logo.resize((240, int(240 * logo.height / logo.width)))
-    base = [fill(f) for f in files]
+    base = [fill(f, YT_PH if yt else H) for f in files]
     n = len(base)
     # 3D (chuqurlik) zoom: model bo'lsa har rasm uchun parallax, bo'lmasa oddiy zoom
     par = [None] * n
@@ -134,8 +138,19 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
         print("3D effekt ishlamadi, oddiy zoom:", ex)
         par = [None] * n
 
+    ytbg = {}
+
     def move(i, t):
-        return par[i].frame(t) if par[i] else kb(base[i], t, zin=(i % 2 == 0))
+        im = par[i].frame(t) if par[i] else kb(base[i], t, zin=(i % 2 == 0))
+        if not yt:
+            return im
+        if not isinstance(im, Image.Image):
+            im = Image.fromarray(im)
+        if i not in ytbg:  # tepa-past: shu rasmning xira, qoraytirilgan cho'zilgan nusxasi
+            ytbg[i] = ImageEnhance.Brightness(base[i].resize((W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(30))).enhance(0.45)
+        fr = ytbg[i].copy().convert(im.mode)
+        fr.paste(im, (0, (H - YT_PH) // 2))
+        return fr
     name = dacha.get("nomi") or "DACHA"
     cap = f"{dacha['sigim']} kishilik" if dacha.get("sigim") else ""
     phone = dacha.get("telefon") or "+998 99 777 02 22"
@@ -169,7 +184,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
             d.ellipse([x - 7, 1753, x + 7, 1767], fill=GOLD if k == i else (255, 255, 255, 120))
         return im.convert("RGB")
 
-    shbg = ImageEnhance.Brightness(base[min(1, n - 1)].filter(ImageFilter.GaussianBlur(24))).enhance(0.3)
+    shbg = ImageEnhance.Brightness(base[min(1, n - 1)].resize((W, H)).filter(ImageFilter.GaussianBlur(24))).enhance(0.3)
 
     def sharoit_frame(t):
         im = shbg.copy().convert("RGBA")
@@ -200,7 +215,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
             d.text((W / 2, 1520), cap, font=font(42, "Medium"), fill=(230, 230, 230), anchor="mm")
         return im.convert("RGB")
 
-    endbg = ImageEnhance.Brightness(base[0].filter(ImageFilter.GaussianBlur(28))).enhance(0.35)
+    endbg = ImageEnhance.Brightness(base[0].resize((W, H)).filter(ImageFilter.GaussianBlur(28))).enhance(0.35)
 
     def end_frame(t):
         im = endbg.copy().convert("RGBA")
