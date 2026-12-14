@@ -171,7 +171,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False):
         d = ImageDraw.Draw(im)
         # telefon xavfsiz zonasi: Shorts sarlavhasi (tepada ~210 px) va yon kesilishi (~100 px) ostida qolmasin
         lx = (W - 74 - 14 - int(d.textlength("DACHA LUX", font=font(40)))) // 2
-        ly = YT_TOP + 110 if yt else 250
+        ly = YT_TOP + 110 if yt else 340  # Instagram/TikTok: "Reels" sarlavhasi ostida qolmasin
         im.alpha_composite(small, (lx, ly))
         stext(d, (lx + 88, ly + 38), "DACHA LUX", font(40), GOLD, anchor="lm", sh=2)
         return d
@@ -200,13 +200,14 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False):
     def sharoit_frame(t):
         im = shbg.copy().convert("RGBA")
         d = brand(im)
-        d.text((W / 2, 420), "SHAROITLAR", font=font(76), fill=GOLD, anchor="mm")
-        d.line([(W / 2 - 120, 480), (W / 2 + 120, 480)], fill=GOLD, width=4)
+        so = 0 if yt else 100  # logo pastroq bo'lgani uchun sarlavha ham pastroq
+        d.text((W / 2, 420 + so), "SHAROITLAR", font=font(76), fill=GOLD, anchor="mm")
+        d.line([(W / 2 - 120, 480 + so), (W / 2 + 120, 480 + so)], fill=GOLD, width=4)
         f = font(44, "SemiBold")
         rows = len(sharoit)
         two = rows > 6
         per = (rows + 1) // 2 if two else rows
-        y0 = 620 if rows <= 8 else 580
+        y0 = (620 if rows <= 8 else 580) + so
         gap = 100 if per <= 6 else 86
         for idx, txt in enumerate(sharoit):
             col, row = (idx // per, idx % per) if two else (0, idx)
