@@ -205,6 +205,8 @@
     log("🟢 TAYYOR. Tekshiring va «Опубликовать»ni O'ZINGIZ bosing.");
   }
 
+  DLX.fbText = buildText; // FB Reels bo'limi ham shu matnni ishlatadi
+
   DLX.register({
     key: "fb", name: "Facebook",
     host: /(^|\.)facebook\.com$/,

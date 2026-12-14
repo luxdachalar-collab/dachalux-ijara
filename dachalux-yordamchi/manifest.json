@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "DachaLux yordamchi (OLX | Joymee | Facebook)",
-  "version": "2.3.0",
-  "description": "DachaLux dacha ijarasi e'lonlarini OLX, Joymee va Facebook profil formalariga to'ldirib beradi. Joylash tugmasini o'zingiz bosasiz.",
+  "name": "DachaLux yordamchi (OLX | Joymee | Facebook | FB Reels)",
+  "version": "2.4.0",
+  "description": "DachaLux dacha ijarasi e'lonlarini OLX, Joymee, Facebook profil va Facebook Reels formalariga to'ldirib beradi. Joylash tugmasini o'zingiz bosasiz.",
   "permissions": [
     "storage"
   ],
@@ -23,6 +23,7 @@
         "olx.js",
         "joymee.js",
         "facebook.js",
+        "fbreels.js",
         "panel.js"
       ],
       "run_at": "document_idle"
