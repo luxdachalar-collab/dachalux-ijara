@@ -1062,6 +1062,34 @@
   .qgo.sec { background: #1b1f24; color: var(--gold2); border: 1px solid var(--gold); box-shadow: none; font-size: 14.5px; }
   .qmini { font-size: 12.5px; color: var(--hint); margin: -4px 0 10px 4px; }
   #vSearch .card { margin-bottom: 10px; cursor: pointer; }
+
+  /* Admin: Jadval bo'limi */
+  .tabs .pill { padding: 10px 4px; font-size: 12.5px; white-space: nowrap; }
+  .jsum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+  .js { background: var(--card); border: 1px solid var(--sep); border-radius: 12px; padding: 7px 8px; }
+  .js b { display: block; font-size: 17px; color: var(--gold2, var(--link)); }
+  .js span { font-size: 11px; color: var(--hint); }
+  .jchips { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 4px; scrollbar-width: none; }
+  .jchip { flex: none; padding: 5px 11px; border-radius: 14px; border: 1px solid var(--sep); background: transparent; color: inherit; font-size: 12.5px; }
+  .jchip.on { background: var(--gold, var(--btn)); border-color: var(--gold, var(--btn)); color: #080A0C; }
+  .jh { margin: 14px 2px 8px; font-size: 14px; color: var(--gold2, var(--link)); display: flex; justify-content: space-between; }
+  .jh small { color: var(--hint); font-weight: 400; }
+  .jr { display: flex; align-items: center; gap: 9px; background: var(--card); border: 1px solid var(--sep); border-radius: 13px; padding: 8px; margin-bottom: 6px; }
+  .jr.past { opacity: .55; }
+  .jr.now { border-color: var(--gold, var(--btn)); box-shadow: 0 0 0 1px var(--gold, var(--btn)) inset; }
+  .jt { width: 44px; flex: none; font-weight: 700; font-size: 15px; text-align: center; }
+  .jim { width: 40px; height: 40px; flex: none; border-radius: 9px; background: var(--bg2) center / cover no-repeat; }
+  .jim.e { display: flex; align-items: center; justify-content: center; color: var(--hint); }
+  .jm { flex: 1; min-width: 0; }
+  .jn { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .jp { display: flex; gap: 4px; margin-top: 3px; flex-wrap: wrap; }
+  .jb { font-size: 10.5px; padding: 2px 6px; border-radius: 8px; font-weight: 600; }
+  .jb.ig { background: #5b2a4f; color: #ffb3e0; } .jb.fb, .jb.rl { background: #1f3566; color: #9cc0ff; }
+  .jb.yt { background: #5a1c1c; color: #ff9b9b; } .jb.tt { background: #123d3d; color: #7ff2ec; } .jb.th { background: #333; color: #ddd; }
+  .jst { flex: none; width: 66px; font-size: 11px; color: var(--hint); text-align: right; }
+  .jst.ok { color: #5fd38d; } .jst.w { color: var(--gold2, var(--link)); }
+  .jr .hint, .jnote { color: var(--hint); }
+  .jnote { font-size: 11.5px; margin-top: 10px; line-height: 1.4; }
 </style>
 <link rel="preconnect" href="https://xmuatfimdtuhpaitnwnt.supabase.co" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1139,6 +1167,7 @@
       <button class="pill on" data-tab="new">➕ Yangi e'lon</button>
       <button class="pill" data-tab="mine">📋 E'lonlar</button>
       <button class="pill" data-tab="narx">💰 Narxlar</button>
+      <button class="pill" data-tab="jadval">🗓 Jadval</button>
     </div>
 
     <div class="editbar hidden" id="editBar"><b></b><button type="button" class="pill" id="editCancel">✕ Bekor qilish</button></div>
@@ -1218,6 +1247,7 @@
 
     <div id="mineList" class="hidden"></div>
     <div id="narxList" class="hidden"></div>
+    <div id="jadvalList" class="hidden"></div>
   </section>
 </main>
 
@@ -2737,6 +2767,56 @@ $("#narxList").addEventListener("click", async (ev) => {
   finally { b.disabled = false; b.textContent = old; loadNarx(); }
 });
 
+/* ---------- Jadval: bugun va ertaga qaysi dacha qayerga soat nechida chiqadi ---------- */
+let jadvalData = null, jadvalFiltr = "all";
+const HAFTA = ["dushanba", "seshanba", "chorshanba", "payshanba", "juma", "shanba", "yakshanba"];
+const JFILTR = [["all", "Hammasi"], ["ig", "Instagram"], ["yt", "YouTube"], ["tt", "TikTok"], ["th", "Threads"]];
+const jTurFiltr = (tur) => tur === "YouTube" ? "yt" : tur === "TikTok" ? "tt" : tur === "Threads" ? "th" : "ig";
+const jBadge = (b) => { const c = /^IG/.test(b) ? "ig" : /^FB/.test(b) ? "fb" : b === "YouTube" ? "yt" : b === "TikTok" ? "tt" : "th"; return `<span class="jb ${c}">${esc(b)}</span>`; };
+const JHOLAT = { chiqdi: ["ok", "✓ chiqdi"], navbatda: ["", "navbatda"], chiqyapti: ["w", "⏳ chiqyapti"], bosh: ["", "e'lon yo'q"], ulanmagan: ["", "ulanmagan"] };
+function renderJadval() {
+  const d = jadvalData; if (!d) return;
+  const sum = d.navbat.map((n) => `<div class="js"><b>${n.ulanmagan ? "—" : n.soni}</b><span>${esc(n.nom === "YouTube" ? "YouTube / Reels" : n.nom)}${n.ulanmagan ? " (ulanmagan)" : " navbatda"}</span></div>`).join("");
+  const chips = JFILTR.map(([k, l]) => `<button type="button" class="jchip${k === jadvalFiltr ? " on" : ""}" data-jf="${k}">${l}</button>`).join("");
+  const rows = d.qatorlar.filter((r) => jadvalFiltr === "all" || jTurFiltr(r.tur) === jadvalFiltr);
+  const kun = (n) => {
+    const rr = rows.filter((r) => r.kun === n);
+    const sarl = `<h3 class="jh">${n ? "Ertaga" : "Bugun"}, ${HAFTA[(d.hafta + n) % 7]}${n ? "" : `<small>hozir ${esc(d.hozir.slice(11))}</small>`}</h3>`;
+    return sarl + (rr.length ? rr.map((r) => {
+      const [cl, tx] = JHOLAT[r.holat] || ["", r.holat];
+      const past = r.holat === "chiqdi" || (r.holat === "bosh" && n === 0 && r.vaqt <= d.hozir.slice(11));
+      return `<div class="jr${past ? " past" : ""}${r.holat === "chiqyapti" ? " now" : ""}">
+        <div class="jt">${esc(r.vaqt)}</div>
+        ${r.dacha ? `<div class="jim" data-jid="${r.dacha.id}" style="background-image:url('${esc(r.dacha.rasm)}')"></div>` : `<div class="jim e">—</div>`}
+        <div class="jm"><div class="jn"${r.dacha ? ` data-jid="${r.dacha.id}"` : ""}>${r.dacha ? `#${r.dacha.id} ${esc(r.dacha.nomi)}` : `<span class="hint">Bo'sh vaqt</span>`}</div>
+          <div class="jp">${(r.joy || []).map(jBadge).join("")}</div></div>
+        <div class="jst ${cl}"${r.link ? ` data-jl="${esc(r.link)}"` : ""}>${tx}${r.link ? " ↗" : ""}</div>
+      </div>`;
+    }).join("") : `<div class="hint" style="padding:6px 2px">Bu kunda vaqt yo'q</div>`);
+  };
+  $("#jadvalList").innerHTML = `<div class="jsum">${sum}</div><div class="jchips">${chips}</div>${kun(0)}${kun(1)}
+    <p class="hint jnote">Vaqtlar Toshkent bo'yicha. Navbat e'lon raqami tartibida chiqadi. Dacha nomini bossangiz, tahrirlash ochiladi; "✓ chiqdi ↗" bossangiz, post ochiladi.</p>`;
+}
+async function loadJadval() {
+  if (!jadvalData) $("#jadvalList").innerHTML = `<div class="loader">Yuklanmoqda…</div>`;
+  try { jadvalData = await call("jadval", {}); renderJadval(); }
+  catch (e) { $("#jadvalList").innerHTML = `<div class="empty">Xatolik: ${esc(e.message)}</div>`; }
+}
+$("#jadvalList").addEventListener("click", async (ev) => {
+  const f = ev.target.closest("[data-jf]");
+  if (f) { haptic(); jadvalFiltr = f.dataset.jf; renderJadval(); return; }
+  const l = ev.target.closest("[data-jl]");
+  if (l) { haptic(); openUrl(l.dataset.jl); return; }
+  const j = ev.target.closest("[data-jid]");
+  if (j) {
+    haptic();
+    const id = Number(j.dataset.jid);
+    if (!mineItems.some((x) => x.id === id)) { try { mineItems = (await call("admin_list", {})).items || []; } catch (_) { /* */ } }
+    const e = mineItems.find((x) => x.id === id);
+    if (e) startEdit(e);
+  }
+});
+
 let adminTab = "new";
 function openTab(t) {
   adminTab = t;
@@ -2744,8 +2824,10 @@ function openTab(t) {
   $("#form").classList.toggle("hidden", t !== "new");
   $("#mineList").classList.toggle("hidden", t !== "mine");
   $("#narxList").classList.toggle("hidden", t !== "narx");
+  $("#jadvalList").classList.toggle("hidden", t !== "jadval");
   if (t === "mine") loadMine();
   if (t === "narx") loadNarx();
+  if (t === "jadval") loadJadval();
   window.scrollTo(0, 0);
   syncMainButton();
 }

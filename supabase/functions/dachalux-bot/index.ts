@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "36"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "38"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -1030,6 +1030,80 @@ const ttPending = (e: any) => (e.platformalar || []).includes(TT) && (!(e.joylan
 const RL = "Reels dacha_lux";
 const rlPending = (e: any) => (e.platformalar || []).includes(RL) && (!(e.joylangan?.tarix?.rl || e.joylangan?.rl) || !!e.joylangan?.rl_qayta) &&
   (e.rasmlar || []).length > 0 && (e.joylangan?.rl_xato || 0) < 3;
+// ---------- Admin panel: "🗓 Jadval" (bugun va ertaga qaysi dacha qayerga soat nechida chiqadi) ----------
+// Navbatdagi dachalar vaqtlarga tartib bilan taqsimlanadi (bot ham xuddi shu tartibda chiqaradi).
+// O'tgan vaqtlar uchun joylangan.tarix dan haqiqatda chiqqan dacha topiladi.
+async function jadvalKorish() {
+  const now = Date.now();
+  const k = tashKun(now);
+  const { data } = await db.from(TABLE).select("id,nomi,turi,kichik,rasmlar,platformalar,joylangan,holat").eq("holat", "faol").order("id", { ascending: true });
+  const list = data || [];
+  const qisqa = (e: any) => e ? { id: e.id, nomi: e.nomi || e.turi || "", rasm: e.kichik || (e.rasmlar || [])[0] || "" } : null;
+  const frlP = (e: any) => (e.platformalar || []).includes("FB Reels") && !(e.joylangan?.tarix?.frl || e.joylangan?.frl) &&
+    (e.rasmlar || []).length > 0 && (e.joylangan?.frl_xato || 0) < 3;
+  const ttOn = !!(await getSet("tiktok"));
+  const thOn = !!Deno.env.get("THREADS_TOKEN");
+  type Tur = { tur: JTur; nom: string; kalit: string; keys: string[]; kech: number; q: any[]; badge: (e: any) => string[]; ulanmagan?: boolean };
+  const turlar: Tur[] = [
+    ...ALL_ACCS.map((acc) => ({
+      tur: acc as JTur, nom: PAGES[acc].plat, kalit: "jadval_oxirgi_" + PAGES[acc].plat, keys: [kOf("Instagram", acc), kOf("Facebook", acc)], kech: SLOT_KECH,
+      q: list.filter((e: any) => pending(e, acc).length && !locked(e.joylangan) && (e.joylangan?.xato || 0) < 3),
+      badge: (e: any) => pending(e, acc).map((p) => p === "Instagram" ? "IG " + PAGES[acc].ig : "FB " + PAGES[acc].nom),
+    })),
+    {
+      tur: "yt", nom: "YouTube", kalit: "jadval_oxirgi_yt", keys: ["yt", "rl", "frl"], kech: SLOT_KECH_GH,
+      q: list.filter((e: any) => ytPending(e) || rlPending(e)),
+      badge: (e: any) => [...(ytPending(e) ? ["YouTube"] : []), ...(rlPending(e) ? ["IG Reels"] : []), ...(frlP(e) ? ["FB Reels"] : [])],
+    },
+    {
+      tur: "tt", nom: "TikTok", kalit: "jadval_oxirgi_tt", keys: ["tt"], kech: SLOT_KECH_GH, ulanmagan: !ttOn,
+      q: ttOn ? list.filter(ttPending) : [], badge: () => ["TikTok"],
+    },
+    {
+      tur: "th", nom: "Threads", kalit: "jadval_oxirgi_th", keys: ["th"], kech: SLOT_KECH, ulanmagan: !thOn,
+      q: thOn ? list.filter(thPending) : [], badge: () => ["Threads"],
+    },
+  ];
+  const BADGE: Record<string, string> = { ig: "IG dacha_lux", fb: "FB Dacha Lux Ijara", ig2: "IG dacha.lux", fb2: "FB Dachalux", yt: "YouTube", rl: "IG Reels", frl: "FB Reels", tt: "TikTok", th: "Threads" };
+  const nomi = (n: string) => PAGES.some((x) => x.plat === n) ? "IG " + n : n;
+  const qatorlar: any[] = [];
+  const navbat: any[] = [];
+  for (const t of turlar) {
+    navbat.push({ nom: t.nom, soni: t.q.length, ...(t.ulanmagan ? { ulanmagan: true } : {}) });
+    const belgi = Number(await getSet(t.kalit) || 0);
+    let i = 0;
+    for (const kun of [k, k + 1]) {
+      for (const s of kunSlotlari(t.tur, kun)) {
+        const r: any = { vaqt: tashVaqt(s).slice(11), kun: kun - k, tur: t.nom, ts: s };
+        const otdi = s <= now && (belgi >= s || now - s > t.kech);
+        if (otdi) {
+          // Shu vaqtda haqiqatda chiqqan dacha (tarix vaqti slotdan keyin, oyna ichida)
+          const oyna = s + t.kech + 30 * 60000;
+          let top: any = null, keys: string[] = [];
+          for (const e of list) {
+            const ks = t.keys.filter((x) => { const v = Date.parse(e.joylangan?.tarix?.[x] || ""); return v >= s - 10 * 60000 && v <= oyna; });
+            if (ks.length && (!top || e.id < top.id)) { top = e; keys = ks; }
+          }
+          r.holat = top ? "chiqdi" : "bosh";
+          if (top) {
+            r.dacha = qisqa(top);
+            r.joy = keys.map((x) => BADGE[x]);
+            const p = top.joylangan?.[keys[0]];
+            r.link = p?.permalink || p?.url || (p?.post_id ? "https://facebook.com/" + p.post_id : "");
+          } else r.joy = [nomi(t.nom)];
+        } else {
+          const e = t.ulanmagan ? null : t.q[i++];
+          r.holat = t.ulanmagan ? "ulanmagan" : e ? (s <= now ? "chiqyapti" : "navbatda") : "bosh";
+          r.dacha = qisqa(e);
+          r.joy = e ? t.badge(e) : [nomi(t.nom)];
+        }
+        qatorlar.push(r);
+      }
+    }
+  }
+  qatorlar.sort((a, b) => a.ts - b.ts);
+  return { hozir: tashVaqt(now), hafta: haftaKuni(k), jadval: JADVAL_ON, navbat, qatorlar: qatorlar.map(({ ts: _ts, ...r }) => r) };
+}
 // Kirish: faqat shu repozitoriydagi GitHub Actions (OIDC token: GitHub imzolagan JWT). Umumiy maxfiy kalit kerak emas.
 const GH_ISS = "https://token.actions.githubusercontent.com";
 const GH_REPO = "luxdachalar-collab/dachalux-ijara";
@@ -1513,6 +1587,8 @@ async function api(req: Request, name: string) {
     if (error) return json({ error: error.message }, 500);
     return json({ items: data });
   }
+
+  if (name === "jadval") return json(await jadvalKorish());
 
   if (name === "status") {
     const holat = String(body.holat);
