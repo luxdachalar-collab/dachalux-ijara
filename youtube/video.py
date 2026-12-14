@@ -119,7 +119,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False, ig=False, 
     big = logo.resize((240, int(240 * logo.height / logo.width)))
     # ig=True: keng variant Instagram uchun - hammasi pastroq ("Reels" sarlavhasi va ism ostida qolmasin)
     # fb=True: Facebook - keng rasm pastroqda (pastdagi xira joy ~120 px), nuqtalar rasm ichida
-    top, ph = (220, 1420) if ig else (300, YT_PH) if fb else (YT_TOP, YT_PH)
+    top, ph = (220, 1420) if ig else (220, 1580) if fb else (YT_TOP, YT_PH)
     yt = yt or ig or fb
     base = [fill(f, ph if yt else H) for f in files]
     n = len(base)
