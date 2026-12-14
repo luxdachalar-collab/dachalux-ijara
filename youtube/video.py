@@ -108,6 +108,7 @@ def prep_music(src, td, length=62, start=None):
     return out
 
 
+YT_TOP = 130  # YouTube: rasm tepasi (tepadagi bo'sh joyda logo)
 YT_PH = 1500  # YouTube: rasm balandligi (tepa-pastda ~210 px joy qoladi, rasm kengroq ko'rinadi)
 
 
@@ -149,7 +150,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False):
         if i not in ytbg:  # tepa-past: shu rasmning xira, qoraytirilgan cho'zilgan nusxasi
             ytbg[i] = ImageEnhance.Brightness(base[i].resize((W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(30))).enhance(0.45)
         fr = ytbg[i].copy().convert(im.mode)
-        fr.paste(im, (0, (H - YT_PH) // 2))
+        fr.paste(im, (0, YT_TOP))
         return fr
     name = dacha.get("nomi") or "DACHA"
     cap = f"{dacha['sigim']} kishilik" if dacha.get("sigim") else ""
@@ -162,8 +163,9 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False):
         d = ImageDraw.Draw(im)
         # telefon xavfsiz zonasi: Shorts sarlavhasi (tepada ~210 px) va yon kesilishi (~100 px) ostida qolmasin
         lx = (W - 74 - 14 - int(d.textlength("DACHA LUX", font=font(40)))) // 2
-        im.alpha_composite(small, (lx, 250))
-        stext(d, (lx + 88, 288), "DACHA LUX", font(40), GOLD, anchor="lm", sh=2)
+        ly = 28 if yt else 250  # YouTube: logo rasm ustidagi bo'sh joyda
+        im.alpha_composite(small, (lx, ly))
+        stext(d, (lx + 88, ly + 38), "DACHA LUX", font(40), GOLD, anchor="lm", sh=2)
         return d
 
     def intro_frame(t):
@@ -181,7 +183,8 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False):
         d = brand(im)
         for k in range(n):
             x = W / 2 - (n - 1) * 18 + k * 36
-            d.ellipse([x - 7, 1753, x + 7, 1767], fill=GOLD if k == i else (255, 255, 255, 120))
+            dy = YT_TOP + YT_PH + 50 if yt else 1760
+            d.ellipse([x - 7, dy - 7, x + 7, dy + 7], fill=GOLD if k == i else (255, 255, 255, 120))
         return im.convert("RGB")
 
     shbg = ImageEnhance.Brightness(base[min(1, n - 1)].resize((W, H)).filter(ImageFilter.GaussianBlur(24))).enhance(0.3)
