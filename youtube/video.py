@@ -145,8 +145,10 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
 
     def brand(im):
         d = ImageDraw.Draw(im)
-        im.alpha_composite(small, (60, 110))
-        stext(d, (150, 148), "DACHA LUX", font(40), GOLD, anchor="lm", sh=2)
+        # telefon xavfsiz zonasi: Shorts sarlavhasi (tepada ~210 px) va yon kesilishi (~100 px) ostida qolmasin
+        lx = (W - 74 - 14 - int(d.textlength("DACHA LUX", font=font(40)))) // 2
+        im.alpha_composite(small, (lx, 250))
+        stext(d, (lx + 88, 288), "DACHA LUX", font(40), GOLD, anchor="lm", sh=2)
         return d
 
     def intro_frame(t):
@@ -154,7 +156,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
         d = brand(im)
         a = min(1, t / 0.6)
         yo = int(40 * (1 - a))
-        stext(d, (W / 2, 1300 + yo), name, fit_font(d, name, 130, W - 100), GOLD + (int(255 * a),))
+        stext(d, (W / 2, 1300 + yo), name, fit_font(d, name, 120, 640), GOLD + (int(255 * a),))
         if cap:
             stext(d, (W / 2, 1420 + yo), cap, font(52, "SemiBold"), (255, 255, 255, int(255 * a)))
         return im.convert("RGB")
@@ -171,9 +173,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
 
     def sharoit_frame(t):
         im = shbg.copy().convert("RGBA")
-        d = ImageDraw.Draw(im)
-        im.alpha_composite(small, (60, 110))
-        d.text((150, 148), "DACHA LUX", font=font(40), fill=GOLD, anchor="lm")
+        d = brand(im)
         d.text((W / 2, 420), "SHAROITLAR", font=font(76), fill=GOLD, anchor="mm")
         d.line([(W / 2 - 120, 480), (W / 2 + 120, 480)], fill=GOLD, width=4)
         f = font(44, "SemiBold")
@@ -188,14 +188,14 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
             a = max(0.0, min(1.0, (t - 0.15 * idx) / 0.35))
             if a <= 0:
                 continue
-            x = (110 if col == 0 else 580) if two else 230
+            x = (120 if col == 0 else 530) if two else 200
             y = y0 + row * gap
-            ff = fit_font(d, txt, 44 if two else 52, (420 if two else 700) - 70, "SemiBold") if two else font(52, "SemiBold")
+            ff = fit_font(d, txt, 44 if two else 52, (390 if two else 620) - 70, "SemiBold") if two else font(52, "SemiBold")
             r = 22
             d.ellipse([x, y - r, x + 2 * r, y + r], fill=GOLD + (int(255 * a),))
             d.line([(x + 11, y + 1), (x + 19, y + 9), (x + 33, y - 9)], fill=(20, 20, 20, int(255 * a)), width=6)
             d.text((x + 2 * r + 24, y), txt, font=ff, fill=(255, 255, 255, int(255 * a)), anchor="lm")
-        stext(d, (W / 2, 1440), name, fit_font(d, name, 64, W - 160), GOLD, sh=2)
+        stext(d, (W / 2, 1440), name, fit_font(d, name, 64, 640), GOLD, sh=2)
         if cap:
             d.text((W / 2, 1520), cap, font=font(42, "Medium"), fill=(230, 230, 230), anchor="mm")
         return im.convert("RGB")
