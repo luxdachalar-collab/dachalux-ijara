@@ -112,14 +112,15 @@ YT_TOP = 130  # YouTube: rasm tepasi (tepadagi bo'sh joyda logo)
 YT_PH = 1500  # YouTube: rasm balandligi (tepa-pastda ~210 px joy qoladi, rasm kengroq ko'rinadi)
 
 
-def make_video(dacha, files, out, seg_sek=None, music=None, yt=False, ig=False):
+def make_video(dacha, files, out, seg_sek=None, music=None, yt=False, ig=False, fb=False):
     """seg_sek: har rasm necha soniya (bo'sh bo'lsa 2 s). yt=True: YouTube uchun rasm tepa-pastdan joy tashlab, kengroq."""
     logo = Image.open(LOGO).convert("RGBA")
     small = logo.resize((74, int(74 * logo.height / logo.width)))
     big = logo.resize((240, int(240 * logo.height / logo.width)))
     # ig=True: keng variant Instagram uchun - hammasi pastroq ("Reels" sarlavhasi va ism ostida qolmasin)
-    top, ph = (220, 1420) if ig else (YT_TOP, YT_PH)
-    yt = yt or ig
+    # fb=True: Facebook - rasm pastgacha tushadi (pastda xira joy qolmaydi), nuqtalar rasm ichida
+    top, ph = (220, 1420) if ig else (260, H - 260) if fb else (YT_TOP, YT_PH)
+    yt = yt or ig or fb
     base = [fill(f, ph if yt else H) for f in files]
     n = len(base)
     # 3D (chuqurlik) zoom: model bo'lsa har rasm uchun parallax, bo'lmasa oddiy zoom
@@ -159,7 +160,8 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False, ig=False):
             for yy in range(120):
                 v = int(255 * (yy / 120) ** 1.5)
                 md.line([(0, yy), (W, yy)], fill=v)
-                md.line([(0, ph - 1 - yy), (W, ph - 1 - yy)], fill=v)
+                if top + ph < H:
+                    md.line([(0, ph - 1 - yy), (W, ph - 1 - yy)], fill=v)
             ytbg["m"] = m
         fr.paste(im, (0, top), ytbg["m"])
         return fr
@@ -194,7 +196,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False, ig=False):
         d = brand(im)
         for k in range(n):
             x = W / 2 - (n - 1) * 18 + k * 36
-            dy = top + ph + 50 if yt else 1760
+            dy = 1680 if fb else top + ph + 50 if yt else 1760
             d.ellipse([x - 7, dy - 7, x + 7, dy + 7], fill=GOLD if k == i else (255, 255, 255, 120))
         return im.convert("RGB")
 
