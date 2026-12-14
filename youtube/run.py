@@ -9,6 +9,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import traceback
 import urllib.parse
 import urllib.request
@@ -19,6 +20,21 @@ from video import make_video, prep_music  # noqa: E402
 import tiktok  # noqa: E402
 
 BOT = "https://xmuatfimdtuhpaitnwnt.supabase.co/functions/v1/dachalux-bot"
+# Har kuy qaysi soniyadan boshlansin (admin tanlagan). Ro'yxatda yo'q kuy — eng jonli joyidan.
+KUY_BOSHI = {
+    "Aggressive Cyberpunk (No Vocal).mp3": 19,
+    "Arabic - Arabic Music.mp3": 32,
+    "Christmas Carols.mp3": 32,
+    "Cinematic - Cinematic Music.mp3": 0,
+    "Football - Football Music.mp3": 38,
+    "The Luxury - Real Estate.mp3": 23,
+    "Upbeat - Upbeat Music.mp3": 89,
+}
+
+
+def kuy_boshi(url):
+    nom = urllib.parse.unquote(urllib.parse.urlparse(url).path.rsplit("/", 1)[-1])
+    return KUY_BOSHI.get(nom)
 UA = {"User-Agent": "dachalux-shorts/1.0"}
 
 
@@ -91,6 +107,30 @@ def upload(tok, path, title, desc):
     return d["id"]
 
 
+def reels(e, path):
+    """Instagram dacha_lux Reels (faqat Reels bo'limida): video ochiq papkaga yuklanadi, Instagram qayta ishlagach joylanadi."""
+    r = bot("rlurl", {"id": e["id"]})
+    if r.get("xato"):
+        raise RuntimeError(r["xato"])
+    with open(path, "rb") as f:
+        st, b = http(r["url"], f.read(), {"content-type": "video/mp4", "x-upsert": "true"}, "PUT", timeout=300)
+    if st not in (200, 201):
+        raise RuntimeError(f"video yuklanmadi: HTTP {st} {b[:200]!r}")
+    c = bot("rlpost", {"id": e["id"], "path": r["path"]})
+    if c.get("xato"):
+        raise RuntimeError(c["xato"])
+    for _ in range(60):  # Instagram videoni 10 daqiqagacha qayta ishlaydi
+        time.sleep(10)
+        h = bot("rlholat", {"id": e["id"], "creation": c["creation"], "path": r["path"]})
+        if h.get("xato"):
+            raise RuntimeError(h["xato"])
+        if h.get("done"):
+            print(f"  Reels: {h.get('permalink') or h.get('media_id')}")
+            bot("yttayyor", {"id": e["id"], "platforma": "rl", "media_id": h["media_id"], "permalink": h.get("permalink", "")})
+            return
+    raise RuntimeError("Instagram videoni 10 daqiqada qayta ishlab bo'lmadi")
+
+
 def main():
     q = bot("ytnavbat&ol=1")
     items = q.get("items", [])
@@ -123,11 +163,12 @@ def main():
                 mus = None
                 # har dachaga navbat bilan bitta kuy; qisqa (50 s dan kam) kuy bo'lsa keyingisi
                 for k in range(len(musiqa)):
-                    st, b = http(musiqa[(int(e["id"]) + k) % len(musiqa)])
+                    mu = musiqa[(int(e["id"]) + k) % len(musiqa)]
+                    st, b = http(mu)
                     if st == 200 and b:
                         mp = os.path.join(td, "musiqa_asl")
                         open(mp, "wb").write(b)
-                        mus = prep_music(mp, td)
+                        mus = prep_music(mp, td, start=kuy_boshi(mu))
                         if mus:
                             break
                 dur = make_video(e, files, out, music=mus)
@@ -141,6 +182,12 @@ def main():
                     except Exception as ex:
                         traceback.print_exc()
                         bot("yttayyor", {"id": e["id"], "xato": str(ex)[:300]})
+                if e.get("rl"):
+                    try:
+                        reels(e, out)
+                    except Exception as ex:
+                        traceback.print_exc()
+                        bot("yttayyor", {"id": e["id"], "platforma": "rl", "xato": str(ex)[:300]})
                 if e.get("tt") and tt_tok:
                     try:
                         pid, post_id, user, yopiq, qoralama = tiktok.upload(http, tt_tok, out, e["description"])
@@ -157,6 +204,8 @@ def main():
                 bot("yttayyor", {"id": e["id"], "xato": str(ex)[:300]})
             if e.get("tt"):
                 bot("yttayyor", {"id": e["id"], "platforma": "tt", "xato": str(ex)[:300]})
+            if e.get("rl"):
+                bot("yttayyor", {"id": e["id"], "platforma": "rl", "xato": str(ex)[:300]})
 
 
 if __name__ == "__main__":

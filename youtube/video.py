@@ -21,7 +21,7 @@ FONT = os.path.join(ROOT, "dachalux-yordamchi", "Montserrat.ttf")
 LOGO = os.path.join(ROOT, "logo-mark.png")
 W, H, FPS = 1080, 1920, 30
 GOLD = (226, 184, 92)
-INTRO, END, XF, SH = 3.0, 4.5, 0.5, 4.0
+INTRO, END, XF, SH = 3.0, 4.5, 0.2, 4.0  # XF: rasmdan rasmga o'tish (bilinar-bilinmas)
 
 
 def font(sz, w="ExtraBold"):
@@ -86,8 +86,9 @@ def fit_font(d, text, size, maxw, w="ExtraBold"):
     return font(size, w)
 
 
-def prep_music(src, td, length=62):
-    """Kuyning eng jonli 62 soniyalik qismini kesib oladi. Kuy 50 soniyadan qisqa bo'lsa None."""
+def prep_music(src, td, length=62, start=None):
+    """Kuyning 62 soniyalik qismini kesib oladi: start berilsa o'sha soniyadan, bo'lmasa eng jonli joyidan.
+    Kuy 50 soniyadan qisqa bo'lsa None."""
     import numpy as np
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], capture_output=True).stdout
     a = np.frombuffer(raw, np.int16).astype(np.float32)
@@ -95,7 +96,9 @@ def prep_music(src, td, length=62):
     if sec < 50:
         return None
     best = 0
-    if sec > length + 2:
+    if start is not None:
+        best = max(0, min(int(start), int(sec) - 30))
+    elif sec > length + 2:
         e = np.array([np.sqrt(np.mean(a[i * 8000:(i + 1) * 8000] ** 2)) for i in range(int(sec))])
         w = np.convolve(e, np.ones(length), "valid")[: max(1, int(sec - length))]
         best = int(np.argmax(w))
@@ -105,20 +108,40 @@ def prep_music(src, td, length=62):
 
 
 def make_video(dacha, files, out, seg_sek=None, music=None):
-    """seg_sek: har rasm necha soniya (bo'sh bo'lsa rasm soniga qarab 2.6 s atrofida)."""
+    """seg_sek: har rasm necha soniya (bo'sh bo'lsa 2 s)."""
     logo = Image.open(LOGO).convert("RGBA")
     small = logo.resize((74, int(74 * logo.height / logo.width)))
     big = logo.resize((240, int(240 * logo.height / logo.width)))
     base = [fill(f) for f in files]
     n = len(base)
+    # 3D (chuqurlik) zoom: model bo'lsa har rasm uchun parallax, bo'lmasa oddiy zoom
+    par = [None] * n
+    try:
+        from depth3d import depth_map, Parallax
+        import random
+        rnd = random.Random(dacha.get("id") or 0)
+        modes, prev = [], None
+        for i in range(n):  # effektlar aralash, ketma-ket bir xil bo'lmaydi
+            m = rnd.choice([x for x in ("side", "in", "out", "rise") if x != prev])
+            modes.append(m)
+            prev = m
+        for i, b in enumerate(base):
+            dm = depth_map(b)
+            if dm is None:
+                break
+            par[i] = Parallax(b, dm, zin=(i % 2 == 0), pan=rnd.choice((1, -1)), mode=modes[i])
+    except Exception as ex:  # noqa: BLE001
+        print("3D effekt ishlamadi, oddiy zoom:", ex)
+        par = [None] * n
+
+    def move(i, t):
+        return par[i].frame(t) if par[i] else kb(base[i], t, zin=(i % 2 == 0))
     name = dacha.get("nomi") or "DACHA"
     cap = f"{dacha['sigim']} kishilik" if dacha.get("sigim") else ""
     phone = dacha.get("telefon") or "+998 99 777 02 22"
     sharoit = [x for x in (dacha.get("sharoitlar") or []) if len(x) <= 24][:14]
     intro = INTRO if n > 1 else 8.0
-    seg = 2.6
-    if n > 1:
-        seg = seg_sek or min(5.0, max(2.6, (15 - intro - END + XF * n) / (n - 1)))
+    seg = seg_sek or 2.0  # har rasm 2 soniya (video uzunligi rasm soniga bog'liq)
 
     def brand(im):
         d = ImageDraw.Draw(im)
@@ -127,17 +150,17 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
         return d
 
     def intro_frame(t):
-        im = shade(kb(base[0], t / (intro + 0.5)))
+        im = shade(move(0, t / (intro + 0.5)))
         d = brand(im)
         a = min(1, t / 0.6)
         yo = int(40 * (1 - a))
-        stext(d, (W / 2, 1420 + yo), name, fit_font(d, name, 130, W - 100), GOLD + (int(255 * a),))
+        stext(d, (W / 2, 1300 + yo), name, fit_font(d, name, 130, W - 100), GOLD + (int(255 * a),))
         if cap:
-            stext(d, (W / 2, 1540 + yo), cap, font(52, "SemiBold"), (255, 255, 255, int(255 * a)))
+            stext(d, (W / 2, 1420 + yo), cap, font(52, "SemiBold"), (255, 255, 255, int(255 * a)))
         return im.convert("RGB")
 
     def photo_frame(i, t):
-        im = shade(kb(base[i], t, zin=(i % 2 == 0)))
+        im = shade(move(i, t))
         d = brand(im)
         for k in range(n):
             x = W / 2 - (n - 1) * 18 + k * 36
@@ -172,9 +195,9 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
             d.ellipse([x, y - r, x + 2 * r, y + r], fill=GOLD + (int(255 * a),))
             d.line([(x + 11, y + 1), (x + 19, y + 9), (x + 33, y - 9)], fill=(20, 20, 20, int(255 * a)), width=6)
             d.text((x + 2 * r + 24, y), txt, font=ff, fill=(255, 255, 255, int(255 * a)), anchor="lm")
-        stext(d, (W / 2, 1600), name, fit_font(d, name, 64, W - 160), GOLD, sh=2)
+        stext(d, (W / 2, 1440), name, fit_font(d, name, 64, W - 160), GOLD, sh=2)
         if cap:
-            d.text((W / 2, 1680), cap, font=font(42, "Medium"), fill=(230, 230, 230), anchor="mm")
+            d.text((W / 2, 1520), cap, font=font(42, "Medium"), fill=(230, 230, 230), anchor="mm")
         return im.convert("RGB")
 
     endbg = ImageEnhance.Brightness(base[0].filter(ImageFilter.GaussianBlur(28))).enhance(0.35)
@@ -193,11 +216,12 @@ def make_video(dacha, files, out, seg_sek=None, music=None):
         d.text((W / 2, 1520), "Barcha dachalar - bot ichida", font=font(38, "Medium"), fill=(220, 220, 220), anchor="mm")
         return im.convert("RGB")
 
+    # Tartib: 1) nom  2) sharoitlar  3) rasmlar (Mini App'dagi tartibda)  4) aloqa
     clips = [(intro, intro_frame)]
-    for i in range(1, n):
-        clips.append((seg, lambda t, i=i: photo_frame(i, t / seg)))
     if sharoit:
         clips.append((SH, sharoit_frame))
+    for i in range(1, n):
+        clips.append((seg, lambda t, i=i: photo_frame(i, t / seg)))
     clips.append((END, end_frame))
     starts, s = [], 0.0
     for dur, _ in clips:
