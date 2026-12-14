@@ -32,9 +32,12 @@ KUY_BOSHI = {
 }
 
 
+def kuy_nomi(url):
+    return urllib.parse.unquote(urllib.parse.urlparse(url).path.rsplit("/", 1)[-1])
+
+
 def kuy_boshi(url):
-    nom = urllib.parse.unquote(urllib.parse.urlparse(url).path.rsplit("/", 1)[-1])
-    return KUY_BOSHI.get(nom)
+    return KUY_BOSHI.get(kuy_nomi(url))
 UA = {"User-Agent": "dachalux-shorts/1.0"}
 
 
@@ -162,8 +165,10 @@ def main():
                 out = os.path.join(td, "shorts.mp4")
                 mus = None
                 # har dachaga navbat bilan bitta kuy; qisqa (50 s dan kam) kuy bo'lsa keyingisi
-                for k in range(len(musiqa)):
-                    mu = musiqa[(int(e["id"]) + k) % len(musiqa)]
+                tartib = [musiqa[(int(e["id"]) + k) % len(musiqa)] for k in range(len(musiqa))]
+                if e.get("kuy"):  # admin aniq kuy tanlagan bo'lsa — o'sha birinchi
+                    tartib.sort(key=lambda u: kuy_nomi(u) != e["kuy"])
+                for mu in tartib:
                     st, b = http(mu)
                     if st == 200 and b:
                         mp = os.path.join(td, "musiqa_asl")
