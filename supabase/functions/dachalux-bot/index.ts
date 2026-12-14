@@ -1090,6 +1090,15 @@ async function ytSlot(tur: "yt" | "tt", ol: boolean, bor: boolean): Promise<bool
 }
 async function ytQueue(ol = false) {
   const { data } = await db.from(TABLE).select("*").eq("holat", "faol").order("id", { ascending: true });
+  // Admin "hozir chiqar" (bot_sozlamalar.yt_hozir = {"id":1,"kuy":"fayl.mp3"}): jadvalni kutmasdan bitta YouTube videosi
+  const hz = await getSet("yt_hozir");
+  if (hz) {
+    let o: any = {};
+    try { o = JSON.parse(hz); } catch (_) { o = { id: Number(hz) }; }
+    const e = (data || []).find((x: any) => x.id === Number(o.id));
+    if (ol) await setSet("yt_hozir", null);
+    if (e) return [{ ...ytItem(e), yt: true, tt: false, rl: false, kuy: o.kuy || null }];
+  }
   const ttOn = !!(await getSet("tiktok")); // TikTok ulanmagan bo'lsa, faqat TikTok uchun video yasalmaydi
   const ytE = (data || []).find((e: any) => ytPending(e) || rlPending(e));
   const ttE = ttOn ? (data || []).find(ttPending) : undefined;
@@ -1098,11 +1107,11 @@ async function ytQueue(ol = false) {
   const tanlov = new Map<number, { yt: boolean; tt: boolean; e: any }>();
   if (ytOk) tanlov.set(ytE.id, { yt: ytPending(ytE), tt: false, e: ytE });
   if (ttOk) { const x = tanlov.get(ttE.id); if (x) x.tt = true; else tanlov.set(ttE.id, { yt: false, tt: true, e: ttE }); }
-  return [...tanlov.values()].map(({ yt, tt, e }) => ({
+  return [...tanlov.values()].map(({ yt, tt, e }) => ({ ...ytItem(e), yt, tt, rl: rlPending(e) }));
+}
+function ytItem(e: any) {
+  return {
     id: e.id,
-    yt,
-    tt,
-    rl: rlPending(e),
     nomi: String(e.nomi || "Dacha").replace(/^dacha\s*[-–—:]?\s*/i, "").trim().toUpperCase() || "DACHA",
     sigim: e.sigim || null,
     hudud: e.hudud || null,
@@ -1111,7 +1120,7 @@ async function ytQueue(ol = false) {
     rasmlar: (e.rasmlar || []).slice(0, 20), // Mini App'dagi tartibda, 20 tagacha, har biri 2 soniya
     title: ytTitle(e),
     description: socialCaption(e, "fb").replace(/[<>]/g, "").slice(0, 4900),
-  }));
+  };
 }
 async function ytDone(b: any) {
   const id = Number(b.id);
