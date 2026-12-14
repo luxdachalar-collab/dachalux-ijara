@@ -119,7 +119,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False, ig=False, 
     big = logo.resize((240, int(240 * logo.height / logo.width)))
     # ig=True: keng variant Instagram uchun - hammasi pastroq ("Reels" sarlavhasi va ism ostida qolmasin)
     # fb=True: Facebook - keng rasm pastroqda (pastdagi xira joy ~120 px), nuqtalar rasm ichida
-    top, ph = (220, 1420) if ig else (220, 1580) if fb else (YT_TOP, YT_PH)
+    top, ph = (220, 1420) if ig else (150, 1650) if fb else (YT_TOP, YT_PH)
     yt = yt or ig or fb
     base = [fill(f, ph if yt else H) for f in files]
     n = len(base)
@@ -176,7 +176,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False, ig=False, 
         d = ImageDraw.Draw(im)
         # telefon xavfsiz zonasi: Shorts sarlavhasi (tepada ~210 px) va yon kesilishi (~100 px) ostida qolmasin
         lx = (W - 74 - 14 - int(d.textlength("DACHA LUX", font=font(40)))) // 2
-        ly = top + 110 if yt else 340  # Instagram/TikTok: "Reels" sarlavhasi ostida qolmasin
+        ly = 330 if fb else top + 110 if yt else 340  # Instagram/TikTok: "Reels" sarlavhasi ostida qolmasin
         im.alpha_composite(small, (lx, ly))
         stext(d, (lx + 88, ly + 38), "DACHA LUX", font(40), GOLD, anchor="lm", sh=2)
         return d
@@ -205,7 +205,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False, ig=False, 
     def sharoit_frame(t):
         im = shbg.copy().convert("RGBA")
         d = brand(im)
-        so = (top - YT_TOP) if yt else 100  # logo pastroq bo'lgani uchun sarlavha ham pastroq
+        so = (90 if fb else top - YT_TOP) if yt else 100  # logo pastroq bo'lgani uchun sarlavha ham pastroq
         d.text((W / 2, 420 + so), "SHAROITLAR", font=font(76), fill=GOLD, anchor="mm")
         d.line([(W / 2 - 120, 480 + so), (W / 2 + 120, 480 + so)], fill=GOLD, width=4)
         f = font(44, "SemiBold")
