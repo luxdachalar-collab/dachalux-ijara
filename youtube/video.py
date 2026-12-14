@@ -148,9 +148,17 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False):
         if not isinstance(im, Image.Image):
             im = Image.fromarray(im)
         if i not in ytbg:  # tepa-past: shu rasmning xira, qoraytirilgan cho'zilgan nusxasi
-            ytbg[i] = ImageEnhance.Brightness(base[i].resize((W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(30))).enhance(0.45)
+            ytbg[i] = ImageEnhance.Brightness(base[i].resize((W, H), Image.BICUBIC).filter(ImageFilter.GaussianBlur(40))).enhance(0.8)
         fr = ytbg[i].copy().convert(im.mode)
-        fr.paste(im, (0, YT_TOP))
+        if "m" not in ytbg:  # rasm cheti fonga silliq o'tadi (chegarasi bilinmaydi)
+            m = Image.new("L", (W, YT_PH), 255)
+            md = ImageDraw.Draw(m)
+            for yy in range(120):
+                v = int(255 * (yy / 120) ** 1.5)
+                md.line([(0, yy), (W, yy)], fill=v)
+                md.line([(0, YT_PH - 1 - yy), (W, YT_PH - 1 - yy)], fill=v)
+            ytbg["m"] = m
+        fr.paste(im, (0, YT_TOP), ytbg["m"])
         return fr
     name = dacha.get("nomi") or "DACHA"
     cap = f"{dacha['sigim']} kishilik" if dacha.get("sigim") else ""
@@ -163,7 +171,7 @@ def make_video(dacha, files, out, seg_sek=None, music=None, yt=False):
         d = ImageDraw.Draw(im)
         # telefon xavfsiz zonasi: Shorts sarlavhasi (tepada ~210 px) va yon kesilishi (~100 px) ostida qolmasin
         lx = (W - 74 - 14 - int(d.textlength("DACHA LUX", font=font(40)))) // 2
-        ly = 28 if yt else 250  # YouTube: logo rasm ustidagi bo'sh joyda
+        ly = YT_TOP + 110 if yt else 250
         im.alpha_composite(small, (lx, ly))
         stext(d, (lx + 88, ly + 38), "DACHA LUX", font(40), GOLD, anchor="lm", sh=2)
         return d
