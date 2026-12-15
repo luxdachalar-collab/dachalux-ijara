@@ -21,7 +21,7 @@ try:
     jobs = json.loads(base64.b64decode(os.environ["JOB"]))
     holat(f"BOSHLANDI: {len(jobs)} klip")
     t = time.time()
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "git+https://github.com/huggingface/diffusers",
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "diffusers @ https://github.com/huggingface/diffusers/archive/refs/heads/main.zip",
                     "transformers", "accelerate", "ftfy", "sentencepiece", "protobuf", "imageio", "imageio-ffmpeg",
                     "hf_transfer", "pillow", "numpy"], check=True)
     holat(f"kutubxonalar o'rnatildi ({time.time()-t:.0f}s)")
