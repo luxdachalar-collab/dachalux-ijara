@@ -6,10 +6,13 @@ KEY = os.environ.get("RUNPOD_API_KEY", "")
 API = "https://xmuatfimdtuhpaitnwnt.supabase.co/functions/v1/dachalux-bot?api=list"
 EP = "https://api.runpod.ai/v2/wan-2-2-i2v-720"
 NOMI = os.environ.get("DACHA", "flarida").lower()
-IDX = [int(x) for x in os.environ.get("RASMLAR", "0,3,6").split(",")][:3]  # ko'pi bilan 3 ta
-PROMPT = ("Slow smooth cinematic camera dolly forward through the space, luxury real estate tour video, "
-          "steady gimbal shot, photorealistic, natural lighting, everything stays still and solid")
-NEG = "people, text, watermark, warping, distorted furniture, melting, flicker, blur, shaky camera"
+# rasm raqami -> kamera harakati (master prompt asosida). Ko'pi bilan 6 ta.
+REJA = json.load(open(os.path.join(os.path.dirname(__file__), "reja.json")))[:6]
+IDX = [r["rasm"] for r in REJA]
+STIL = (" Luxury real estate cinematic tour, professional gimbal stabilization, wide-angle lens, realistic camera physics, "
+        "photorealistic, natural lighting, sharp architectural details, preserve original architecture, furniture and room layout, "
+        "nothing in the scene moves except the camera.")
+NEG = "people, text, watermark, warping, distorted furniture, bending walls, melting, morphing, flicker, CGI look, cartoon, shaky camera, extra objects"
 
 def req(url, data=None):
     h = {"Authorization": f"Bearer {KEY}", "Content-Type": "application/json"}
@@ -26,10 +29,10 @@ rasm = e["rasmlar"]
 print(f"Dacha #{e['id']}: {len(rasm)} rasm; tanlandi {IDX}")
 os.makedirs("out", exist_ok=True)
 jami = 0.0
-for n, i in enumerate(IDX, 1):
+for n, (i, r) in enumerate(zip(IDX, REJA), 1):
     url = rasm[i]
     print(f"[{n}] rasm {i}: {url}")
-    j = req(f"{EP}/run", {"input": {"prompt": PROMPT, "negative_prompt": NEG, "image": url,
+    j = req(f"{EP}/run", {"input": {"prompt": r["kamera"] + STIL, "negative_prompt": NEG, "image": url,
             "num_inference_steps": 30, "duration": 5, "size": "720*1280", "guidance": 5, "seed": 42,
             "enable_safety_checker": True}})
     jid = j["id"]
@@ -43,6 +46,5 @@ for n, i in enumerate(IDX, 1):
         print(json.dumps(s)[:500]); continue
     out = s["output"]
     jami += float(out.get("cost") or 0)
-    urllib.request.urlretrieve(out["result"], f"out/ai-klip-{n}-rasm{i}.mp4")
-    urllib.request.urlretrieve(url, f"out/asl-rasm{i}.jpg")
-print(f"Jami xarajat: ${jami:.2f}")
+    urllib.request.urlretrieve(out["result"], f"out/yangi-{n}-rasm{i:02d}.mp4")
+    print(f"Jami xarajat: ${jami:.2f}")
