@@ -2427,6 +2427,20 @@ function enhanceCanvas(c) {
   return c;
 }
 const nextFrame = () => new Promise((r) => setTimeout(r, 0));
+// Video (Shorts/Reels/TikTok) uchun katta nusxa: 2560 px. Asl rasm 1600 px dan sezilarli katta bo'lsagina yasaladi
+// (kichik rasmni kattalashtirish foyda bermaydi). Tiniqlashtirilgan rasmda katta nusxa ham tiniqlashtiriladi.
+const KATTA = 2560;
+async function makeKatta(p) {
+  if (!p.file || !(p.big > 1900)) return null;
+  const src = URL.createObjectURL(p.file);
+  try {
+    const img = await loadImg(src);
+    await nextFrame();
+    const c = shrinkCanvas(img, KATTA);
+    if (p.enh) { await nextFrame(); enhanceCanvas(c); }
+    return await toJpeg(c, 0.88);
+  } finally { URL.revokeObjectURL(src); }
+}
 async function enhancedBlobFrom(src, cors) {
   const img = await loadImg(src, cors);
   await nextFrame();
@@ -2488,7 +2502,8 @@ async function addFiles(list) {
       const orig = await toJpeg(c, 0.85);
       let blob = orig, enh = false;
       try { await nextFrame(); blob = await toJpeg(enhanceCanvas(c)); enh = true; } catch (err) { console.warn("enhance", err); }
-      p = { blob, orig, enh, url: URL.createObjectURL(blob) };
+      // file: asl rasm (video uchun katta 2560 px nusxa shundan yasaladi); big: asl rasmning uzun tomoni
+      p = { blob, orig, enh, url: URL.createObjectURL(blob), file: f, big: Math.max(img.naturalWidth, img.naturalHeight) };
     } catch (err) {
       p = { blob: f, url: URL.createObjectURL(f) };
     }
@@ -2638,6 +2653,14 @@ async function submitForm() {
   let n = 0;
   const order = photos.map((p) => (p.remote ? "r:" + p.remote : "n:" + n++));
   photos.filter((p) => !p.remote).forEach((p, i) => fd.append("photos", p.blob, `photo${i}${p.enh ? "-t" : ""}.jpg`));
+  { // video uchun katta nusxalar (bo'lmasa video oddiy rasmdan yasaladi)
+    const fresh = photos.filter((p) => !p.remote);
+    sending = true; tg?.MainButton.showProgress(); // bir necha soniya — ikki marta bosilmasin
+    for (let i = 0; i < fresh.length && i < MAX_PHOTOS; i++) {
+      try { const k = await makeKatta(fresh[i]); if (k) fd.append(`katta_${i}`, k, `katta${i}.jpg`); } catch (err) { console.warn("katta", err); }
+    }
+    sending = false; tg?.MainButton.hideProgress();
+  }
   fd.set("order", JSON.stringify(order));
   if (photos[0]) { try { fd.append("kichik", await makeThumb(photos[0]), "kichik.jpg"); } catch (err) { console.warn("kichik", err); } }
   // Instagram/Facebook/OLX/Joymee uchun yozuvli muqova (botdagi rasmlar toza qoladi)

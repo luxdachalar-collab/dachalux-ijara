@@ -7,6 +7,7 @@ Kalitlar hech qachon logga chiqarilmaydi.
 """
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -154,14 +155,21 @@ def main():
         try:
             with tempfile.TemporaryDirectory() as td:
                 files = []
+                katta = 0
                 for i, u in enumerate(e["rasmlar"]):
-                    st, b = http(u)
+                    # avval video uchun katta (2560 px) nusxa, bo'lmasa oddiy rasm
+                    st, b = http(re.sub(r"\.jpg$", "-k.jpg", u)) if u.endswith(".jpg") else (0, b"")
+                    if st == 200 and b:
+                        katta += 1
+                    else:
+                        st, b = http(u)
                     if st == 200 and b:
                         p = os.path.join(td, f"{i}.jpg")
                         open(p, "wb").write(b)
                         files.append(p)
                 if not files:
                     raise RuntimeError("rasmlar yuklab olinmadi")
+                print(f"  katta nusxa: {katta} ta / {len(files)}")
                 out = os.path.join(td, "shorts.mp4")
                 mus = None
                 # har dachaga navbat bilan bitta kuy; qisqa (50 s dan kam) kuy bo'lsa keyingisi
