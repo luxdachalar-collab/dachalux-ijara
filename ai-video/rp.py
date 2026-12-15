@@ -1,6 +1,9 @@
 """RunPod yordamchi (GitHub Actions'da ishlaydi). Kalit faqat secret'dan olinadi, ekranga chiqmaydi.
 Rejimlar: tekshir (bepul: ruxsat + videokarta bormi), pod (doimiy disk + videokarta, kliplar)."""
 import json, os, sys, time, base64, urllib.request, urllib.error
+UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36"}
+def oqi(url, timeout=30):
+    return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout).read()
 KEY = os.environ["RUNPOD_API_KEY"]
 API = "https://api.runpod.io/v2"
 VOL_NAME = "dachalux-wan"; VOL_GB = 40
@@ -64,6 +67,23 @@ def tozala():
         if p.get("name") == "dachalux-wan-sinov":
             st2, _ = call("DELETE", f"{API}/pods/{p['id']}"); print("eski videokarta o'chirildi:", st2)
 
+def kuzat(jobs, pid, narx, t0, limit):
+    base = f"https://{pid}-8000.proxy.runpod.net"; holat = ""
+    try:
+        while time.time() - t0 < limit:
+            try: holat = oqi(f"{base}/holat.txt", 20).decode().strip()
+            except Exception as e: holat = f"(ochilmoqda: {e})"
+            print(f"{int((time.time()-t0)/60):3d} daq: {holat[-200:]}", flush=True)
+            if holat.startswith("TAYYOR") or holat.startswith("XATO"): break
+            time.sleep(30)
+        os.makedirs("ai-video/natija/pod", exist_ok=True)
+        for n in ["log.txt"] + [j["nomi"] + ".mp4" for j in jobs]:
+            try: open(f"ai-video/natija/pod/{n}", "wb").write(oqi(f"{base}/{n}", 300)); print("olindi:", n)
+            except Exception as e: print("olinmadi:", n, e)
+    finally:
+        st, _ = call("DELETE", f"{API}/pods/{pid}")
+        print(f"Videokarta O'CHIRILDI (HTTP {st}). Bu kuzatuvda {(time.time()-t0)/60:.0f} daqiqa")
+
 def pod(jobs, branch):
     tozala()
     v = volume()
@@ -96,7 +116,7 @@ def pod(jobs, branch):
         while time.time() - t0 < 100 * 60:
             time.sleep(30)
             try:
-                holat = urllib.request.urlopen(f"{base}/holat.txt", timeout=20).read().decode().strip()
+                holat = oqi(f"{base}/holat.txt", 20).decode().strip()
             except Exception:
                 holat = "(ochilmoqda)"
             print(f"{int((time.time()-t0)/60):3d} daq: {holat[-200:]}", flush=True)
@@ -104,7 +124,7 @@ def pod(jobs, branch):
         os.makedirs("ai-video/natija/pod", exist_ok=True)
         for n in ["log.txt"] + [j["nomi"] + ".mp4" for j in jobs]:
             try:
-                urllib.request.urlretrieve(f"{base}/{n}", f"ai-video/natija/pod/{n}"); print("olindi:", n)
+                open(f"ai-video/natija/pod/{n}", "wb").write(oqi(f"{base}/{n}", 300)); print("olindi:", n)
             except Exception as e:
                 print("olinmadi:", n, e)
     finally:
@@ -115,13 +135,21 @@ def pod(jobs, branch):
 if __name__ == "__main__":
     m = sys.argv[1]
     if m == "tekshir": tekshir()
+    if m == "olish":
+        reja = json.load(open("ai-video/reja.json"))
+        jobs = [{"nomi": f"pod-{n}-rasm{r['rasm']:02d}"} for n, r in enumerate(reja, 1)]
+        st, j = call("GET", f"{API}/pods")
+        p = next((p for p in lst(j, "pods", "items") if p.get("name") == "dachalux-wan-sinov"), None)
+        if not p: sys.exit("videokarta topilmadi")
+        print("pod:", p.get("status"), p.get("startedAt"), p.get("cost"))
+        kuzat(jobs, p["id"], p.get("cost"), time.time(), 60 * 60)
     if m == "holat":
         st, j = call("GET", f"{API}/pods")
         for p in lst(j, "pods", "items"):
             print("pod:", p.get("name"), p.get("status"), p.get("cost"), (p.get("gpu") or {}).get("id"), p.get("startedAt"))
             if p.get("name") == "dachalux-wan-sinov":
                 for f in ("holat.txt", "log.txt"):
-                    try: print(f, "::", urllib.request.urlopen(f"https://{p['id']}-8000.proxy.runpod.net/{f}", timeout=20).read().decode()[-1500:])
+                    try: print(f, "::", oqi(f"https://{p['id']}-8000.proxy.runpod.net/{f}", 20).decode()[-1500:])
                     except Exception as e: print(f, "olinmadi:", e)
     if m == "pod":
         reja = json.load(open("ai-video/reja.json"))

@@ -18,6 +18,7 @@ jobs:
         run: |
           R=$(cat ai-video/rejim.txt | tr -d '[:space:]')
           if [ "$R" = "rasmlar" ]; then python3 ai-video/rasmlar.py; fi
+          if [ "$R" = "olish" ]; then python3 ai-video/rp.py olish; fi
           if [ "$R" = "holat" ]; then python3 ai-video/rp.py holat; fi
           if [ "$R" = "tekshir" ]; then python3 ai-video/rp.py tekshir; fi
           if [ "$R" = "pod" ]; then python3 ai-video/rp.py pod "$GITHUB_REF_NAME"; fi
