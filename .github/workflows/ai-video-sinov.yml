@@ -1,0 +1,17 @@
+name: AI video sinov (faqat namuna)
+on:
+  push:
+    branches: [claude/project-thread-ytm4d6]
+    paths: [ai-video/**, .github/workflows/ai-video-sinov.yml]
+jobs:
+  sinov:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 ai-video/sinov.py
+        env:
+          RUNPOD_API_KEY: ${{ secrets.RUNPOD_API_KEY }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ai-kliplar, path: out/, if-no-files-found: ignore }
