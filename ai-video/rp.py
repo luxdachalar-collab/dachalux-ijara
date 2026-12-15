@@ -58,7 +58,14 @@ def volume():
     if st not in (200, 201): sys.exit(f"disk yaratilmadi: {st} {v}")
     print("Disk yaratildi:", dc, VOL_GB, "GB (oyiga ~$%.2f)" % (VOL_GB * 0.07)); return v
 
+def tozala():
+    st, j = call("GET", f"{API}/pods")
+    for p in lst(j, "pods", "items"):
+        if p.get("name") == "dachalux-wan-sinov":
+            st2, _ = call("DELETE", f"{API}/pods/{p['id']}"); print("eski videokarta o'chirildi:", st2)
+
 def pod(jobs, branch):
+    tozala()
     v = volume()
     env = {"JOB": base64.b64encode(json.dumps(jobs).encode()).decode(), "RP_KEY": KEY,
            "PIP_CACHE_DIR": "/workspace/pip", "HF_HUB_ENABLE_HF_TRANSFER": "1"}
