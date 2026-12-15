@@ -61,17 +61,17 @@ def volume():
 def pod(jobs, branch):
     v = volume()
     env = {"JOB": base64.b64encode(json.dumps(jobs).encode()).decode(), "RP_KEY": KEY,
-           "HF_HOME": "/workspace/hf", "PIP_CACHE_DIR": "/workspace/pip", "HF_HUB_ENABLE_HF_TRANSFER": "1"}
+           "PIP_CACHE_DIR": "/workspace/pip", "HF_HUB_ENABLE_HF_TRANSFER": "1"}
     src = f"https://raw.githubusercontent.com/luxdachalar-collab/dachalux-ijara/{branch}/ai-video/pod_ish.py"
     cmd = f"python3 -c \"import urllib.request as u; open('/pod_ish.py','wb').write(u.urlopen('{src}').read())\" && python3 -u /pod_ish.py"
     dc = v.get("dataCenter"); avail = dict(stock().get(dc, []))
     from datetime import datetime, timedelta, timezone
-    stop_at = (datetime.now(timezone.utc) + timedelta(minutes=85)).strftime("%Y-%m-%dT%H:%M:%SZ")  # xavfsizlik: o'zi to'xtaydi
+    stop_at = (datetime.now(timezone.utc) + timedelta(minutes=110)).strftime("%Y-%m-%dT%H:%M:%SZ")  # xavfsizlik: o'zi to'xtaydi
     p = None
     for g in sorted(GPUS, key=lambda g: GPUS.index(g)):
         if avail and avail.get(g) in (None, "NONE"): continue
         body = {"name": "dachalux-wan-sinov", "image": "pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime",
-                "cloud": "SECURE", "gpu": {"id": g, "count": 1}, "disk": 40, "dataCenterIds": [dc],
+                "cloud": "SECURE", "gpu": {"id": g, "count": 1}, "disk": 80, "dataCenterIds": [dc],
                 "mounts": {"network": [{"volumeId": v["id"], "path": "/workspace"}]},
                 "ports": ["8000/http"], "env": env, "cmd": ["bash", "-c", cmd], "stopAt": stop_at,
                 "restarts": {"policy": "NEVER", "terminateOnExit": True}}
@@ -86,7 +86,7 @@ def pod(jobs, branch):
     base = f"https://{pid}-8000.proxy.runpod.net"
     holat = ""
     try:
-        while time.time() - t0 < 80 * 60:
+        while time.time() - t0 < 100 * 60:
             time.sleep(30)
             try:
                 holat = urllib.request.urlopen(f"{base}/holat.txt", timeout=20).read().decode().strip()
