@@ -115,6 +115,14 @@ def pod(jobs, branch):
 if __name__ == "__main__":
     m = sys.argv[1]
     if m == "tekshir": tekshir()
+    if m == "holat":
+        st, j = call("GET", f"{API}/pods")
+        for p in lst(j, "pods", "items"):
+            print("pod:", p.get("name"), p.get("status"), p.get("cost"), (p.get("gpu") or {}).get("id"), p.get("startedAt"))
+            if p.get("name") == "dachalux-wan-sinov":
+                for f in ("holat.txt", "log.txt"):
+                    try: print(f, "::", urllib.request.urlopen(f"https://{p['id']}-8000.proxy.runpod.net/{f}", timeout=20).read().decode()[-1500:])
+                    except Exception as e: print(f, "olinmadi:", e)
     if m == "pod":
         reja = json.load(open("ai-video/reja.json"))
         items = json.load(urllib.request.urlopen("https://xmuatfimdtuhpaitnwnt.supabase.co/functions/v1/dachalux-bot?api=list", timeout=60))["items"]
