@@ -2,10 +2,8 @@
 Rejimlar: tekshir (bepul: ruxsat + videokarta bormi), pod (doimiy disk + videokarta, kliplar)."""
 import json, os, sys, time, base64, urllib.request, urllib.error
 KEY = os.environ["RUNPOD_API_KEY"]
-REST = "https://rest.runpod.io/v1"
-GQL = "https://api.runpod.io/graphql"
+API = "https://api.runpod.io/v2"
 VOL_NAME = "dachalux-wan"; VOL_GB = 40
-DCS = ["EU-RO-1", "EU-SE-1", "EU-CZ-1", "US-KS-2", "US-TX-3", "CA-MTL-1", "EU-NL-1"]
 GPUS = ["NVIDIA GeForce RTX 4090", "NVIDIA L40S", "NVIDIA RTX A6000", "NVIDIA A40", "NVIDIA L40", "NVIDIA RTX 6000 Ada Generation", "NVIDIA GeForce RTX 5090"]
 
 def call(method, url, data=None):
@@ -17,40 +15,46 @@ def call(method, url, data=None):
     except urllib.error.HTTPError as e:
         return e.code, e.read().decode()[:400]
 
+def lst(j, *keys):
+    if isinstance(j, list): return j
+    for k in keys:
+        if isinstance(j, dict) and isinstance(j.get(k), list): return j[k]
+    return []
+
 def stock():
-    q = "query { gpuTypes { id memoryInGb " + " ".join(
-        f'{d.replace("-", "_")}: lowestPrice(input: {{gpuCount: 1, dataCenterId: "{d}", secureCloud: true}}) {{ stockStatus uninterruptablePrice }}'
-        for d in DCS) + " } }"
-    st, j = call("POST", GQL, {"query": q})
-    if st != 200 or "data" not in j: print("GraphQL:", st, str(j)[:300]); return {}
+    st, j = call("GET", f"{API}/catalog/datacenters?include=GPU_AVAILABILITY&networkVolumeTypes=STANDARD")
+    if st != 200: print("markazlar:", st, str(j)[:300]); return {}
     res = {}
-    for g in j["data"]["gpuTypes"]:
-        if g["id"] not in GPUS: continue
-        for d in DCS:
-            lp = g.get(d.replace("-", "_")) or {}
-            if lp.get("stockStatus"):
-                res.setdefault(d, []).append((g["id"], lp["stockStatus"], lp.get("uninterruptablePrice")))
+    for d in lst(j, "dataCenters"):
+        g = [(a["id"], a["availability"]) for a in d.get("gpuAvailability") or [] if a["id"] in GPUS and a.get("availability") not in (None, "NONE")]
+        if g: res[d["id"]] = g
     return res
 
 def tekshir():
-    for name, url in [("pods", f"{REST}/pods"), ("networkvolumes", f"{REST}/networkvolumes")]:
-        st, j = call("GET", url); print(f"{name}: HTTP {st}", (f"{len(j)} ta" if isinstance(j, list) else str(j)[:200]))
-    for d, lst in stock().items():
-        print(d, "|", "; ".join(f"{g.replace('NVIDIA ','')} {s} ${p}/soat" for g, s, p in lst))
+    for name, url in [("pods", f"{API}/pods"), ("network-volumes", f"{API}/network-volumes")]:
+        st, j = call("GET", url); print(f"{name}: HTTP {st}", str(j)[:300] if st != 200 else "OK")
+    st, j = call("GET", f"{API}/catalog/gpus")
+    if st == 200:
+        for g in lst(j, "gpus", "gpuTypes"):
+            if g.get("id") in GPUS: print("narx:", {k: v for k, v in g.items() if "price" in k.lower() or k in ("id", "memory", "memoryInGb")})
+    else: print("gpus:", st, str(j)[:200])
+    for d, l in stock().items():
+        print(d, "|", "; ".join(f"{g.replace('NVIDIA ','')} {a}" for g, a in l))
 
 def best_dc():
     s = stock(); score = {"High": 3, "Medium": 2, "Low": 1}
+    score = {"HIGH": 3, "MEDIUM": 2, "LOW": 1}
     best = max(s.items(), key=lambda kv: sum(score.get(x[1], 0) for x in kv[1] if x[0] in GPUS[:3]) * 10 + len(kv[1]), default=(None, []))
     return best[0], s
 
 def volume():
-    st, vols = call("GET", f"{REST}/networkvolumes")
+    st, vols = call("GET", f"{API}/network-volumes")
     if st != 200: sys.exit(f"disk ro'yxati: {st} {vols}")
-    for v in vols:
-        if v.get("name") == VOL_NAME: print("Disk bor:", v.get("dataCenterId"), v.get("size"), "GB"); return v
+    for v in lst(vols, "networkVolumes", "volumes", "items"):
+        if v.get("name") == VOL_NAME: print("Disk bor:", v.get("dataCenter"), v.get("size"), "GB"); return v
     dc, s = best_dc(); print("Tanlangan markaz:", dc, s.get(dc))
     if not dc: sys.exit("videokarta topilmadi")
-    st, v = call("POST", f"{REST}/networkvolumes", {"name": VOL_NAME, "size": VOL_GB, "dataCenterId": dc})
+    st, v = call("POST", f"{API}/network-volumes", {"name": VOL_NAME, "size": VOL_GB, "dataCenter": dc})
     if st not in (200, 201): sys.exit(f"disk yaratilmadi: {st} {v}")
     print("Disk yaratildi:", dc, VOL_GB, "GB (oyiga ~$%.2f)" % (VOL_GB * 0.07)); return v
 
@@ -60,14 +64,24 @@ def pod(jobs, branch):
            "HF_HOME": "/workspace/hf", "PIP_CACHE_DIR": "/workspace/pip", "HF_HUB_ENABLE_HF_TRANSFER": "1"}
     src = f"https://raw.githubusercontent.com/luxdachalar-collab/dachalux-ijara/{branch}/ai-video/pod_ish.py"
     cmd = f"python3 -c \"import urllib.request as u; open('/pod_ish.py','wb').write(u.urlopen('{src}').read())\" && python3 -u /pod_ish.py"
-    body = {"name": "dachalux-wan-sinov", "imageName": "pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime",
-            "cloudType": "SECURE", "gpuTypeIds": GPUS, "gpuTypePriority": "custom", "gpuCount": 1,
-            "networkVolumeId": v["id"], "containerDiskInGb": 30, "volumeInGb": 0,
-            "ports": ["8000/http"], "env": env, "dockerStartCmd": ["bash", "-c", cmd]}
-    st, p = call("POST", f"{REST}/pods", body)
-    if st not in (200, 201): sys.exit(f"videokarta olinmadi: {st} {p}")
-    pid = p["id"]; narx = p.get("costPerHr"); t0 = time.time()
-    print("Videokarta:", (p.get("gpu") or {}).get("displayName", "?"), f"${narx}/soat")
+    dc = v.get("dataCenter"); avail = dict(stock().get(dc, []))
+    from datetime import datetime, timedelta, timezone
+    stop_at = (datetime.now(timezone.utc) + timedelta(minutes=85)).strftime("%Y-%m-%dT%H:%M:%SZ")  # xavfsizlik: o'zi to'xtaydi
+    p = None
+    for g in sorted(GPUS, key=lambda g: GPUS.index(g)):
+        if avail and avail.get(g) in (None, "NONE"): continue
+        body = {"name": "dachalux-wan-sinov", "image": "pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime",
+                "cloud": "SECURE", "gpu": {"id": g, "count": 1}, "disk": 40, "dataCenterIds": [dc],
+                "mounts": {"network": [{"volumeId": v["id"], "path": "/workspace"}]},
+                "ports": ["8000/http"], "env": env, "cmd": ["bash", "-c", cmd], "stopAt": stop_at,
+                "restarts": {"policy": "NEVER", "terminateOnExit": True}}
+        st, p = call("POST", f"{API}/pods", body)
+        print("urinish:", g, "HTTP", st, "" if st in (200, 201) else str(p)[:200])
+        if st in (200, 201): break
+        p = None
+    if not p: sys.exit("videokarta olinmadi")
+    pid = p["id"]; narx = p.get("cost"); t0 = time.time()
+    print("Videokarta:", (p.get("gpu") or {}).get("id", "?"), f"${narx}/soat", dc)
     open("pod_id.txt", "w").write(pid)
     base = f"https://{pid}-8000.proxy.runpod.net"
     holat = ""
@@ -87,7 +101,7 @@ def pod(jobs, branch):
             except Exception as e:
                 print("olinmadi:", n, e)
     finally:
-        st, _ = call("DELETE", f"{REST}/pods/{pid}")
+        st, _ = call("DELETE", f"{API}/pods/{pid}")
         daq = (time.time() - t0) / 60
         print(f"Videokarta O'CHIRILDI (HTTP {st}). Ishladi {daq:.0f} daqiqa, taxminan ${(narx or 0)*daq/60:.2f}")
 
