@@ -52,7 +52,7 @@ def volume():
     if st != 200: sys.exit(f"disk ro'yxati: {st} {vols}")
     for v in lst(vols, "networkVolumes", "volumes", "items"):
         if v.get("name") == VOL_NAME: print("Disk bor:", v.get("dataCenter"), v.get("size"), "GB"); return v
-    dc, s = best_dc(); print("Tanlangan markaz:", dc, s.get(dc))
+    dc, s = best_dc(); dc = "EU-RO-1" if "EU-RO-1" in s else dc; print("Tanlangan markaz:", dc, s.get(dc))
     if not dc: sys.exit("videokarta topilmadi")
     st, v = call("POST", f"{API}/network-volumes", {"name": VOL_NAME, "size": VOL_GB, "dataCenter": dc})
     if st not in (200, 201): sys.exit(f"disk yaratilmadi: {st} {v}")
