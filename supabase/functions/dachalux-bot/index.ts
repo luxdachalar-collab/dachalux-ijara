@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "41"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "42"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -544,6 +544,8 @@ function socialCaption(e: any, net: "ig" | "fb" = "ig"): string {
 
 // Narxsiz (nomli) muqova narxli muqova yonida saqlanadi: muqova-XXX.jpg -> muqova-XXX-nomli.jpg
 const nomliOf = (u: string) => u.replace(/\.jpg$/, "-nomli.jpg");
+// Video uchun katta (2560 px) nusxa: rasm yonida "-k.jpg" nomi bilan saqlanadi (bo'lmasa video oddiy rasmni oladi)
+const kattaOf = (u: string) => u.replace(/\.jpg$/, "-k.jpg");
 // Narx muddatigacha 3 kundan kam qolgan (yoki o'tgan) bo'lsa muqovada narx yozilmaydi.
 // Masalan "18-dekabrgacha": 15-dekabrgacha narxli muqova, 16-dekabrdan nomli muqova. Tavsifda narx doim turadi.
 const narxsizMuqova = (e: any) => {
@@ -1728,13 +1730,19 @@ async function api(req: Request, name: string) {
     const files = form.getAll("photos").filter((x) => x instanceof File) as File[];
     const order = arr(form.get("order"));
     const newUrls: string[] = [];
-    for (const file of files.slice(0, 20)) {
+    for (const [i, file] of files.slice(0, 20).entries()) {
       // "-t" — Mini App tiniqlashtirgan rasm (tahrirda qayta tiniqlashib ketmasligi uchun belgi)
       const tq = /-t\.jpg$/i.test(file.name || "") ? "-t" : "";
       const path = `${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}${tq}.jpg`;
       const { error } = await db.storage.from(BUCKET).upload(path, file, { contentType: file.type || "image/jpeg" });
       if (error) return json({ error: "Rasm yuklanmadi: " + error.message }, 500);
       newUrls.push(db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl);
+      // Video uchun katta nusxa (asl rasm katta bo'lsagina Mini App yuboradi). Xato bo'lsa — video oddiy rasmdan yasaladi.
+      const big = form.get(`katta_${i}`);
+      if (big instanceof File && big.size) {
+        const { error: ke } = await db.storage.from(BUCKET).upload(kattaOf(path), big, { contentType: "image/jpeg" });
+        if (ke) console.warn("katta rasm", ke.message);
+      }
     }
     const prefix = SUPABASE_URL + "/storage/v1/object/public/" + BUCKET + "/";
     let urls: string[] = order.length
@@ -1820,7 +1828,7 @@ async function api(req: Request, name: string) {
     if (!old) return json({ error: "Dacha topilmadi" }, 404);
     const { error } = await db.from(TABLE).update(row).eq("id", id);
     if (error) return json({ error: error.message }, 500);
-    const removed = [...(old.rasmlar || []), old.muqova, old.muqova && nomliOf(old.muqova), old.kichik].filter((u: string) => u && !urls.includes(u) && u !== muqova && u !== kichik && (!muqova || u !== nomliOf(muqova)) && u.startsWith(prefix));
+    const removed = [...(old.rasmlar || []), ...(old.rasmlar || []).filter((u: string) => !urls.includes(u)).map(kattaOf), old.muqova, old.muqova && nomliOf(old.muqova), old.kichik].filter((u: string) => u && !urls.includes(u) && u !== muqova && u !== kichik && (!muqova || u !== nomliOf(muqova)) && u.startsWith(prefix));
     if (removed.length) await db.storage.from(BUCKET).remove(removed.map((u: string) => decodeURIComponent(u.slice(prefix.length))));
     // Yangi belgilangan akkauntlar navbatga tushadi (jadval); "Qaytadan qo'yaymi? → Ha" deyilganlari qayta chiqadi (eski post ham qoladi)
     const qaytaAll = arr(form.get("qayta"));
@@ -1882,7 +1890,7 @@ async function api(req: Request, name: string) {
     const { error } = await db.from(TABLE).delete().eq("id", id);
     if (error) return json({ error: error.message }, 500);
     const prefix = SUPABASE_URL + "/storage/v1/object/public/" + BUCKET + "/";
-    const paths = [...(old.rasmlar || []), old.muqova, old.muqova && nomliOf(old.muqova), old.kichik].filter((u: string) => u && u.startsWith(prefix)).map((u: string) => decodeURIComponent(u.slice(prefix.length)));
+    const paths = [...(old.rasmlar || []), ...(old.rasmlar || []).map(kattaOf), old.muqova, old.muqova && nomliOf(old.muqova), old.kichik].filter((u: string) => u && u.startsWith(prefix)).map((u: string) => decodeURIComponent(u.slice(prefix.length)));
     if (paths.length) await db.storage.from(BUCKET).remove(paths);
     return json({ ok: true, done, fail });
   }
