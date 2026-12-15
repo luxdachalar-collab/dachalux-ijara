@@ -1,25 +1,27 @@
 name: AI video sinov (faqat namuna)
-# Hozir: oldingi sinov kliplarini (run 49629904138) shu branchga saqlaydi. RunPod chaqirilmaydi.
+# ai-video/rejim.txt: "rasmlar" = rasmlarni saqlash (bepul), "sinov" = RunPod kliplari (pullik), boshqa = hech narsa
 on:
   push:
     branches: [claude/project-thread-ytm4d6]
-    paths: [ai-video/**, .github/workflows/ai-video-sinov.yml]
+    paths: [ai-video/rejim.txt]
 permissions:
   contents: write
-  actions: read
 jobs:
-  saqlash:
+  ish:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: ai-kliplar
-          run-id: 49629904138
-          github-token: ${{ github.token }}
-          path: ai-video/natija
-      - run: |
+      - name: Ishlash
+        env:
+          RUNPOD_API_KEY: ${{ secrets.RUNPOD_API_KEY }}
+        run: |
+          R=$(cat ai-video/rejim.txt | tr -d '[:space:]')
+          if [ "$R" = "rasmlar" ]; then python3 ai-video/rasmlar.py; fi
+          if [ "$R" = "sinov" ]; then python3 ai-video/sinov.py && mkdir -p ai-video/natija && cp out/* ai-video/natija/; fi
+      - name: Saqlash
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add ai-video/natija
-          git commit -m "AI sinov kliplari" && git push || echo "o'zgarish yo'q"
+          git add ai-video
+          git commit -m "AI video natija" && git push || echo "o'zgarish yo'q"
