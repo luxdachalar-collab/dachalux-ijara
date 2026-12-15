@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "40"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "41"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -310,21 +310,14 @@ const PAGES = [
   { plat: "dacha_lux", nom: "Dacha Lux Ijara", ig: "dacha_lux", page: "1542893275569684" },
   { plat: "dacha.lux", nom: "Dachalux", ig: "dacha.lux", page: "122388364188950" },
 ];
-// Vaqt bo'yicha (jadval) avto-post YONIQ (foydalanuvchi so'rovi, 2026-12-11; yangi haftalik jadval 2026-12-14).
+// Vaqt bo'yicha (jadval) avto-post YONIQ (foydalanuvchi so'rovi, 2026-12-11).
 // Saqlangan e'lon navbatga tushadi; har bir vaqtda shu profilga navbatdagi 1 ta e'lon chiqadi
-// (Instagram + unga ulangan Facebook sahifasi). Vaqtlar Toshkent bo'yicha, hafta kuniga qarab.
-// Har kuni bir profil "3 ta" to'plam, ikkinchisi "2 ta" to'plam bilan chiqadi va ular har kuni almashadi:
-// 1-kun (2026-12-14, dushanba) dacha_lux = 3 ta, dacha.lux = 2 ta; 2-kun aksincha va h.k. (hafta 7 kun — keyingi dushanba aksincha boshlanadi).
+// (Instagram + unga ulangan Facebook sahifasi). Vaqtlar Toshkent bo'yicha.
+// Hozircha kuniga 2 ta karusel (foydalanuvchi so'rovi, 2026-12-15). Ikki to'plam: A = 08:00, 18:00; B = 15:00, 21:00.
+// 1-kun (2026-12-15) dacha.lux = A, dacha_lux = B; 2-kun aksincha va h.k. — har kuni almashadi.
 const JADVAL_ON = true;
-// Hafta kunlari: 0 = dushanba … 6 = yakshanba
-const JADVAL_3 = [
-  ["09:15", "14:30", "19:40"], ["08:50", "15:10", "22:05"], ["09:40", "14:05", "19:15"], ["09:05", "15:25", "21:50"],
-  ["10:00", "14:45", "19:30"], ["10:30", "15:40", "22:20"], ["10:15", "14:20", "19:55"],
-];
-const JADVAL_2 = [
-  ["13:20", "22:30"], ["13:50", "19:05"], ["13:05", "22:15"], ["13:35", "19:20"],
-  ["13:15", "22:40"], ["14:00", "19:50"], ["13:40", "22:00"],
-];
+const JADVAL_A = ["08:00", "18:00"];
+const JADVAL_B = ["15:00", "21:00"];
 // YouTube Shorts (kuniga 3 ta) va TikTok (kuniga 2 ta): har hafta bir xil
 const JADVAL_YT = [
   ["12:10", "17:20", "20:40"], ["11:45", "16:50", "21:15"], ["12:35", "17:40", "20:10"], ["12:00", "17:05", "21:00"],
@@ -832,12 +825,12 @@ async function queueList(accs: number[] = ALL_ACCS) {
 }
 
 // ---------- Jadval: qaysi kun qaysi vaqtlar ----------
-// kun = Toshkent kun raqami (1-kun = 0). Juft kun: dacha_lux = 3 ta, dacha.lux = 2 ta; toq kun: aksincha
+// kun = Toshkent kun raqami (2026-12-14 = 0). Toq kun (2026-12-15, 17, …): dacha.lux = A, dacha_lux = B; juft kun: aksincha
 const haftaKuni = (kun: number) => (((new Date(JADVAL_BOSH + kun * 86400000).getUTCDay() + 6) % 7) + 7) % 7; // 0 = dushanba
 function jadvalVaqtlar(acc: number, kun: number): string[] {
-  const juft = ((kun % 2) + 2) % 2 === 0;
-  const daLux = PAGES[acc].plat === "dacha_lux";
-  return (daLux === juft ? JADVAL_3 : JADVAL_2)[haftaKuni(kun)];
+  const toq = ((kun % 2) + 2) % 2 === 1;
+  const daLux = PAGES[acc].plat === "dacha.lux";
+  return daLux === toq ? JADVAL_A : JADVAL_B;
 }
 // Jadval turi: 0..n = Instagram profili (PAGES), "yt" = YouTube, "tt" = TikTok
 type JTur = number | "yt" | "tt" | "th";
