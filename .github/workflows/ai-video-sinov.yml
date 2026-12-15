@@ -16,7 +16,7 @@ jobs:
         env:
           RUNPOD_API_KEY: ${{ secrets.RUNPOD_API_KEY }}
         run: |
-          R=$(cat ai-video/rejim.txt | tr -d '[:space:]')
+          R=$(head -1 ai-video/rejim.txt | tr -d '[:space:]')
           if [ "$R" = "rasmlar" ]; then python3 ai-video/rasmlar.py; fi
           if [ "$R" = "olish" ]; then python3 ai-video/rp.py olish; fi
           if [ "$R" = "holat" ]; then python3 ai-video/rp.py holat; fi
