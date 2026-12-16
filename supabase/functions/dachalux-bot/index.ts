@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "42"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "43"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -1052,6 +1052,11 @@ const ttPending = (e: any) => (e.platformalar || []).includes(TT) && (!(e.joylan
 const RL = "Reels dacha_lux";
 const rlPending = (e: any) => (e.platformalar || []).includes(RL) && (!(e.joylangan?.tarix?.rl || e.joylangan?.rl) || !!e.joylangan?.rl_qayta) &&
   (e.rasmlar || []).length > 0 && (e.joylangan?.rl_xato || 0) < 3;
+// Facebook Reels ("Dacha Lux Ijara" sahifasi, dacha_lux juftligi): xuddi shu video, sahifaning Reels bo'limiga.
+// joylangan.frl = { video_id, url }, tarix.frl, frl_qayta, frl_xato. YouTube vaqtida birga yasaladi.
+const FRL = "FB Reels";
+const frlPending = (e: any) => (e.platformalar || []).includes(FRL) && (!(e.joylangan?.tarix?.frl || e.joylangan?.frl) || !!e.joylangan?.frl_qayta) &&
+  (e.rasmlar || []).length > 0 && (e.joylangan?.frl_xato || 0) < 3;
 // ---------- Admin panel: "🗓 Jadval" (qaysi dacha qayerga soat nechida chiqadi) ----------
 // Navbatdagi dachalar vaqtlarga tartib bilan taqsimlanadi (bot ham xuddi shu tartibda chiqaradi).
 // Qo'lda belgilangan vaqtlar (joylangan.reja) alohida qator bo'lib chiqadi va o'sha jadval vaqtini band qiladi.
@@ -1063,8 +1068,6 @@ async function jadvalKorish() {
   const { data } = await db.from(TABLE).select("id,nomi,turi,kichik,rasmlar,platformalar,joylangan,holat").eq("holat", "faol").order("id", { ascending: true });
   const list = data || [];
   const qisqa = (e: any) => e ? { id: e.id, nomi: e.nomi || e.turi || "", rasm: e.kichik || (e.rasmlar || [])[0] || "" } : null;
-  const frlP = (e: any) => (e.platformalar || []).includes("FB Reels") && !(e.joylangan?.tarix?.frl || e.joylangan?.frl) &&
-    (e.rasmlar || []).length > 0 && (e.joylangan?.frl_xato || 0) < 3;
   const ttOn = !!(await getSet("tiktok"));
   const thOn = !!Deno.env.get("THREADS_TOKEN");
   type Tur = { tur: JTur; nom: string; kalit: string; keys: string[]; kech: number; q: any[]; badge: (e: any) => string[]; ulanmagan?: boolean };
@@ -1076,8 +1079,8 @@ async function jadvalKorish() {
     })),
     {
       tur: "yt", nom: "YouTube", kalit: "jadval_oxirgi_yt", keys: ["yt", "rl", "frl"], kech: SLOT_KECH_GH,
-      q: list.filter((e: any) => ytPending(e) || rlPending(e)),
-      badge: (e: any) => [...(ytPending(e) ? ["YouTube"] : []), ...(rlPending(e) ? ["IG Reels"] : []), ...(frlP(e) ? ["FB Reels"] : [])],
+      q: list.filter((e: any) => ytPending(e) || rlPending(e) || frlPending(e)),
+      badge: (e: any) => [...(ytPending(e) ? ["YouTube"] : []), ...(rlPending(e) ? ["IG Reels"] : []), ...(frlPending(e) ? ["FB Reels"] : [])],
     },
     {
       tur: "tt", nom: "TikTok", kalit: "jadval_oxirgi_tt", keys: ["tt"], kech: SLOT_KECH_GH, ulanmagan: !ttOn,
@@ -1255,11 +1258,11 @@ async function ytQueue(ol = false) {
     try { o = JSON.parse(hz); } catch (_) { o = { id: Number(hz) }; }
     const e = (data || []).find((x: any) => x.id === Number(o.id));
     if (ol) await setSet("yt_hozir", null);
-    if (e) return [{ ...ytItem(e), yt: true, tt: false, rl: false, kuy: o.kuy || null }];
+    if (e) return [{ ...ytItem(e), yt: true, tt: false, rl: false, frl: false, kuy: o.kuy || null }];
   }
   const ttOn = !!(await getSet("tiktok")); // TikTok ulanmagan bo'lsa, faqat TikTok uchun video yasalmaydi
   const now = Date.now();
-  const ytQ = (data || []).filter((e: any) => ytPending(e) || rlPending(e));
+  const ytQ = (data || []).filter((e: any) => ytPending(e) || rlPending(e) || frlPending(e));
   const ttQ = ttOn ? (data || []).filter(ttPending) : [];
   // Qo'lda belgilangan vaqt (admin panel "🗓 Jadval"): vaqti kelgani jadvalni kutmasdan chiqadi
   const qolda = async (q: any[], tur: "yt" | "tt") => {
@@ -1282,7 +1285,7 @@ async function ytQueue(ol = false) {
   const tanlov = new Map<number, { yt: boolean; tt: boolean; e: any }>();
   if (ytT) tanlov.set(ytT.id, { yt: ytPending(ytT), tt: false, e: ytT });
   if (ttT) { const x = tanlov.get(ttT.id); if (x) x.tt = true; else tanlov.set(ttT.id, { yt: false, tt: true, e: ttT }); }
-  return [...tanlov.values()].map(({ yt, tt, e }) => ({ ...ytItem(e), yt, tt, rl: rlPending(e) }));
+  return [...tanlov.values()].map(({ yt, tt, e }) => ({ ...ytItem(e), yt, tt, rl: rlPending(e), frl: frlPending(e) }));
 }
 function ytItem(e: any) {
   return {
@@ -1303,6 +1306,7 @@ async function ytDone(b: any) {
   if (!e) return;
   if (b.platforma === "tt") return ttDone(id, e, b);
   if (b.platforma === "rl") return rlDone(id, e, b);
+  if (b.platforma === "frl") return frlDone(id, e, b);
   if (b.video_id) {
     const url = "https://youtube.com/shorts/" + String(b.video_id).replace(/[^\w-]/g, "");
     await updJoy(id, (j) => { j.yt = { video_id: String(b.video_id), url }; j.tarix.yt = new Date().toISOString(); delete j.yt_qayta; delete j.yt_xato; });
@@ -1325,13 +1329,59 @@ async function rlDone(id: number, e: any, b: any) {
     if (n >= 3) await notifyAdmins(`⚠️ Dacha #${id}: Instagram Reels'ga joylab bo'lmadi (3 marta)\n${esc(String(b.xato || "").slice(0, 300))}`).catch(() => {});
   }
 }
-// Reels videosi: GitHub Actions videoni ochiq "videolar" papkasiga yuklaydi (?rlurl), keyin bot Instagram'ga beradi (?rlpost),
-// Instagram videoni qayta ishlab bo'lgach joylanadi (?rlholat). Joylangach fayl o'chiriladi.
+async function frlDone(id: number, e: any, b: any) {
+  if (b.video_id) {
+    const url = String(b.url || "https://www.facebook.com/reel/" + String(b.video_id).replace(/\D/g, ""));
+    await updJoy(id, (j) => { j.frl = { video_id: String(b.video_id), url }; j.tarix.frl = new Date().toISOString(); delete j.frl_qayta; delete j.frl_xato; });
+    await notifyAdmins(`🎬 <b>Dacha #${id}${e.nomi ? " " + esc(e.nomi) : ""}</b>\nFacebook "Dacha Lux Ijara" Reels'ga joylandi: ${url}`).catch(() => {});
+  } else {
+    let n = 0;
+    await updJoy(id, (j) => { j.frl_xato = n = (j.frl_xato || 0) + 1; j.oxirgi_xato = ("FB Reels: " + String(b.xato || "xato")).slice(0, 300); });
+    if (n >= 3) await notifyAdmins(`⚠️ Dacha #${id}: Facebook Reels'ga joylab bo'lmadi (3 marta)\n${esc(String(b.xato || "").slice(0, 300))}`).catch(() => {});
+  }
+}
+// Facebook Reels (sahifa): 1) start → video_id, 2) Facebook videoni ochiq havoladan o'zi oladi (rupload, file_url),
+// 3) finish + PUBLISHED. Keyin ?frlholat holatni tekshiradi. Ruxsatlar: pages_show_list, pages_read_engagement, pages_manage_posts.
+async function frlPost(id: number, path: string) {
+  const { data: e } = await db.from(TABLE).select("*").eq("id", id).maybeSingle();
+  if (!e) throw new Error("dacha topilmadi");
+  const a = await accInfo(accOfPlat("dacha_lux"));
+  if (!a) throw new Error("Dacha Lux Ijara sahifasi kaliti yo'q");
+  const file_url = db.storage.from("videolar").getPublicUrl(path).data.publicUrl + "?v=" + Date.now();
+  const st = await graph("POST", `/${a.page}/video_reels`, { upload_phase: "start", access_token: a.tok });
+  if (!st.video_id) throw new Error("Facebook Reels: video_id kelmadi");
+  const r = await fetch(`https://rupload.facebook.com/video-upload/v25.0/${st.video_id}`, {
+    method: "POST", headers: { Authorization: "OAuth " + a.tok, file_url },
+  });
+  const u = await r.json().catch(() => ({}));
+  if (!r.ok || !u.success) throw new Error("Facebook videoni ololmadi: " + String(u.debug_info?.message || u.error?.message || r.status).replace(/EAA[A-Za-z0-9]+/g, "EAA…").slice(0, 200));
+  await graph("POST", `/${a.page}/video_reels`, {
+    upload_phase: "finish", video_id: st.video_id, video_state: "PUBLISHED", description: socialCaption(e, "fb"), access_token: a.tok,
+  });
+  return { video_id: String(st.video_id) };
+}
+async function frlHolat(video_id: string) {
+  const a = await accInfo(accOfPlat("dacha_lux"));
+  if (!a) throw new Error("Dacha Lux Ijara sahifasi kaliti yo'q");
+  const d = await graph("GET", `/${video_id}`, { fields: "status,permalink_url", access_token: a.tok });
+  const s = d.status || {};
+  for (const f of ["uploading_phase", "processing_phase", "publishing_phase"]) {
+    if (s[f]?.status === "error") throw new Error("Facebook videoni qabul qilmadi: " + String(s[f]?.errors?.[0]?.message || s[f]?.error?.message || f).slice(0, 200));
+  }
+  if (s.video_status === "error") throw new Error("Facebook videoni qabul qilmadi");
+  if (s.publishing_phase?.status !== "complete") return { done: false, holat: s.video_status || "" };
+  const pl = String(d.permalink_url || "");
+  return { done: true, video_id, url: pl ? (pl.startsWith("http") ? pl : "https://www.facebook.com" + pl) : "" };
+}
+// Video: GitHub Actions har yasagan videoni ochiq "videolar" papkasiga shorts/<id>.mp4 qilib yuklaydi (?rlurl).
+// Keyin bot Instagram'ga beradi (?rlpost), Instagram qayta ishlab bo'lgach joylanadi (?rlholat). Fayl qoladi (kengaytma uchun),
+// dacha o'chirilganda o'chadi.
 async function rlUrl(id: number) {
   const { data: b } = await db.storage.getBucket("videolar");
   if (!b) await db.storage.createBucket("videolar", { public: true });
-  const path = `reels/${id}-${Date.now()}.mp4`;
-  const { data, error } = await db.storage.from("videolar").createSignedUploadUrl(path);
+  // Har dachaning oxirgi videosi doim shu yerda turadi (ustiga yoziladi): Reels'lar va kengaytmadagi "FB Reels" bo'limi shuni oladi
+  const path = `shorts/${id}.mp4`;
+  const { data, error } = await db.storage.from("videolar").createSignedUploadUrl(path, { upsert: true });
   if (error || !data) throw new Error("yuklash havolasi: " + (error?.message || "xato"));
   return { url: data.signedUrl, path };
 }
@@ -1340,11 +1390,11 @@ async function rlPost(id: number, path: string) {
   if (!e) throw new Error("dacha topilmadi");
   const a = await accInfo(accOfPlat("dacha_lux"));
   if (!a?.ig) throw new Error("dacha_lux Instagram ulanmagan");
-  const video_url = db.storage.from("videolar").getPublicUrl(path).data.publicUrl;
+  const video_url = db.storage.from("videolar").getPublicUrl(path).data.publicUrl + "?v=" + Date.now();
   const c = await graph("POST", `/${a.ig}/media`, { media_type: "REELS", video_url, caption: socialCaption(e, "ig"), share_to_feed: "false", access_token: a.tok });
   return { creation: c.id };
 }
-async function rlHolat(id: number, creation: string, path: string) {
+async function rlHolat(id: number, creation: string, path: string, qoldir = false) {
   const a = await accInfo(accOfPlat("dacha_lux"));
   if (!a?.ig) throw new Error("dacha_lux Instagram ulanmagan");
   const st = await graph("GET", `/${creation}`, { fields: "status_code,status", access_token: a.tok });
@@ -1353,7 +1403,7 @@ async function rlHolat(id: number, creation: string, path: string) {
   const pub = await graph("POST", `/${a.ig}/media_publish`, { creation_id: creation, access_token: a.tok });
   let permalink = "";
   try { permalink = (await graph("GET", `/${pub.id}`, { fields: "permalink", access_token: a.tok })).permalink || ""; } catch (_) { /* */ }
-  await db.storage.from("videolar").remove([path]).catch(() => {});
+  if (!qoldir && path.startsWith("reels/")) await db.storage.from("videolar").remove([path]).catch(() => {}); // eski vaqtinchalik fayllar
   return { done: true, media_id: pub.id, permalink };
 }
 
@@ -1837,6 +1887,8 @@ async function api(req: Request, name: string) {
     else if (row.platformalar.includes(YT)) await updJoy(id, (j) => { delete j.yt_xato; }); // qayta saqlansa — yana urinadi
     if (qaytaAll.includes(RL)) await updJoy(id, (j) => { j.rl_qayta = true; delete j.rl_xato; });
     else if (row.platformalar.includes(RL)) await updJoy(id, (j) => { delete j.rl_xato; });
+    if (qaytaAll.includes(FRL)) await updJoy(id, (j) => { j.frl_qayta = true; delete j.frl_xato; });
+    else if (row.platformalar.includes(FRL)) await updJoy(id, (j) => { delete j.frl_xato; });
     if (qaytaAll.includes(TT)) await updJoy(id, (j) => { j.tt_qayta = true; delete j.tt_xato; });
     else if (row.platformalar.includes(TT)) await updJoy(id, (j) => { delete j.tt_xato; });
     if (row.platformalar.includes(TH)) await updJoy(id, (j) => { delete j.th_xato; });
@@ -1892,6 +1944,7 @@ async function api(req: Request, name: string) {
     const prefix = SUPABASE_URL + "/storage/v1/object/public/" + BUCKET + "/";
     const paths = [...(old.rasmlar || []), ...(old.rasmlar || []).map(kattaOf), old.muqova, old.muqova && nomliOf(old.muqova), old.kichik].filter((u: string) => u && u.startsWith(prefix)).map((u: string) => decodeURIComponent(u.slice(prefix.length)));
     if (paths.length) await db.storage.from(BUCKET).remove(paths);
+    await db.storage.from("videolar").remove([`shorts/${id}.mp4`]).catch(() => {}); // kengaytma uchun saqlangan video
     return json({ ok: true, done, fail });
   }
 
@@ -1942,13 +1995,15 @@ Deno.serve(async (req) => {
     await ytDone(await req.json().catch(() => ({})));
     return Response.json({ ok: true });
   }
-  if ((url.searchParams.has("rlurl") || url.searchParams.has("rlpost") || url.searchParams.has("rlholat")) && req.method === "POST") {
+  if (["rlurl", "rlpost", "rlholat", "frlpost", "frlholat"].some((k) => url.searchParams.has(k)) && req.method === "POST") {
     if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
     const b = await req.json().catch(() => ({}));
     try {
       if (url.searchParams.has("rlurl")) return Response.json(await rlUrl(Number(b.id)));
       if (url.searchParams.has("rlpost")) return Response.json(await rlPost(Number(b.id), String(b.path || "")));
-      return Response.json(await rlHolat(Number(b.id), String(b.creation || ""), String(b.path || "")));
+      if (url.searchParams.has("frlpost")) return Response.json(await frlPost(Number(b.id), String(b.path || "")));
+      if (url.searchParams.has("frlholat")) return Response.json(await frlHolat(String(b.video_id || "").replace(/\D/g, "")));
+      return Response.json(await rlHolat(Number(b.id), String(b.creation || ""), String(b.path || ""), !!b.qoldir));
     } catch (err) {
       return Response.json({ xato: String((err as Error)?.message || err).slice(0, 300) });
     }

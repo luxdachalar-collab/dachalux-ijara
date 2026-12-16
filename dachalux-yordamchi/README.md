@@ -1,6 +1,6 @@
-# DachaLux yordamchi (Chrome kengaytma): OLX | Joymee | Facebook
+# DachaLux yordamchi (Chrome kengaytma): OLX | Joymee | Facebook | FB Reels
 
-Bitta kengaytma, bitta panel. Panel o'ng pastda chiqadi, tepasida **OLX | Joymee | Facebook** bo'limlari bor.
+Bitta kengaytma, bitta panel. Panel o'ng pastda chiqadi, tepasida **OLX | Joymee | Facebook | FB Reels** bo'limlari bor.
 Qaysi saytda turgan bo'lsangiz, o'sha bo'lim o'zi ochiladi (yonida yashil ● belgisi).
 Kengaytma faqat formani to'ldiradi. «Опубликовать» / «Tayyor» / «Post» tugmasini **o'zingiz** bosasiz.
 
@@ -9,6 +9,7 @@ Kengaytma faqat formani to'ldiradi. «Опубликовать» / «Tayyor» / 
 | OLX | Недвижимость → Посуточная аренда → Дома / Дачи formasini to'ldiradi, 12 tagacha rasm |
 | Joymee | Kunlik ijaraga beraman → Hovli/dacha formasini to'ldiradi, 10 tagacha rasm, Bo'stonliq tumani |
 | Facebook | Shaxsiy profilda post oynasini ochib, UZ + RU matn va 20 tagacha rasm qo'yadi; «Matnni nusxalash» tugmasi ham bor |
+| FB Reels | «Создание видео Reels» oynasini ochadi, dachaning tayyor videosini (YouTube uchun yasalgan video) qo'yadi, «Далее» bilan tavsifgacha o'tadi va UZ + RU matnni yozadi. «Отправить»ni o'zingiz bosasiz. «Videoni yuklab olish» tugmasi ham bor |
 
 Boshqa saytning bo'limida dachani bossangiz, o'sha sayt yangi oynada ochiladi va to'ldirish o'zi boshlanadi
 (saytga oldindan kirgan bo'lishingiz kerak).
@@ -21,6 +22,9 @@ Boshqa saytning bo'limida dachani bossangiz, o'sha sayt yangi oynada ochiladi va
 4. «Load unpacked» ni bosing va `dachalux-yordamchi` papkasini tanlang.
 
 Maslahat: Facebook'da kuniga 2–3 tadan ko'p post qilmang.
+
+FB Reels videosi dacha uchun video yasalgandan keyin paydo bo'ladi (Mini App'da «YouTube» yoki «FB Reels» belgilangan dachalar,
+jadval vaqtida). Video bo'lmasa, panel shuni aytadi.
 
 ## Muqova
 Har bir saytda 1-rasm yozuvli muqova bo'ladi (Mini App'dagi dizayn: narx, sana yoki dacha nomi + necha kishilik + telefon).

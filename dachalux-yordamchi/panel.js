@@ -1,13 +1,16 @@
-// DachaLux yordamchi — bitta panel: OLX | Joymee | Facebook bo'limlari.
+// DachaLux yordamchi — bitta panel: OLX | Joymee | Facebook | FB Reels bo'limlari.
 // Hech qachon "Опубликовать" / "Tayyor" / "Post" tugmasini bosmaydi: buni foydalanuvchi o'zi qiladi.
 (() => {
   const DLX = window.DLX;
   if (!DLX || DLX.started) return;
   DLX.started = true;
 
-  const ORDER = ["olx", "joymee", "fb"];
+  const ORDER = ["olx", "joymee", "fb", "fbr"];
   const sites = ORDER.map((k) => DLX.sites.find((s) => s.key === k)).filter(Boolean);
-  const here = sites.find((s) => s.host.test(location.hostname));
+  // Bir saytda bir nechta bo'lim bo'lishi mumkin (Facebook va FB Reels): forma sahifasi mos kelgani tanlanadi
+  const onHost = (s) => s.host.test(location.hostname);
+  const hereAll = sites.filter(onHost);
+  const here = hereAll.find((s) => s.prefer && s.prefer()) || hereAll[0];
   if (!here) return;
 
   const PENDING = "dlxPending";
@@ -77,7 +80,7 @@
       const b = document.createElement("button");
       b.className = "tab" + (s === active ? " on" : "");
       b.textContent = s.name;
-      if (s === here) { const i = document.createElement("i"); i.textContent = "●"; i.title = "Hozirgi sayt"; b.appendChild(i); }
+      if (onHost(s)) { const i = document.createElement("i"); i.textContent = "●"; i.title = "Hozirgi sayt"; b.appendChild(i); }
       b.addEventListener("click", () => { active = s; drawTabs(); drawList(); });
       tabsEl.appendChild(b);
     }
@@ -86,7 +89,7 @@
   async function runAction(site, e, act, btn) {
     if (busy) return;
     // Boshqa sayt bo'limi: o'sha saytni yangi oynada ochadi, u yerda o'zi to'ldiradi
-    if (site !== here && !act.here) {
+    if (!onHost(site) && !act.here) {
       await setPending({ key: site.key, id: e.id, act: site.actions.indexOf(act), t: Date.now() });
       window.open(site.formUrl, "_blank");
       log(`↗️ ${site.name} yangi oynada ochildi. To'ldirish o'sha yerda boshlanadi.`);
@@ -111,7 +114,7 @@
 
   function drawNote() {
     const parts = [];
-    if (active !== here) parts.push(`Bosilganda ${active.name} yangi oynada ochiladi (${active.formHint}).`);
+    if (!onHost(active)) parts.push(`Bosilganda ${active.name} yangi oynada ochiladi (${active.formHint}).`);
     if (active.note) parts.push(active.note());
     note.textContent = parts.join(" ");
   }
@@ -154,15 +157,17 @@
     if (manual) return;
     // Boshqa sahifadan/saytdan bosilgan bo'lsa: shu yerda davom etadi
     const p = await getPending();
-    if (!p || p.key !== here.key || Date.now() - p.t > 3 * 60 * 1000) return;
-    if (!here.onForm()) return;
+    const ps = p && hereAll.find((s) => s.key === p.key);
+    if (!ps || Date.now() - p.t > 3 * 60 * 1000) return;
+    if (!ps.onForm()) return;
     await clearPending();
     const e = items.find((x) => String(x.id) === String(p.id));
-    const act = here.actions[p.act] || here.actions[0];
+    const act = ps.actions[p.act] || ps.actions[0];
     if (!e) { log("⚠️ Dacha topilmadi"); return; }
     setMin(false);
+    if (active !== ps) { active = ps; drawTabs(); drawList(); }
     await sleep(1500); // sahifa to'liq chizilishini kutish
-    runAction(here, e, act, null);
+    runAction(ps, e, act, null);
   }
 
   drawTabs();

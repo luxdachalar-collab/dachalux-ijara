@@ -111,8 +111,9 @@ def upload(tok, path, title, desc):
     return d["id"]
 
 
-def reels(e, path):
-    """Instagram dacha_lux Reels (faqat Reels bo'limida): video ochiq papkaga yuklanadi, Instagram qayta ishlagach joylanadi."""
+def reels_yukla(e, path):
+    """Videoni ochiq "videolar" papkasiga shorts/<id>.mp4 qilib yuklaydi (ustiga yoziladi).
+    Instagram/Facebook Reels va kengaytmadagi "FB Reels" bo'limi shu havoladan oladi."""
     r = bot("rlurl", {"id": e["id"]})
     if r.get("xato"):
         raise RuntimeError(r["xato"])
@@ -120,6 +121,29 @@ def reels(e, path):
         st, b = http(r["url"], f.read(), {"content-type": "video/mp4", "x-upsert": "true"}, "PUT", timeout=300)
     if st not in (200, 201):
         raise RuntimeError(f"video yuklanmadi: HTTP {st} {b[:200]!r}")
+    return r["path"]
+
+
+def fb_reels(e, vpath):
+    """Facebook "Dacha Lux Ijara" sahifasi Reels: Facebook videoni havoladan oladi, qayta ishlagach joylanadi."""
+    c = bot("frlpost", {"id": e["id"], "path": vpath})
+    if c.get("xato"):
+        raise RuntimeError(c["xato"])
+    for _ in range(60):  # 10 daqiqagacha
+        time.sleep(10)
+        h = bot("frlholat", {"video_id": c["video_id"]})
+        if h.get("xato"):
+            raise RuntimeError(h["xato"])
+        if h.get("done"):
+            print(f"  FB Reels: {h.get('url') or h.get('video_id')}")
+            bot("yttayyor", {"id": e["id"], "platforma": "frl", "video_id": h["video_id"], "url": h.get("url", "")})
+            return
+    raise RuntimeError("Facebook videoni 10 daqiqada qayta ishlab bo'lmadi")
+
+
+def reels(e, vpath):
+    """Instagram dacha_lux Reels (faqat Reels bo'limida): Instagram qayta ishlagach joylanadi."""
+    r = {"path": vpath}
     c = bot("rlpost", {"id": e["id"], "path": r["path"]})
     if c.get("xato"):
         raise RuntimeError(c["xato"])
@@ -189,9 +213,9 @@ def main():
                 if e.get("yt", True):
                     dur = make_video(e, files, out, music=mus, yt=True)
                     print(f"  YouTube video {dur:.1f}s, {os.path.getsize(out) // 1024} KB")
-                if e.get("rl") or e.get("frl") or (e.get("tt") and tt_tok):
-                    dur = make_video(e, files, out_rl, music=mus, reels=True)
-                    print(f"  Reels video {dur:.1f}s, {os.path.getsize(out_rl) // 1024} KB")
+                # Reels varianti doim yasaladi: kengaytmadagi "FB Reels" bo'limi ham shu videoni oladi (videolar/shorts/<id>.mp4)
+                dur = make_video(e, files, out_rl, music=mus, reels=True)
+                print(f"  Reels video {dur:.1f}s, {os.path.getsize(out_rl) // 1024} KB")
                 if e.get("yt", True):
                     try:
                         vid = upload(tok, out, e["title"], e["description"])
@@ -201,12 +225,28 @@ def main():
                     except Exception as ex:
                         traceback.print_exc()
                         bot("yttayyor", {"id": e["id"], "xato": str(ex)[:300]})
-                if e.get("rl"):
-                    try:
-                        reels(e, out_rl)
-                    except Exception as ex:
-                        traceback.print_exc()
-                        bot("yttayyor", {"id": e["id"], "platforma": "rl", "xato": str(ex)[:300]})
+                vpath = None
+                try:
+                    vpath = reels_yukla(e, out_rl)
+                    print(f"  video saqlandi: {vpath}")
+                except Exception as ex:
+                    traceback.print_exc()
+                    for pl in ("rl", "frl"):
+                        if e.get(pl):
+                            bot("yttayyor", {"id": e["id"], "platforma": pl, "xato": str(ex)[:300]})
+                if vpath:
+                    if e.get("rl"):
+                        try:
+                            reels(e, vpath)
+                        except Exception as ex:
+                            traceback.print_exc()
+                            bot("yttayyor", {"id": e["id"], "platforma": "rl", "xato": str(ex)[:300]})
+                    if e.get("frl"):
+                        try:
+                            fb_reels(e, vpath)
+                        except Exception as ex:
+                            traceback.print_exc()
+                            bot("yttayyor", {"id": e["id"], "platforma": "frl", "xato": str(ex)[:300]})
                 if e.get("tt") and tt_tok:
                     try:
                         pid, post_id, user, yopiq, qoralama = tiktok.upload(http, tt_tok, out_rl, e["description"])
@@ -225,6 +265,8 @@ def main():
                 bot("yttayyor", {"id": e["id"], "platforma": "tt", "xato": str(ex)[:300]})
             if e.get("rl"):
                 bot("yttayyor", {"id": e["id"], "platforma": "rl", "xato": str(ex)[:300]})
+            if e.get("frl"):
+                bot("yttayyor", {"id": e["id"], "platforma": "frl", "xato": str(ex)[:300]})
 
 
 if __name__ == "__main__":
