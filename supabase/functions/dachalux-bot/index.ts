@@ -232,6 +232,14 @@ async function reply(u: any, send: Send) {
   if (text === "/id") {
     return send("sendMessage", { chat_id: chat, text: "Sizning Telegram ID: " + from });
   }
+  if (admin && /^\/avto(_yoq|_toxtat)?$/.test(text)) {
+    if (text === "/avto_yoq") await setSet("avtopost_yoqilgan", "1");
+    if (text === "/avto_toxtat") await setSet("avtopost_yoqilgan", null);
+    const off = await avtoToxta();
+    return send("sendMessage", { chat_id: chat, text: off
+      ? "⏸ Avtopostlar TO'XTATILGAN (Instagram, Facebook, Reels, YouTube, TikTok, Threads).\nYoqish uchun: /avto_yoq"
+      : "▶️ Avtopostlar YOQILGAN — jadval bo'yicha chiqadi.\nTo'xtatish uchun: /avto_toxtat" });
+  }
   if (text === "/tiktok" && admin) {
     if (!TT_KEY || !TT_SECRET) return send("sendMessage", { chat_id: chat, text: "TikTok kalitlari (TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET) hali Supabase'ga qo'shilmagan." });
     return send("sendMessage", { chat_id: chat, text: "🎵 DachaLux TikTok akkauntini ulash (havola 1 soat ishlaydi):",
@@ -757,6 +765,7 @@ async function publishOne(e: any, p: string, acc: number): Promise<string> {
 // E'lon saqlanganda: belgilangan akkauntlarga darhol joylaydi (hammasi parallel).
 // qayta — "Qaytadan qo'yaymi? → Ha" deyilgan akkauntlar (eski post ham qoladi)
 async function postNow(id: number, qayta: string[] = [], only?: number[]) {
+  if (await avtoToxta()) return;
   const { data: e } = await db.from(TABLE).select("*").eq("id", id).maybeSingle();
   if (!e || e.holat !== "faol" || locked(e.joylangan)) return;
   const jobs: [string, number][] = [];
@@ -867,7 +876,7 @@ const rejaOchir = (id: number, tur: JTur) =>
 
 // ?ping (har 5 daqiqa) chaqiradi: vaqti kelgan profilga navbatdagi 1 ta e'lon
 async function jadvalIshla() {
-  if (!JADVAL_ON) return;
+  if (!JADVAL_ON || await avtoToxta()) return;
   const now = Date.now();
   for (const acc of ALL_ACCS) {
     const q = await queueList([acc]);
@@ -983,6 +992,7 @@ async function thPublish(e: any, tok: string) {
 const thPending = (e: any) => (e.platformalar || []).includes(TH) && (!(e.joylangan?.tarix?.th || e.joylangan?.th) || !!e.joylangan?.th_qayta) &&
   (e.rasmlar || []).length > 0 && (e.joylangan?.th_xato || 0) < 3 && !locked(e.joylangan);
 async function thPost(id: number) {
+  if (await avtoToxta()) return;
   const { data: e } = await db.from(TABLE).select("*").eq("id", id).maybeSingle();
   if (!e || e.holat !== "faol") return;
   const nom = `<b>Dacha #${id}${e.nomi ? " " + esc(e.nomi) : ""}</b>`;
@@ -1184,7 +1194,7 @@ const GH_WF = "youtube-shorts.yml";
 const ghHeaders = (tok: string) => ({ authorization: `Bearer ${tok}`, accept: "application/vnd.github+json", "user-agent": "dachalux-bot", "x-github-api-version": "2022-11-28" });
 async function ghChaqir() {
   const tok = Deno.env.get("GH_DISPATCH_TOKEN");
-  if (!tok) return;
+  if (!tok || await avtoToxta()) return;
   if (Date.now() - Number(await getSet("gh_chaqiruv") || 0) < 9 * 60000) return; // bitta ishga tushirish ishlab turganda qayta chaqirmaymiz
   const items = await ytQueue(false); // faqat ko'rish (vaqt kelgan va navbatda dacha bormi)
   if (!items.length) return;
@@ -1250,6 +1260,7 @@ async function ytSlot(tur: "yt" | "tt", ol: boolean, bor: boolean, band: Set<num
   return bor;
 }
 async function ytQueue(ol = false) {
+  if (await avtoToxta()) return [];
   const { data } = await db.from(TABLE).select("*").eq("holat", "faol").order("id", { ascending: true });
   // Admin "hozir chiqar" (bot_sozlamalar.yt_hozir = {"id":1,"kuy":"fayl.mp3"}): jadvalni kutmasdan bitta YouTube videosi
   const hz = await getSet("yt_hozir");
@@ -1476,6 +1487,10 @@ async function cronKey(): Promise<string | null> {
 // ---------- Narxlar Google Sheets jadvalidan ----------
 // Jadval ustunlari: № | Nomi | Hudud | Ish kuni narxi | Dam olish kuni narxi | Qaysi sanagacha
 // Narx katakchasi: 2 000 000 yoki "kelishuv" (dam olish kuni) yoki "so'rov"/bo'sh. Nomi va Hudud faqat ko'rish uchun.
+// Barcha avtopostlar uchun bitta tugma (IG, FB, FB Reels, IG Reels, YouTube, TikTok, Threads).
+// bot_sozlamalar "avtopost_yoqilgan" = "1" bo'lsa ishlaydi; yo'q bo'lsa — to'xtatilgan (2026-12-16 dan vaqtincha).
+// Admin botga /avto_yoq yoki /avto_toxtat yozadi, /avto — holatni ko'rsatadi.
+const avtoToxta = async () => (await getSet("avtopost_yoqilgan")) !== "1";
 async function getSet(k: string): Promise<string | null> {
   const { data } = await db.from("bot_sozlamalar").select("qiymat").eq("kalit", k).maybeSingle();
   return data?.qiymat ?? null;
