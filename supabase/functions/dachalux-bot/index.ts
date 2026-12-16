@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "40"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "43"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -310,21 +310,14 @@ const PAGES = [
   { plat: "dacha_lux", nom: "Dacha Lux Ijara", ig: "dacha_lux", page: "1542893275569684" },
   { plat: "dacha.lux", nom: "Dachalux", ig: "dacha.lux", page: "122388364188950" },
 ];
-// Vaqt bo'yicha (jadval) avto-post YONIQ (foydalanuvchi so'rovi, 2026-12-11; yangi haftalik jadval 2026-12-14).
+// Vaqt bo'yicha (jadval) avto-post YONIQ (foydalanuvchi so'rovi, 2026-12-11).
 // Saqlangan e'lon navbatga tushadi; har bir vaqtda shu profilga navbatdagi 1 ta e'lon chiqadi
-// (Instagram + unga ulangan Facebook sahifasi). Vaqtlar Toshkent bo'yicha, hafta kuniga qarab.
-// Har kuni bir profil "3 ta" to'plam, ikkinchisi "2 ta" to'plam bilan chiqadi va ular har kuni almashadi:
-// 1-kun (2026-12-14, dushanba) dacha_lux = 3 ta, dacha.lux = 2 ta; 2-kun aksincha va h.k. (hafta 7 kun — keyingi dushanba aksincha boshlanadi).
+// (Instagram + unga ulangan Facebook sahifasi). Vaqtlar Toshkent bo'yicha.
+// Hozircha kuniga 2 ta karusel (foydalanuvchi so'rovi, 2026-12-15). Ikki to'plam: A = 08:00, 18:00; B = 15:00, 21:00.
+// 1-kun (2026-12-15) dacha.lux = A, dacha_lux = B; 2-kun aksincha va h.k. — har kuni almashadi.
 const JADVAL_ON = true;
-// Hafta kunlari: 0 = dushanba … 6 = yakshanba
-const JADVAL_3 = [
-  ["09:15", "14:30", "19:40"], ["08:50", "15:10", "22:05"], ["09:40", "14:05", "19:15"], ["09:05", "15:25", "21:50"],
-  ["10:00", "14:45", "19:30"], ["10:30", "15:40", "22:20"], ["10:15", "14:20", "19:55"],
-];
-const JADVAL_2 = [
-  ["13:20", "22:30"], ["13:50", "19:05"], ["13:05", "22:15"], ["13:35", "19:20"],
-  ["13:15", "22:40"], ["14:00", "19:50"], ["13:40", "22:00"],
-];
+const JADVAL_A = ["08:00", "18:00"];
+const JADVAL_B = ["15:00", "21:00"];
 // YouTube Shorts (kuniga 3 ta) va TikTok (kuniga 2 ta): har hafta bir xil
 const JADVAL_YT = [
   ["12:10", "17:20", "20:40"], ["11:45", "16:50", "21:15"], ["12:35", "17:40", "20:10"], ["12:00", "17:05", "21:00"],
@@ -551,6 +544,8 @@ function socialCaption(e: any, net: "ig" | "fb" = "ig"): string {
 
 // Narxsiz (nomli) muqova narxli muqova yonida saqlanadi: muqova-XXX.jpg -> muqova-XXX-nomli.jpg
 const nomliOf = (u: string) => u.replace(/\.jpg$/, "-nomli.jpg");
+// Video uchun katta (2560 px) nusxa: rasm yonida "-k.jpg" nomi bilan saqlanadi (bo'lmasa video oddiy rasmni oladi)
+const kattaOf = (u: string) => u.replace(/\.jpg$/, "-k.jpg");
 // Narx muddatigacha 3 kundan kam qolgan (yoki o'tgan) bo'lsa muqovada narx yozilmaydi.
 // Masalan "18-dekabrgacha": 15-dekabrgacha narxli muqova, 16-dekabrdan nomli muqova. Tavsifda narx doim turadi.
 const narxsizMuqova = (e: any) => {
@@ -832,12 +827,12 @@ async function queueList(accs: number[] = ALL_ACCS) {
 }
 
 // ---------- Jadval: qaysi kun qaysi vaqtlar ----------
-// kun = Toshkent kun raqami (1-kun = 0). Juft kun: dacha_lux = 3 ta, dacha.lux = 2 ta; toq kun: aksincha
+// kun = Toshkent kun raqami (2026-12-14 = 0). Toq kun (2026-12-15, 17, …): dacha.lux = A, dacha_lux = B; juft kun: aksincha
 const haftaKuni = (kun: number) => (((new Date(JADVAL_BOSH + kun * 86400000).getUTCDay() + 6) % 7) + 7) % 7; // 0 = dushanba
 function jadvalVaqtlar(acc: number, kun: number): string[] {
-  const juft = ((kun % 2) + 2) % 2 === 0;
-  const daLux = PAGES[acc].plat === "dacha_lux";
-  return (daLux === juft ? JADVAL_3 : JADVAL_2)[haftaKuni(kun)];
+  const toq = ((kun % 2) + 2) % 2 === 1;
+  const daLux = PAGES[acc].plat === "dacha.lux";
+  return daLux === toq ? JADVAL_A : JADVAL_B;
 }
 // Jadval turi: 0..n = Instagram profili (PAGES), "yt" = YouTube, "tt" = TikTok
 type JTur = number | "yt" | "tt" | "th";
@@ -1182,6 +1177,22 @@ async function jadvalOzgar(b: any): Promise<string | null> {
 // Kirish: faqat shu repozitoriydagi GitHub Actions (OIDC token: GitHub imzolagan JWT). Umumiy maxfiy kalit kerak emas.
 const GH_ISS = "https://token.actions.githubusercontent.com";
 const GH_REPO = "luxdachalar-collab/dachalux-ijara";
+// GitHub'ning o'z soati (cron) ishonchsiz — ko'p vaqtlar o'tkazib yuboriladi. Shuning uchun bot ?ping (har 5 daqiqa) da
+// YouTube/TikTok vaqti kelganini tekshiradi va video workflow'ini o'zi ishga tushiradi (workflow_dispatch).
+// Kalit: Supabase secret GH_DISPATCH_TOKEN (GitHub fine-grained token: faqat shu repo, Actions: Read and write). Ekranga chiqmaydi.
+const GH_WF = "youtube-shorts.yml";
+const ghHeaders = (tok: string) => ({ authorization: `Bearer ${tok}`, accept: "application/vnd.github+json", "user-agent": "dachalux-bot", "x-github-api-version": "2022-11-28" });
+async function ghChaqir() {
+  const tok = Deno.env.get("GH_DISPATCH_TOKEN");
+  if (!tok) return;
+  if (Date.now() - Number(await getSet("gh_chaqiruv") || 0) < 9 * 60000) return; // bitta ishga tushirish ishlab turganda qayta chaqirmaymiz
+  const items = await ytQueue(false); // faqat ko'rish (vaqt kelgan va navbatda dacha bormi)
+  if (!items.length) return;
+  await setSet("gh_chaqiruv", String(Date.now()));
+  const r = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WF}/dispatches`,
+    { method: "POST", headers: ghHeaders(tok), body: JSON.stringify({ ref: "main" }) });
+  if (!r.ok) console.error("gh dispatch", r.status, (await r.text()).slice(0, 200));
+}
 let ghJwks: { t: number; keys: any[] } | null = null;
 const b64u = (x: string) => Uint8Array.from(atob(x.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((x.length + 3) % 4)), (c) => c.charCodeAt(0));
 async function ytKeyOk(req: Request): Promise<boolean> {
@@ -1769,13 +1780,19 @@ async function api(req: Request, name: string) {
     const files = form.getAll("photos").filter((x) => x instanceof File) as File[];
     const order = arr(form.get("order"));
     const newUrls: string[] = [];
-    for (const file of files.slice(0, 20)) {
+    for (const [i, file] of files.slice(0, 20).entries()) {
       // "-t" — Mini App tiniqlashtirgan rasm (tahrirda qayta tiniqlashib ketmasligi uchun belgi)
       const tq = /-t\.jpg$/i.test(file.name || "") ? "-t" : "";
       const path = `${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}${tq}.jpg`;
       const { error } = await db.storage.from(BUCKET).upload(path, file, { contentType: file.type || "image/jpeg" });
       if (error) return json({ error: "Rasm yuklanmadi: " + error.message }, 500);
       newUrls.push(db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl);
+      // Video uchun katta nusxa (asl rasm katta bo'lsagina Mini App yuboradi). Xato bo'lsa — video oddiy rasmdan yasaladi.
+      const big = form.get(`katta_${i}`);
+      if (big instanceof File && big.size) {
+        const { error: ke } = await db.storage.from(BUCKET).upload(kattaOf(path), big, { contentType: "image/jpeg" });
+        if (ke) console.warn("katta rasm", ke.message);
+      }
     }
     const prefix = SUPABASE_URL + "/storage/v1/object/public/" + BUCKET + "/";
     let urls: string[] = order.length
@@ -1861,7 +1878,7 @@ async function api(req: Request, name: string) {
     if (!old) return json({ error: "Dacha topilmadi" }, 404);
     const { error } = await db.from(TABLE).update(row).eq("id", id);
     if (error) return json({ error: error.message }, 500);
-    const removed = [...(old.rasmlar || []), old.muqova, old.muqova && nomliOf(old.muqova), old.kichik].filter((u: string) => u && !urls.includes(u) && u !== muqova && u !== kichik && (!muqova || u !== nomliOf(muqova)) && u.startsWith(prefix));
+    const removed = [...(old.rasmlar || []), ...(old.rasmlar || []).filter((u: string) => !urls.includes(u)).map(kattaOf), old.muqova, old.muqova && nomliOf(old.muqova), old.kichik].filter((u: string) => u && !urls.includes(u) && u !== muqova && u !== kichik && (!muqova || u !== nomliOf(muqova)) && u.startsWith(prefix));
     if (removed.length) await db.storage.from(BUCKET).remove(removed.map((u: string) => decodeURIComponent(u.slice(prefix.length))));
     // Yangi belgilangan akkauntlar navbatga tushadi (jadval); "Qaytadan qo'yaymi? → Ha" deyilganlari qayta chiqadi (eski post ham qoladi)
     const qaytaAll = arr(form.get("qayta"));
@@ -1925,7 +1942,7 @@ async function api(req: Request, name: string) {
     const { error } = await db.from(TABLE).delete().eq("id", id);
     if (error) return json({ error: error.message }, 500);
     const prefix = SUPABASE_URL + "/storage/v1/object/public/" + BUCKET + "/";
-    const paths = [...(old.rasmlar || []), old.muqova, old.muqova && nomliOf(old.muqova), old.kichik].filter((u: string) => u && u.startsWith(prefix)).map((u: string) => decodeURIComponent(u.slice(prefix.length)));
+    const paths = [...(old.rasmlar || []), ...(old.rasmlar || []).map(kattaOf), old.muqova, old.muqova && nomliOf(old.muqova), old.kichik].filter((u: string) => u && u.startsWith(prefix)).map((u: string) => decodeURIComponent(u.slice(prefix.length)));
     if (paths.length) await db.storage.from(BUCKET).remove(paths);
     await db.storage.from("videolar").remove([`shorts/${id}.mp4`]).catch(() => {}); // kengaytma uchun saqlangan video
     return json({ ok: true, done, fail });
@@ -1944,6 +1961,7 @@ Deno.serve(async (req) => {
     later(syncSheet());
     later(listBody(true));
     later(jadvalIshla().catch((e) => console.error("jadval", e)));
+    later(ghChaqir().catch((e) => console.error("gh", e)));
     return new Response("pong", { headers: CORS });
   }
 
@@ -2002,6 +2020,13 @@ Deno.serve(async (req) => {
     const t = await ttCallback(url.searchParams.get("code") || "", url.searchParams.get("state") || "");
     return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font:18px sans-serif;padding:40px;text-align:center">${esc(t)}</body>`,
       { headers: { "content-type": "text/html; charset=utf-8" } });
+  }
+  if (url.searchParams.has("ghtest")) {
+    // GitHub kaliti ishlayaptimi (hech narsa ishga tushirilmaydi, kalit ko'rsatilmaydi)
+    const tok = Deno.env.get("GH_DISPATCH_TOKEN");
+    if (!tok) return Response.json({ kalit: false });
+    const r = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WF}`, { headers: ghHeaders(tok) });
+    return Response.json({ kalit: true, github: r.status, oxirgi_chaqiruv: tashVaqt(Number(await getSet("gh_chaqiruv") || 0)) });
   }
   if (url.searchParams.has("navbat")) {
     // Navbat holatini ko'rish (faqat sonlar va vaqtlar, Toshkent)

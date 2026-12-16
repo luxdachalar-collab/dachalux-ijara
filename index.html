@@ -1271,7 +1271,7 @@
       <label class="f hidden"><span>🔒 Egasining raqami (faqat admin ko'radi)</span><input class="in" name="egasi_tel" type="tel" inputmode="tel" placeholder="+998(90)-123-45-67"></label>
       <label class="f hidden"><span>🔒 Ichki izoh (faqat admin ko'radi)</span><textarea class="in" name="izoh" placeholder="Egasi bilan kelishuv, eslatmalar…"></textarea></label>
       <div class="f"><span>Qayerga joylansin</span><div class="tags" data-name="platformalar" data-multi="1"></div>
-        <div class="note">Telegram botda har doim chiqadi. dacha_lux — Instagram dacha_lux + Facebook "Dacha Lux Ijara" sahifasiga, dacha.lux — Instagram dacha.lux + Facebook "Dachalux" sahifasiga saqlaganingizdan keyin haftalik jadval bo'yicha navbat bilan joylanadi (har vaqtda 1 ta e'lon). YouTube — rasmlardan qisqa video (Shorts) yasalib, jadval bo'yicha kuniga 3 ta qo'yiladi. Reels dacha_lux — xuddi shu video Instagram dacha_lux'ning faqat Reels bo'limiga qo'yiladi (umumiy setkada chiqmaydi). FB Reels — xuddi shu video Facebook "Dacha Lux Ijara" sahifasining Reels bo'limiga qo'yiladi. TikTok — xuddi shu video, kuniga 2 ta. Threads — dacha.lux Threads akkauntiga rasmlar va qisqa matn, kuniga 2 ta. OLX va Joymee — belgi sifatida saqlanadi, e'lonni DachaLux yordamchi orqali o'zingiz joylaysiz.</div></div>
+        <div class="note">Telegram botda har doim chiqadi. dacha_lux — Instagram dacha_lux + Facebook "Dacha Lux Ijara" sahifasiga, dacha.lux — Instagram dacha.lux + Facebook "Dachalux" sahifasiga saqlaganingizdan keyin navbat bilan kuniga 2 tadan joylanadi (08:00 va 18:00 yoki 15:00 va 21:00, profillar har kuni almashadi). YouTube — rasmlardan qisqa video (Shorts) yasalib, jadval bo'yicha kuniga 3 ta qo'yiladi. Reels dacha_lux — xuddi shu video Instagram dacha_lux'ning faqat Reels bo'limiga qo'yiladi (umumiy setkada chiqmaydi). FB Reels — xuddi shu video Facebook "Dacha Lux Ijara" sahifasining Reels bo'limiga qo'yiladi. TikTok — xuddi shu video, kuniga 2 ta. Threads — dacha.lux Threads akkauntiga rasmlar va qisqa matn, kuniga 2 ta. OLX va Joymee — belgi sifatida saqlanadi, e'lonni DachaLux yordamchi orqali o'zingiz joylaysiz.</div></div>
       <button type="submit" class="fallback-btn" id="submitFallback">E'lonni joylash</button>
     </form>
 
@@ -2427,6 +2427,20 @@ function enhanceCanvas(c) {
   return c;
 }
 const nextFrame = () => new Promise((r) => setTimeout(r, 0));
+// Video (Shorts/Reels/TikTok) uchun katta nusxa: 2560 px. Asl rasm 1600 px dan sezilarli katta bo'lsagina yasaladi
+// (kichik rasmni kattalashtirish foyda bermaydi). Tiniqlashtirilgan rasmda katta nusxa ham tiniqlashtiriladi.
+const KATTA = 2560;
+async function makeKatta(p) {
+  if (!p.file || !(p.big > 1900)) return null;
+  const src = URL.createObjectURL(p.file);
+  try {
+    const img = await loadImg(src);
+    await nextFrame();
+    const c = shrinkCanvas(img, KATTA);
+    if (p.enh) { await nextFrame(); enhanceCanvas(c); }
+    return await toJpeg(c, 0.88);
+  } finally { URL.revokeObjectURL(src); }
+}
 async function enhancedBlobFrom(src, cors) {
   const img = await loadImg(src, cors);
   await nextFrame();
@@ -2488,7 +2502,8 @@ async function addFiles(list) {
       const orig = await toJpeg(c, 0.85);
       let blob = orig, enh = false;
       try { await nextFrame(); blob = await toJpeg(enhanceCanvas(c)); enh = true; } catch (err) { console.warn("enhance", err); }
-      p = { blob, orig, enh, url: URL.createObjectURL(blob) };
+      // file: asl rasm (video uchun katta 2560 px nusxa shundan yasaladi); big: asl rasmning uzun tomoni
+      p = { blob, orig, enh, url: URL.createObjectURL(blob), file: f, big: Math.max(img.naturalWidth, img.naturalHeight) };
     } catch (err) {
       p = { blob: f, url: URL.createObjectURL(f) };
     }
@@ -2638,6 +2653,14 @@ async function submitForm() {
   let n = 0;
   const order = photos.map((p) => (p.remote ? "r:" + p.remote : "n:" + n++));
   photos.filter((p) => !p.remote).forEach((p, i) => fd.append("photos", p.blob, `photo${i}${p.enh ? "-t" : ""}.jpg`));
+  { // video uchun katta nusxalar (bo'lmasa video oddiy rasmdan yasaladi)
+    const fresh = photos.filter((p) => !p.remote);
+    sending = true; tg?.MainButton.showProgress(); // bir necha soniya — ikki marta bosilmasin
+    for (let i = 0; i < fresh.length && i < MAX_PHOTOS; i++) {
+      try { const k = await makeKatta(fresh[i]); if (k) fd.append(`katta_${i}`, k, `katta${i}.jpg`); } catch (err) { console.warn("katta", err); }
+    }
+    sending = false; tg?.MainButton.hideProgress();
+  }
   fd.set("order", JSON.stringify(order));
   if (photos[0]) { try { fd.append("kichik", await makeThumb(photos[0]), "kichik.jpg"); } catch (err) { console.warn("kichik", err); } }
   // Instagram/Facebook/OLX/Joymee uchun yozuvli muqova (botdagi rasmlar toza qoladi)
