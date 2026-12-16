@@ -143,6 +143,17 @@ if __name__ == "__main__":
         if not p: sys.exit("videokarta topilmadi")
         print("pod:", p.get("status"), p.get("startedAt"), p.get("cost"))
         kuzat(jobs, p["id"], p.get("cost"), time.time(), 60 * 60)
+    if m == "ochir":  # hamma pullik narsani o'chirish: podlar, disklar, serverless endpointlar
+        for nom, url, keys in [("pod", f"{API}/pods", ("pods", "items")), ("endpoint", f"{API}/endpoints", ("endpoints", "items")),
+                               ("disk", f"{API}/network-volumes", ("networkVolumes", "volumes", "items"))]:
+            st, j = call("GET", url); print(nom, "ro'yxati: HTTP", st)
+            for x in lst(j, *keys):
+                st2, r = call("DELETE", f"{url}/{x['id']}")
+                print(f"{nom} o'chirildi:", x.get("name"), x.get("dataCenterId") or x.get("dataCenter") or "", "HTTP", st2, "" if st2 in (200, 204) else str(r)[:200])
+        time.sleep(10)
+        for nom, url, keys in [("pod", f"{API}/pods", ("pods", "items")), ("endpoint", f"{API}/endpoints", ("endpoints", "items")),
+                               ("disk", f"{API}/network-volumes", ("networkVolumes", "volumes", "items"))]:
+            st, j = call("GET", url); print(f"QOLDI {nom}:", len(lst(j, *keys)), "(HTTP", st, ")")
     if m == "holat":
         st, j = call("GET", f"{API}/pods")
         for p in lst(j, "pods", "items"):

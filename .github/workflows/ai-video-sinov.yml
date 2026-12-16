@@ -2,7 +2,7 @@ name: AI video sinov (faqat namuna)
 # ai-video/rejim.txt: "tekshir" = RunPod ruxsati va videokarta (bepul), "pod" = o'z videokartamiz (pullik), "rasmlar" = rasmlarni saqlash (bepul), "sinov" = RunPod kliplari (pullik), boshqa = hech narsa
 on:
   push:
-    branches: [claude/project-thread-ytm4d6]
+    branches: [claude/project-thread-ytm4d6, claude/project-thread-wp0v97]
     paths: [ai-video/rejim.txt]
 permissions:
   contents: write
@@ -19,6 +19,7 @@ jobs:
           R=$(head -1 ai-video/rejim.txt | tr -d '[:space:]')
           if [ "$R" = "rasmlar" ]; then python3 ai-video/rasmlar.py; fi
           if [ "$R" = "olish" ]; then python3 ai-video/rp.py olish; fi
+          if [ "$R" = "ochir" ]; then python3 ai-video/rp.py ochir; fi
           if [ "$R" = "holat" ]; then python3 ai-video/rp.py holat; fi
           if [ "$R" = "tekshir" ]; then python3 ai-video/rp.py tekshir; fi
           if [ "$R" = "pod" ]; then python3 ai-video/rp.py pod "$GITHUB_REF_NAME"; fi
