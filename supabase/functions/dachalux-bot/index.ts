@@ -219,6 +219,7 @@ async function reply(u: any, send: Send) {
       if (cq.message) await tg("deleteMessage", { chat_id: cq.message.chat.id, message_id: cq.message.message_id }).catch(() => {});
       return welcome(cq.message?.chat.id ?? cq.from.id, cq.from.id, l, send);
     }
+    if (d.startsWith("tv:") && isAdmin(cq.from.id)) return tvTugma(cq);
     return tg("answerCallbackQuery", { callback_query_id: cq.id });
   }
 
@@ -239,6 +240,13 @@ async function reply(u: any, send: Send) {
     return send("sendMessage", { chat_id: chat, text: off
       ? "⏸ Avtopostlar TO'XTATILGAN (Instagram, Facebook, Reels, YouTube, TikTok, Threads).\nYoqish uchun: /avto_yoq"
       : "▶️ Avtopostlar YOQILGAN — jadval bo'yicha chiqadi.\nTo'xtatish uchun: /avto_toxtat" });
+  }
+  if (text === "/video" && admin) return tvPanel(chat);
+  // Mac dasturi ochgan havola: /start mac_<kalit izi> — admin tasdiqlasa, o'sha Mac video yuklay oladi
+  const mac = admin && text.match(/^\/start mac_([\w-]{43})$/);
+  if (mac) {
+    return tg("sendMessage", { chat_id: chat, text: "💻 Yangi Mac videolar yuklash uchun ulanmoqchi. Buni hozir o'zingiz boshlagan bo'lsangiz, tasdiqlang.",
+      reply_markup: { inline_keyboard: [[{ text: "✅ Ha, bu mening Mac'im", callback_data: "tv:mac:" + mac[1] }]] } });
   }
   if (text === "/tiktok" && admin) {
     if (!TT_KEY || !TT_SECRET) return send("sendMessage", { chat_id: chat, text: "TikTok kalitlari (TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET) hali Supabase'ga qo'shilmagan." });
@@ -1356,9 +1364,11 @@ async function frlDone(id: number, e: any, b: any) {
 async function frlPost(id: number, path: string) {
   const { data: e } = await db.from(TABLE).select("*").eq("id", id).maybeSingle();
   if (!e) throw new Error("dacha topilmadi");
+  return frlYubor(db.storage.from("videolar").getPublicUrl(path).data.publicUrl + "?v=" + Date.now(), socialCaption(e, "fb"));
+}
+async function frlYubor(file_url: string, description: string) {
   const a = await accInfo(accOfPlat("dacha_lux"));
   if (!a) throw new Error("Dacha Lux Ijara sahifasi kaliti yo'q");
-  const file_url = db.storage.from("videolar").getPublicUrl(path).data.publicUrl + "?v=" + Date.now();
   const st = await graph("POST", `/${a.page}/video_reels`, { upload_phase: "start", access_token: a.tok });
   if (!st.video_id) throw new Error("Facebook Reels: video_id kelmadi");
   const r = await fetch(`https://rupload.facebook.com/video-upload/v25.0/${st.video_id}`, {
@@ -1367,7 +1377,7 @@ async function frlPost(id: number, path: string) {
   const u = await r.json().catch(() => ({}));
   if (!r.ok || !u.success) throw new Error("Facebook videoni ololmadi: " + String(u.debug_info?.message || u.error?.message || r.status).replace(/EAA[A-Za-z0-9]+/g, "EAA…").slice(0, 200));
   await graph("POST", `/${a.page}/video_reels`, {
-    upload_phase: "finish", video_id: st.video_id, video_state: "PUBLISHED", description: socialCaption(e, "fb"), access_token: a.tok,
+    upload_phase: "finish", video_id: st.video_id, video_state: "PUBLISHED", description, access_token: a.tok,
   });
   return { video_id: String(st.video_id) };
 }
@@ -1416,6 +1426,413 @@ async function rlHolat(id: number, creation: string, path: string, qoldir = fals
   try { permalink = (await graph("GET", `/${pub.id}`, { fields: "permalink", access_token: a.tok })).permalink || ""; } catch (_) { /* */ }
   if (!qoldir && path.startsWith("reels/")) await db.storage.from("videolar").remove([path]).catch(() => {}); // eski vaqtinchalik fayllar
   return { done: true, media_id: pub.id, permalink };
+}
+
+// ---------- Tayyor videolar (Mac'dagi REKLAMA papkasi) ----------
+// Mac dasturi (mac/tayyor-video.sh) videoni siqib navbatga yuklaydi (?tvyangi, ?tvyuklandi). Bot vaqti kelganda
+// tayyor-video.yml ni ishga tushiradi: u montaj qiladi (youtube/tayyor.py) va joylaydi.
+// Har qator = bitta video + bitta Instagram (hisob). dacha.lux: faqat probniy (trial) Reels. dacha_lux: navbat bilan
+// probniy va oddiy Reels, shu bilan birga Facebook, YouTube (oddiy) va TikTok (qoralama).
+// Bitta video ikki akkauntga bir vaqtda tushmaydi: ikkinchisiga kamida TV_ORALIQ kundan keyin, boshqa montaj bilan.
+// Eski avtopostlar tugmasidan (/avto) mustaqil: o'z tugmasi bor (/video). Dacha nomi faqat fayl nomidan olinadi,
+// Mini App bazasi bilan solishtirilmaydi (bir xil nomli har xil dachalar bor).
+const TV = "tayyor_videolar";
+const TV_WF = "tayyor-video.yml";
+const TV_BUCKET = "videolar";
+const TV_NAVBAT_MAX = 4; // har akkaunt uchun bulutda turadigan videolar (joy va trafik cheklangan)
+const TV_ORALIQ = 7; // kun
+const TV_HISOB = ["dacha_lux", "dacha.lux"];
+const TV_FAOL = ["navbatda", "namuna", "qayta", "ishlanmoqda"];
+const TV_TELEFON = "+998 99 777-02-22";
+// Kuniga nechta -> vaqtlar (Toshkent), har akkauntga alohida
+const TV_VAQT: Record<string, Record<number, string[]>> = {
+  "dacha_lux": { 1: ["19:20"], 2: ["12:20", "19:20"], 3: ["10:00", "14:00", "19:20"] },
+  "dacha.lux": { 1: ["20:35"], 2: ["13:35", "20:35"], 3: ["11:15", "16:30", "20:35"] },
+};
+const TV_NETS: Record<string, string> = { ig: "📸 Instagram", frl: "📘 Facebook Reels", yt: "▶️ YouTube", tt: "🎵 TikTok (qoralama)" };
+const TV_ALIAS: Record<string, string> = { ostorv: "ostrov", carleone: "corleone", partofino: "portofino", cassagrande: "casagrande", liverpol: "liverpool", vocco: "voco", dabi: "dhabi", hils: "hills" };
+
+// Fayl nomi -> dacha nomi: "CLIMBER_2.MP4" -> "Climber", "Villa 777" o'zicha. null — nomdan dacha nomi chiqmaydi.
+function tvNom(fayl: string): string | null {
+  let s = fayl.normalize("NFC").replace(/\.[a-z0-9]{2,4}$/i, "").replace(/_/g, " ").replace(/\s+/g, " ").trim();
+  if (/^(img|mov|dsc|vid|video|dji|mvi|gx|gopro|screen|untitled)[\s-]*\d*$/i.test(s)) return null;
+  for (let old = ""; old !== s;) {
+    old = s;
+    s = s.replace(/\s*\(\d{1,2}\)$/, "")
+      .replace(/\s*[—–-]?\s*(копия|copy)(\s*\d{1,2})?$/i, "")
+      .replace(/(^|\s)(colou?r|storis|stories|story|reels|16x9|9x16|dron|final)(?=\s|$)/gi, " ")
+      .replace(/([^\d\s-])[\s-]*\d{1,2}$/, "$1") // oxiridagi 1-2 xonali raqam — video raqami
+      .replace(/^dacha(?=\s)|(\s)dacha$/i, "")
+      .replace(/\s+/g, " ").replace(/^[\s—–-]+|[\s—–-]+$/g, "");
+  }
+  // egasining ismi, o'lcham yoki sig'im — dacha nomi emas
+  if (s.length < 2 || /^dacha$/i.test(s) || /^0\d*$/.test(s)) return null;
+  if (/(^|\s)(aka|uyi|kottasi|sotx|sotix|gektar|kishilik)(\s|$)/i.test(s)) return null;
+  const katta = s === s.toUpperCase() || s === s.toLowerCase();
+  return s.split(" ").map((w) => {
+    const a = TV_ALIAS[w.toLowerCase()];
+    if (a) return a[0].toUpperCase() + a.slice(1);
+    return katta && !(s.length <= 3) ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w[0].toUpperCase() + w.slice(1);
+  }).join(" ");
+}
+
+// Havola: dachalux.uz Mini App'ga ulangan bo'lsa — o'sha, hali ishlamasa — bot manzili
+async function tvHavola(): Promise<string> {
+  try {
+    const r = await fetch("https://dachalux.uz/", { redirect: "manual", signal: AbortSignal.timeout(5000) });
+    await r.body?.cancel();
+    if (r.status >= 300 && r.status < 400 && (r.headers.get("location") || "").includes("t.me/" + BOT_USERNAME)) return "https://dachalux.uz";
+  } catch (_) { /* domen hali ishlamaydi */ }
+  return "https://t.me/" + BOT_USERNAME;
+}
+function tvMatn(v: any, net: string, havola: string): string {
+  const n = Number(v.id) || 0;
+  const tur = (a: string[]) => a[n % a.length];
+  const nom = String(v.nomi);
+  return [
+    `${tur(["🏡", "🌿", "✨", "🏔", "🌴"])} Dacha ${nom}`,
+    `📞 ${TV_TELEFON}`,
+    `🔎 Batafsil: ${net === "ig" ? "@" + BOT_USERNAME : havola}`,
+    "",
+    tur(["#dacha #dachalux #dachaijarasi", "#dachalux #dacha #damolish", "#dachaijarasi #dacha #dachalux #hordiq", "#dacha #ijara #dachalux"]),
+  ].join("\n");
+}
+
+const tvSoni = async () => Math.min(3, Math.max(1, Number(await getSet("tv_soni")) || 2));
+const tvQayerga = (v: any) => `${v.hisob} (${v.tur === "oddiy" ? "oddiy" : "probniy"} Reels)${v.hisob === "dacha_lux" ? " + Facebook, YouTube, TikTok" : ""}`;
+async function tvKerak(v: any): Promise<string[]> {
+  const nets = ["ig"];
+  if (v.hisob === "dacha_lux") {
+    nets.push("frl", "yt");
+    if (await getSet("tiktok")) nets.push("tt");
+  }
+  // "boshlandi" bo'lib javobi kelmagan tarmoqqa qayta joylanmaydi (ikki marta chiqib ketmasin)
+  return nets.filter((k) => !v.joylangan?.[k]?.ok && !v.joylangan?.[k]?.boshlandi);
+}
+// dacha.lux doim probniy; dacha_lux'da har gal almashadi: probniy, oddiy, probniy...
+async function tvTur(v: any): Promise<string> {
+  if (v.tur) return v.tur;
+  if (v.hisob !== "dacha_lux") return "probniy";
+  const { data } = await db.from(TV).select("tur").eq("hisob", "dacha_lux").not("tur", "is", null).order("olingan", { ascending: false }).limit(1);
+  return data?.[0]?.tur === "probniy" ? "oddiy" : "probniy";
+}
+async function tvBelgi(id: number, net: string, q: Record<string, unknown>) {
+  const { data } = await db.from(TV).select("joylangan").eq("id", id).maybeSingle();
+  if (data) await db.from(TV).update({ joylangan: { ...(data.joylangan || {}), [net]: q } }).eq("id", id);
+}
+
+// Vaqti kelgan slot (2 soatgacha kechikish mumkin), hali ishlatilmagan bo'lsa
+async function tvSlot(hisob: string, now: number): Promise<number | null> {
+  const k = tashKun(now);
+  const vaqtlar = TV_VAQT[hisob][await tvSoni()];
+  const all = [k - 1, k].flatMap((d) => vaqtlar.map((x) => {
+    const [h, m] = x.split(":").map(Number);
+    return JADVAL_BOSH + d * 86400000 - TASH + (h * 60 + m) * 60000;
+  })).filter((x) => x <= now && now - x <= SLOT_KECH_GH);
+  const s = all.length ? Math.max(...all) : null;
+  return s != null && Number(await getSet("tv_oxirgi_" + hisob) || 0) < s ? s : null;
+}
+// Navbatdagi video: oxirgi 5 ta chiqqan dachadan boshqasi (bitta dachaning videolari ketma-ket chiqmasin)
+async function tvKeyingi(hisoblar: string[]): Promise<any | null> {
+  const { data: q } = await db.from(TV).select("*").eq("holat", "navbatda").in("hisob", hisoblar).order("id").limit(50);
+  if (!q?.length) return null;
+  const { data: o } = await db.from(TV).select("nomi").eq("holat", "tugadi").order("tugagan", { ascending: false }).limit(5);
+  const past = (o || []).map((x: any) => low(String(x.nomi || "")));
+  for (let n = past.length; n > 0; n--) {
+    const v = q.find((x: any) => !past.slice(0, n).includes(low(String(x.nomi || ""))));
+    if (v) return v;
+  }
+  return q[0];
+}
+// ol = false — faqat ko'rish; true — GitHub ishga oladi
+async function tvNavbat(ol = false): Promise<any | null> {
+  let v: any = null, rejim = "post";
+  const hz = await getSet("tv_hozir"); // tugmadan: {"id":5,"rejim":"namuna"|"post"}
+  if (hz) {
+    const o = JSON.parse(hz);
+    const { data } = await db.from(TV).select("*").eq("id", Number(o.id)).in("holat", ["navbatda", "namuna", "qayta"]).maybeSingle();
+    if (ol) await setSet("tv_hozir", null);
+    v = data; rejim = o.rejim === "namuna" ? "namuna" : "post";
+  }
+  if (!v && (await getSet("tv_yoqilgan")) === "1") {
+    rejim = "post";
+    const { data } = await db.from(TV).select("*").eq("holat", "qayta").lt("olingan", new Date(Date.now() - 30 * 60000).toISOString()).order("id").limit(1);
+    v = data?.[0] || null;
+    for (const hisob of v ? [] : TV_HISOB) {
+      const slot = await tvSlot(hisob, Date.now());
+      if (slot == null) continue;
+      v = await tvKeyingi([hisob]);
+      if (ol || !v) await setSet("tv_oxirgi_" + hisob, String(slot)); // avval belgilaymiz — ikki marta chiqmasin
+      if (v) break;
+      await notifyAdmins(`📭 Tayyor videolar: ${hisob} navbati bo'sh. Mac'ni yoqib qo'ying, yangi videolar o'zi yuklanadi.`).catch(() => {});
+    }
+  }
+  if (!v) return null;
+  if (!ol) return { id: v.id };
+  const kerak = await tvKerak(v), tur = await tvTur(v);
+  // Holatni bitta so'rovda almashtiramiz: ikki ishga tushirish bitta videoni olib ketmaydi
+  const { data: oldi } = await db.from(TV).update({
+    holat: "ishlanmoqda", tur, olingan: new Date().toISOString(), urinish: rejim === "post" ? v.urinish + 1 : v.urinish,
+  }).eq("id", v.id).eq("holat", v.holat).select("id");
+  if (!oldi?.length) return null;
+  const st = db.storage.from(TV_BUCKET);
+  const chiqish = String(v.path).replace(/\.mp4$/, rejim === "namuna" ? "-n.mp4" : "-t.mp4");
+  const { data: up, error } = await st.createSignedUploadUrl(chiqish, { upsert: true });
+  if (error || !up) throw new Error("yuklash havolasi: " + (error?.message || "xato"));
+  const havola = await tvHavola();
+  return {
+    id: v.id, rejim, variant: v.variant, nomi: v.nomi, kerak, telefon: TV_TELEFON,
+    video: st.getPublicUrl(v.path).data.publicUrl, yuklash: up.signedUrl,
+    title: `Dacha ${v.nomi} — dacha ijarasi #shorts`.replace(/[<>]/g, "").slice(0, 100),
+    matn: tvMatn(v, "yt", havola),
+  };
+}
+const tvOl = async (id: number) => {
+  const { data } = await db.from(TV).select("*").eq("id", id).maybeSingle();
+  if (!data) throw new Error("video topilmadi");
+  return data;
+};
+const tvUrl = (v: any, q = "-t") => db.storage.from(TV_BUCKET).getPublicUrl(String(v.path).replace(/\.mp4$/, q + ".mp4")).data.publicUrl + "?v=" + Date.now();
+
+async function tvPost(id: number, net: string) {
+  const v = await tvOl(id);
+  if (!(await tvKerak(v)).includes(net)) throw new Error("bu tarmoqqa allaqachon joylangan");
+  if (net === "ig") {
+    const a = await accInfo(accOfPlat(v.hisob));
+    if (!a?.ig) throw new Error("Instagram ulanmagan");
+    // Probniy (trial_params): faqat obunachi bo'lmaganlarga ko'rinadi; MANUAL — o'zi hech qachon oddiy Reels'ga aylanmaydi
+    const tur = v.tur === "oddiy" ? { share_to_feed: "false" } : { trial_params: { graduation_strategy: "MANUAL" } };
+    const c = await graph("POST", `/${a.ig}/media`, {
+      media_type: "REELS", video_url: tvUrl(v), caption: tvMatn(v, "ig", ""), ...tur, access_token: a.tok,
+    });
+    return { kod: String(c.id) };
+  }
+  if (net === "frl") return { kod: (await frlYubor(tvUrl(v), tvMatn(v, "frl", await tvHavola()))).video_id };
+  throw new Error("noma'lum tarmoq");
+}
+async function tvHolat(id: number, net: string, kod: string) {
+  if (net === "frl") {
+    const h = await frlHolat(kod.replace(/\D/g, ""));
+    if (h.done) await tvBelgi(id, "frl", { ok: true, url: h.url });
+    return h;
+  }
+  const v = await tvOl(id);
+  const a = await accInfo(accOfPlat(v.hisob));
+  if (!a?.ig) throw new Error("Instagram ulanmagan");
+  const st = await graph("GET", `/${kod}`, { fields: "status_code,status", access_token: a.tok });
+  if (st.status_code === "ERROR" || st.status_code === "EXPIRED") throw new Error("Instagram videoni qabul qilmadi: " + (st.status || st.status_code));
+  if (st.status_code !== "FINISHED") return { done: false };
+  await tvBelgi(id, "ig", { boshlandi: true });
+  const pub = await graph("POST", `/${a.ig}/media_publish`, { creation_id: kod, access_token: a.tok });
+  let url = "";
+  try { url = (await graph("GET", `/${pub.id}`, { fields: "permalink", access_token: a.tok })).permalink || ""; } catch (_) { /* probniy havolasi bo'lmasligi mumkin */ }
+  await tvBelgi(id, "ig", { ok: true, url, media_id: pub.id });
+  return { done: true, url };
+}
+async function tvOchir(v: any) {
+  const b = String(v.path || "").replace(/\.mp4$/, "");
+  if (b) await db.storage.from(TV_BUCKET).remove([b + ".mp4", b + "-t.mp4", b + "-n.mp4"]).catch(() => {});
+}
+async function tvTugat(id: number, xato = "") {
+  const v = await tvOl(id);
+  if (v.holat !== "ishlanmoqda") return;
+  const j = v.joylangan || {};
+  const qolgan = await tvKerak(v);
+  const namunada = !v.urinish; // namuna yasashda xato: joylashga urinilmagan, navbatga qaytadi
+  const qayta = namunada || (qolgan.length > 0 && v.urinish < 3);
+  await db.from(TV).update(qayta ? { holat: namunada ? "navbatda" : "qayta" } : { holat: "tugadi", tugagan: new Date().toISOString() }).eq("id", id);
+  if (!qayta) await tvOchir(v);
+  const L = Object.keys(TV_NETS).filter((k) => j[k]).map((k) =>
+    j[k].ok ? `✅ ${TV_NETS[k]}${j[k].url ? ": " + esc(j[k].url) : ""}`
+      : j[k].boshlandi ? `❓ ${TV_NETS[k]}: javob kelmadi, chiqqan-chiqmaganini o'zingiz ko'ring`
+      : `⚠️ ${TV_NETS[k]}: ${esc(String(j[k].xato || "xato"))}`);
+  if (xato) L.push("⚠️ " + esc(xato));
+  if (namunada) L.push("Namuna yasalmadi, video navbatda qoldi.");
+  const oziUrin = qayta && !namunada && (await getSet("tv_yoqilgan")) === "1";
+  if (oziUrin) L.push("🔁 Qolganini yarim soatdan keyin yana urinaman.");
+  const tt = j.tt?.ok ? `\n\nTikTok'ni oching, qoralamaga shu matnni qo'yib "Joylash"ni bosing:\n<code>${esc(tvMatn(v, "tt", await tvHavola()))}</code>` : "";
+  for (const adm of ADMIN_IDS) {
+    await tg("sendMessage", {
+      chat_id: adm, parse_mode: "HTML", disable_web_page_preview: true,
+      text: `🎬 <b>Dacha ${esc(v.nomi)}</b> (${esc(v.fayl)})\n${esc(tvQayerga(v))}\n\n${L.join("\n")}${tt}`,
+      ...(qayta && !namunada && !oziUrin ? { reply_markup: { inline_keyboard: [[{ text: "🔁 Qayta urinish", callback_data: "tv:ok:" + id }]] } } : {}),
+    }).catch(() => {});
+  }
+}
+async function tvNamuna(id: number) {
+  const v = await tvOl(id);
+  await db.from(TV).update({ holat: "namuna" }).eq("id", id);
+  const havola = await tvHavola();
+  for (const adm of ADMIN_IDS) {
+    const r = await tg("sendVideo", {
+      chat_id: adm, video: tvUrl(v, "-n"), supports_streaming: true,
+      caption: `👀 Namuna (hali hech qayerga chiqmadi)\nFayl: ${v.fayl}\nChiqadi: ${tvQayerga(v)}\n\n${tvMatn(v, "frl", havola)}`,
+      reply_markup: { inline_keyboard: [[{ text: "✅ Joylash", callback_data: "tv:ok:" + id }, { text: "❌ Kerak emas", callback_data: "tv:yoq:" + id }]] },
+    });
+    if (!r?.ok) await tg("sendMessage", { chat_id: adm, text: `⚠️ Namuna yuborilmadi (${v.fayl}): ${r?.description || "xato"}` });
+  }
+}
+
+// ?ping dan (har 5 daqiqa): vaqti kelgan bo'lsa workflow'ni ishga tushiradi; osilib qolganini yopadi
+async function tvChaqir(majbur = false): Promise<boolean> {
+  const { data: osilgan } = await db.from(TV).select("id").eq("holat", "ishlanmoqda").lt("olingan", new Date(Date.now() - 90 * 60000).toISOString());
+  for (const x of osilgan || []) await tvTugat(x.id, "Ish oxiriga yetmadi");
+  const tok = Deno.env.get("GH_DISPATCH_TOKEN");
+  if (!tok || !(await tvNavbat(false))) return false;
+  if (!majbur && Date.now() - Number(await getSet("tv_chaqiruv") || 0) < 9 * 60000) return false;
+  await setSet("tv_chaqiruv", String(Date.now()));
+  const r = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${TV_WF}/dispatches`,
+    { method: "POST", headers: ghHeaders(tok), body: JSON.stringify({ ref: "main" }) });
+  if (!r.ok) console.error("tv dispatch", r.status, (await r.text()).slice(0, 200));
+  return r.ok;
+}
+
+// ----- Boshqaruv: /video -----
+async function tvPanel(chat: number, msg?: number) {
+  const on = (await getSet("tv_yoqilgan")) === "1", n = await tvSoni();
+  const { data } = await db.from(TV).select("holat,hisob");
+  const son = (h: string[], hisob?: string) => (data || []).filter((x: any) => h.includes(x.holat) && (!hisob || x.hisob === hisob)).length;
+  const L: string[] = [];
+  for (const h of TV_HISOB) {
+    let ob = "";
+    try {
+      const a = await accInfo(accOfPlat(h));
+      if (a?.ig) ob = `, ${(await graph("GET", `/${a.ig}`, { fields: "followers_count", access_token: a.tok })).followers_count} obunachi`;
+    } catch (_) { /* ko'rsatish shart emas */ }
+    L.push(`📸 ${h}${ob}\n   ${h === "dacha_lux" ? "probniy va oddiy navbat bilan + Facebook, YouTube, TikTok" : "faqat probniy"}\n   🕐 ${TV_VAQT[h][n].join(", ")} · navbatda ${son(TV_FAOL, h)} · chiqqan ${son(["tugadi"], h)}`);
+  }
+  const body = {
+    chat_id: chat,
+    text: `🎬 Tayyor videolar: ${on ? "▶️ YOQILGAN" : "⏸ O'CHIQ"}\n\n${L.join("\n\n")}\n\n💻 Mac: ${(await getSet("tv_mac")) ? "ulangan" : "ulanmagan"}\n✏️ Nomi tushunarsiz: ${son(["nomsiz"])}`,
+    reply_markup: { inline_keyboard: [
+      [{ text: on ? "⏸ O'chirish" : "▶️ Yoqish", callback_data: on ? "tv:off" : "tv:on" }, { text: "👀 Namuna ko'rish", callback_data: "tv:namuna" }],
+      [1, 2, 3].map((k) => ({ text: (k === n ? "✓ " : "") + `kuniga ${k} ta`, callback_data: "tv:soni:" + k })),
+    ] },
+  };
+  if (msg) await tg("editMessageText", { ...body, message_id: msg });
+  else await tg("sendMessage", body);
+}
+async function tvTugma(cq: any) {
+  const [, amal, q] = String(cq.data).split(":");
+  const chat = cq.message?.chat.id ?? cq.from.id, msg = cq.message?.message_id;
+  const javob = (text = "", show_alert = false) => tg("answerCallbackQuery", { callback_query_id: cq.id, text, show_alert });
+  const tugmasiz = () => tg("editMessageReplyMarkup", { chat_id: chat, message_id: msg, reply_markup: { inline_keyboard: [] } });
+  if (amal === "mac" && /^[\w-]{43}$/.test(q || "")) {
+    await setSet("tv_mac", q);
+    await javob("Mac ulandi ✅");
+    return tg("editMessageText", { chat_id: chat, message_id: msg, text: "💻 Mac ulandi ✅ Videolar navbatga yuklana boshlaydi. Boshqarish: /video" });
+  }
+  if (amal === "ok" || amal === "yoq") {
+    const v = await tvOl(Number(q)).catch(() => null);
+    if (!v || !["namuna", "qayta"].includes(v.holat)) { await tugmasiz(); return javob("Bu video allaqachon hal qilingan"); }
+    if (amal === "yoq") {
+      await db.from(TV).update({ holat: "otkazildi", tugagan: new Date().toISOString() }).eq("id", v.id);
+      await tvOchir(v);
+      await tugmasiz();
+      return javob("O'tkazib yuborildi");
+    }
+    await setSet("tv_hozir", JSON.stringify({ id: v.id, rejim: "post" }));
+    const ok = await tvChaqir(true);
+    if (ok) await tugmasiz();
+    return javob(ok ? "Joylanyapti, 5-15 daqiqada xabar beraman" : "Ishga tushmadi, birozdan keyin qayta bosing", true);
+  }
+  if (amal === "namuna") {
+    const v = await tvKeyingi(TV_HISOB);
+    if (!v) return javob("Navbatda video yo'q. Mac yoqiq bo'lsin.", true);
+    await setSet("tv_hozir", JSON.stringify({ id: v.id, rejim: "namuna" }));
+    return javob((await tvChaqir(true)) ? `${v.nomi}: namuna 3-10 daqiqada shu yerga keladi` : "Ishga tushmadi, birozdan keyin qayta bosing", true);
+  }
+  if (amal === "on") await setSet("tv_yoqilgan", "1");
+  if (amal === "on" || amal === "soni") for (const h of TV_HISOB) await setSet("tv_oxirgi_" + h, String(Date.now())); // o'tib ketgan vaqt darrov chiqib ketmasin
+  if (amal === "off") await setSet("tv_yoqilgan", null);
+  if (amal === "soni" && ["1", "2", "3"].includes(q)) await setSet("tv_soni", q);
+  await javob("Saqlandi ✅");
+  return tvPanel(chat, msg);
+}
+
+// ----- Mac dasturi bilan aloqa -----
+// Kalit Mac'ning o'zida yasaladi va u yerdan chiqmaydi (faqat shu so'rovlarda); bazada uning sha256 izi turadi.
+async function tvMacOk(req: Request): Promise<boolean> {
+  const k = req.headers.get("x-mac-key") || "", iz = await getSet("tv_mac");
+  if (k.length < 32 || !iz) return false;
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(k)));
+  return btoa(String.fromCharCode(...h)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") === iz;
+}
+// Javob oddiy matn (bash oson o'qishi uchun): TUGAGAN — bu video boshqa so'ralmaydi | BOR — hozircha kerak emas |
+// NOM — nomi tushunarsiz | TOLA — navbat to'la | OK [id havola]
+async function tvYangi(f: FormData): Promise<string> {
+  const fayl = String(f.get("fayl") || "").normalize("NFC").slice(0, 200), izi = String(f.get("izi") || "");
+  if (!fayl || !/^[0-9a-f]{64}$/.test(izi)) return "XATO";
+  const { data: bor } = await db.from(TV).select("*").eq("izi", izi);
+  const qator = (bor || []).filter((x: any) => x.holat !== "nomsiz");
+  if (qator.some((x: any) => x.holat === "otkazildi") || (qator.length >= 2 && qator.every((x: any) => x.holat === "tugadi"))) return "TUGAGAN";
+  if (qator.some((x: any) => TV_FAOL.includes(x.holat))) return "BOR";
+  const nomi = tvNom(fayl);
+  if (!nomi) {
+    if (!bor?.length) {
+      await db.from(TV).insert({ fayl, izi, holat: "nomsiz" });
+      await notifyAdmins(`✏️ <b>${esc(fayl)}</b>: fayl nomidan dacha nomini tushunmadim. Papkada nomini o'zgartiring, masalan <b>Climber 2.mp4</b>, keyin o'zi olinadi.`).catch(() => {});
+    }
+    return "NOM";
+  }
+  const { data: faol } = await db.from(TV).select("hisob").in("holat", TV_FAOL);
+  const son = (h: string) => (faol || []).filter((x: any) => x.hisob === h).length;
+  if (TV_HISOB.every((h) => son(h) >= TV_NAVBAT_MAX)) return "TOLA";
+  let v = qator.find((x: any) => x.holat === "yuklanmoqda");
+  const birinchi = qator.find((x: any) => x.holat === "tugadi");
+  if (birinchi && Date.now() - Date.parse(birinchi.tugagan) < TV_ORALIQ * 86400000) return "BOR";
+  // Ikkinchi marta — faqat boshqa akkauntga; birinchi marta — navbati kamrog'iga
+  const hisob = v?.hisob || (birinchi ? TV_HISOB.find((h) => h !== birinchi.hisob)! : [...TV_HISOB].sort((a, b) => son(a) - son(b))[0]);
+  if (son(hisob) >= TV_NAVBAT_MAX) return "BOR";
+  if (f.get("tekshir")) return "OK";
+  await db.from(TV).delete().eq("izi", izi).eq("holat", "nomsiz"); // nomi to'g'rilangan
+  if (v) await db.from(TV).update({ fayl, nomi }).eq("id", v.id);
+  else {
+    const { data, error } = await db.from(TV).insert({ fayl, nomi, izi, hisob, variant: birinchi ? 1 : 0 }).select("*").single();
+    if (error) throw new Error(error.message);
+    v = data;
+  }
+  const path = v.path || `tayyor/${v.id}-${crypto.randomUUID()}.mp4`;
+  if (!v.path) await db.from(TV).update({ path }).eq("id", v.id);
+  const { data: b } = await db.storage.getBucket(TV_BUCKET);
+  if (!b) await db.storage.createBucket(TV_BUCKET, { public: true });
+  const { data: up, error } = await db.storage.from(TV_BUCKET).createSignedUploadUrl(path, { upsert: true });
+  if (error || !up) throw new Error(error?.message || "yuklash havolasi");
+  return `OK ${v.id} ${up.signedUrl}`;
+}
+async function tvYuklandi(id: number): Promise<string> {
+  const v = await tvOl(id);
+  if (v.holat !== "yuklanmoqda") return "BOR";
+  const nom = String(v.path).split("/").pop()!;
+  const { data } = await db.storage.from(TV_BUCKET).list("tayyor", { search: nom, limit: 1 });
+  if (!data?.length) return "XATO";
+  await db.from(TV).update({ holat: "navbatda" }).eq("id", id);
+  return "OK";
+}
+async function tvSorov(req: Request, url: URL): Promise<Response> {
+  const p = url.searchParams;
+  if (p.has("tvyangi") || p.has("tvyuklandi")) {
+    if (req.method !== "POST" || !(await tvMacOk(req))) return new Response("ULANMAGAN", { status: 403 });
+    try {
+      return new Response(p.has("tvyangi") ? await tvYangi(await req.formData()) : await tvYuklandi(Number(p.get("tvyuklandi"))));
+    } catch (e) { console.error("tv mac", e); return new Response("XATO", { status: 500 }); }
+  }
+  if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
+  try {
+    if (p.has("tvnavbat")) return Response.json({ v: await tvNavbat(p.has("ol")) });
+    const b = await req.json().catch(() => ({}));
+    const id = Number(b.id), net = String(b.net || "");
+    if (p.has("tvpost")) return Response.json(await tvPost(id, net));
+    if (p.has("tvholat")) return Response.json(await tvHolat(id, net, String(b.kod || "")));
+    if (p.has("tvnamuna")) await tvNamuna(id);
+    if (p.has("tvtugat")) await tvTugat(id, String(b.xato || "").slice(0, 300));
+    if (p.has("tvbelgi") && TV_NETS[net]) {
+      await tvBelgi(id, net, b.ok ? { ok: true, url: String(b.url || "") } : b.boshlandi ? { boshlandi: true } : { xato: String(b.xato || "xato").slice(0, 300) });
+    }
+    return Response.json({ ok: true });
+  } catch (err) {
+    return Response.json({ xato: String((err as Error)?.message || err).slice(0, 300) });
+  }
 }
 
 async function ttDone(id: number, e: any, b: any) {
@@ -1977,6 +2394,7 @@ Deno.serve(async (req) => {
     later(listBody(true));
     later(jadvalIshla().catch((e) => console.error("jadval", e)));
     later(ghChaqir().catch((e) => console.error("gh", e)));
+    later(tvChaqir().catch((e) => console.error("tv", e)));
     return new Response("pong", { headers: CORS });
   }
 
@@ -2000,6 +2418,7 @@ Deno.serve(async (req) => {
     if (only) later(postNow(only, [], ALL_ACCS));
     return new Response("ok");
   }
+  if ([...url.searchParams.keys()].some((k) => /^tv(yangi|yuklandi|navbat|post|holat|namuna|tugat|belgi)$/.test(k))) return tvSorov(req, url);
   if (url.searchParams.has("ytnavbat")) {
     if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
     const items = await ytQueue(url.searchParams.has("ol"));
