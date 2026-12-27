@@ -1366,9 +1366,15 @@ async function frlPost(id: number, path: string) {
   if (!e) throw new Error("dacha topilmadi");
   return frlYubor(db.storage.from("videolar").getPublicUrl(path).data.publicUrl + "?v=" + Date.now(), socialCaption(e, "fb"));
 }
-async function frlYubor(file_url: string, description: string) {
+async function frlYubor(file_url: string, description: string, davom = 0) {
   const a = await accInfo(accOfPlat("dacha_lux"));
   if (!a) throw new Error("Dacha Lux Ijara sahifasi kaliti yo'q");
+  // Reels API 90 soniyagacha oladi (xato 1363128), uzunrog'i sahifaga oddiy video bo'lib chiqadi
+  if (davom > 89.5) {
+    const v = await graph("POST", `/${a.page}/videos`, { file_url, description, access_token: a.tok });
+    if (!v.id) throw new Error("Facebook video: id kelmadi");
+    return { video_id: String(v.id) };
+  }
   const st = await graph("POST", `/${a.page}/video_reels`, { upload_phase: "start", access_token: a.tok });
   if (!st.video_id) throw new Error("Facebook Reels: video_id kelmadi");
   const r = await fetch(`https://rupload.facebook.com/video-upload/v25.0/${st.video_id}`, {
@@ -1465,9 +1471,10 @@ function tvNom(fayl: string): string | null {
       .replace(/^dacha(?=\s)|(\s)dacha$/i, "")
       .replace(/\s+/g, " ").replace(/^[\s—–-]+|[\s—–-]+$/g, "");
   }
-  // egasining ismi, o'lcham yoki sig'im — dacha nomi emas
-  if (s.length < 2 || /^dacha$/i.test(s) || /^0\d*$/.test(s)) return null;
-  if (/(^|\s)(aka|uyi|kottasi|sotx|sotix|gektar|kishilik)(\s|$)/i.test(s)) return null;
+  // egasining ismi — dacha nomi emas
+  if (s.length < 2 || /^dacha$/i.test(s) || (/^\d+$/.test(s) && !/dacha/i.test(fayl))) return null; // "001 DACHA" — nom, "001" — yo'q
+  if (/(^|\s)(aka|uyi|kottasi)(\s|$)/i.test(s)) return null;
+  if (/^avenue$/i.test(s)) return "First Avenue"; // egasi aytgan: bitta dacha
   const katta = s === s.toUpperCase() || s === s.toLowerCase();
   return s.split(" ").map((w) => {
     const a = TV_ALIAS[w.toLowerCase()];
@@ -1475,6 +1482,9 @@ function tvNom(fayl: string): string | null {
     return katta && !(s.length <= 3) ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w[0].toUpperCase() + w.slice(1);
   }).join(" ");
 }
+
+// To'liq nomi: "Dacha Climber", lekin "001 Dacha", "50 Sotx Dacha", "Oilaviy Dacha"
+const tvToliq = (nomi: string) => /^(\d|(oilaviy|family)$)/i.test(nomi) ? `${nomi} Dacha` : `Dacha ${nomi}`;
 
 // Havola: dachalux.uz Mini App'ga ulangan bo'lsa — o'sha, hali ishlamasa — bot manzili
 async function tvHavola(): Promise<string> {
@@ -1490,7 +1500,7 @@ function tvMatn(v: any, net: string, havola: string): string {
   const tur = (a: string[]) => a[n % a.length];
   const nom = String(v.nomi);
   return [
-    `${tur(["🏡", "🌿", "✨", "🏔", "🌴"])} Dacha ${nom}`,
+    `${tur(["🏡", "🌿", "✨", "🏔", "🌴"])} ${tvToliq(nom)}`,
     `📞 ${TV_TELEFON}`,
     `🔎 Batafsil: ${net === "ig" ? "@" + BOT_USERNAME : havola}`,
     "",
@@ -1583,7 +1593,7 @@ async function tvNavbat(ol = false): Promise<any | null> {
   return {
     id: v.id, rejim, variant: v.variant, nomi: v.nomi, kerak, telefon: TV_TELEFON,
     video: st.getPublicUrl(v.path).data.publicUrl, yuklash: up.signedUrl,
-    title: `Dacha ${v.nomi} — dacha ijarasi #shorts`.replace(/[<>]/g, "").slice(0, 100),
+    toliq: tvToliq(v.nomi), title: `${tvToliq(v.nomi)} — dacha ijarasi #shorts`.replace(/[<>]/g, "").slice(0, 100),
     matn: tvMatn(v, "yt", havola),
   };
 }
@@ -1594,7 +1604,7 @@ const tvOl = async (id: number) => {
 };
 const tvUrl = (v: any, q = "-t") => db.storage.from(TV_BUCKET).getPublicUrl(String(v.path).replace(/\.mp4$/, q + ".mp4")).data.publicUrl + "?v=" + Date.now();
 
-async function tvPost(id: number, net: string) {
+async function tvPost(id: number, net: string, davom = 0) {
   const v = await tvOl(id);
   if (!(await tvKerak(v)).includes(net)) throw new Error("bu tarmoqqa allaqachon joylangan");
   if (net === "ig") {
@@ -1607,7 +1617,7 @@ async function tvPost(id: number, net: string) {
     });
     return { kod: String(c.id) };
   }
-  if (net === "frl") return { kod: (await frlYubor(tvUrl(v), tvMatn(v, "frl", await tvHavola()))).video_id };
+  if (net === "frl") return { kod: (await frlYubor(tvUrl(v), tvMatn(v, "frl", await tvHavola()), davom)).video_id };
   throw new Error("noma'lum tarmoq");
 }
 async function tvHolat(id: number, net: string, kod: string) {
@@ -1654,7 +1664,7 @@ async function tvTugat(id: number, xato = "") {
   for (const adm of ADMIN_IDS) {
     await tg("sendMessage", {
       chat_id: adm, parse_mode: "HTML", disable_web_page_preview: true,
-      text: `🎬 <b>Dacha ${esc(v.nomi)}</b> (${esc(v.fayl)})\n${esc(tvQayerga(v))}\n\n${L.join("\n")}${tt}`,
+      text: `🎬 <b>${esc(tvToliq(v.nomi))}</b> (${esc(v.fayl)})\n${esc(tvQayerga(v))}\n\n${L.join("\n")}${tt}`,
       ...(qayta && !namunada && !oziUrin ? { reply_markup: { inline_keyboard: [[{ text: "🔁 Qayta urinish", callback_data: "tv:ok:" + id }]] } } : {}),
     }).catch(() => {});
   }
@@ -1822,7 +1832,7 @@ async function tvSorov(req: Request, url: URL): Promise<Response> {
     if (p.has("tvnavbat")) return Response.json({ v: await tvNavbat(p.has("ol")) });
     const b = await req.json().catch(() => ({}));
     const id = Number(b.id), net = String(b.net || "");
-    if (p.has("tvpost")) return Response.json(await tvPost(id, net));
+    if (p.has("tvpost")) return Response.json(await tvPost(id, net, Number(b.davom) || 0));
     if (p.has("tvholat")) return Response.json(await tvHolat(id, net, String(b.kod || "")));
     if (p.has("tvnamuna")) await tvNamuna(id);
     if (p.has("tvtugat")) await tvTugat(id, String(b.xato || "").slice(0, 300));

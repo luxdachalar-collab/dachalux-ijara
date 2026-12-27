@@ -10,7 +10,7 @@ BOT="${DACHALUX_BOT:-https://xmuatfimdtuhpaitnwnt.supabase.co/functions/v1/dacha
 KALIT="$UY/kalit"            # maxfiy kalit, faqat shu Mac'da (chmod 600)
 OTKAZ="$UY/otkaz.txt"        # joylanmaydigan fayllar nomi, har qatorda bitta
 TUGAGAN="$UY/tugagan.txt"    # boshqa so'ralmaydigan fayllar izi
-MAX_MB=40; MAX_SONIYA=170; MIN_SONIYA=5
+MAX_MB=40; MAX_SONIYA=205; MIN_SONIYA=5
 FFMPEG="$(command -v ffmpeg || echo "$UY/ffmpeg")"
 
 log() { echo "$(date '+%F %T') $*"; }

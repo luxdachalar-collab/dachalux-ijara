@@ -25,7 +25,8 @@ from video import FPS, GOLD, H, LOGO, W, font  # noqa: E402
 
 TIZER, OXIR = 2.0, 2.5  # bosh kadr va aloqa kadri, soniya
 MAX_MB = 44  # Supabase bitta faylga 50 MB gacha ruxsat beradi
-MAX_DAVOM = 175  # YouTube Shorts 3 daqiqagacha
+MAX_DAVOM = 215  # bundan uzuni 44 MB ga sifatli sig'maydi
+SHORTS = 179.8  # YouTube Shorts 3 daqiqagacha
 SW, SH = 90, 160  # tahlil uchun kichik kadr
 
 
@@ -119,7 +120,7 @@ def nom_qatlami(nomi, out, variant=0):
     Image.alpha_composite(soya, yozuv).save(out)
 
 
-def oxirgi_kadr(fon, nomi, telefon, out):
+def oxirgi_kadr(fon, nom, telefon, out):
     """Yakun: xiralashgan kadr ustida logo, nom, telefon va bot."""
     im = ImageOps.fit(Image.open(fon).convert("RGB"), (W // 4, H // 4)).filter(ImageFilter.GaussianBlur(10))
     im = Image.blend(im, Image.new("RGB", im.size), 0.55).resize((W, H), Image.BICUBIC)
@@ -127,7 +128,6 @@ def oxirgi_kadr(fon, nomi, telefon, out):
     logo.thumbnail((300, 300))
     im.paste(logo, ((W - logo.width) // 2, 520), logo)
     d = ImageDraw.Draw(im)
-    nom = "Dacha " + nomi
     matn_markaz(d, 920, nom, sigdir(nom, 84, W - 160), (255, 255, 255))
     d.rounded_rectangle((130, 1010, W - 130, 1150), 70, fill=GOLD)
     matn_markaz(d, 1080, telefon, sigdir(telefon, 70, W - 340), (20, 20, 20))
@@ -135,15 +135,19 @@ def oxirgi_kadr(fon, nomi, telefon, out):
     im.save(out)
 
 
-def montaj(src, out, nomi, telefon, td, variant=0):
+def montaj(src, out, nomi, telefon, td, variant=0, toliq=""):
     m = malumot(src)
     if m["davom"] + TIZER + OXIR > MAX_DAVOM:
         raise RuntimeError(f"video juda uzun: {m['davom']:.0f} soniya ({MAX_DAVOM - 5} gacha bo'lishi kerak)")
+    # Faqat bosh va oxirgi kadr tufayli 3 daqiqadan oshib ketadigan video: bosh kadr qo'shilmaydi (nom videoning
+    # boshiga yoziladi), aloqa kadri qisqaradi. Videoning o'zi qirqilmaydi.
+    zich = m["davom"] <= SHORTS - 1 < m["davom"] + TIZER + OXIR - 1
+    oxir = min(OXIR, SHORTS - m["davom"]) if zich else OXIR
     t0, tl = tizer_joyi(src, m["davom"], variant)
     nom_png, ox_jpg, ox_png = (os.path.join(td, x) for x in ("nom.png", "ox.jpg", "ox.png"))
     nom_qatlami(nomi, nom_png, variant)
     ff("-ss", f"{t0 + tl / 2:.2f}", "-i", src, "-frames:v", 1, "-q:v", 3, ox_jpg)
-    oxirgi_kadr(ox_jpg, nomi, telefon, ox_png)
+    oxirgi_kadr(ox_jpg, toliq or "Dacha " + nomi, telefon, ox_png)
 
     rang = ""
     if m["hdr"]:  # iPhone HDR -> oddiy rang (aks holda oqarib chiqadi)
@@ -156,17 +160,24 @@ def montaj(src, out, nomi, telefon, td, variant=0):
     vf = lambda k: f"fps={FPS},{rang}{joy.replace('@', k)},setsar=1,format=yuv420p,settb=AVTB"  # noqa: E731
     af = "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
     dav = m["davom"]
-    jami = tl + dav + OXIR
-    kir = ["-ss", f"{t0:.3f}", "-t", f"{tl:.3f}", "-i", src, "-i", src, "-loop", 1, "-t", OXIR, "-r", FPS, "-i", ox_png,
+    jami = (0 if zich else tl) + dav + oxir
+    kir = ["-ss", f"{t0:.3f}", "-t", f"{tl:.3f}", "-i", src, "-i", src, "-loop", 1, "-t", oxir, "-r", FPS, "-i", ox_png,
            "-loop", 1, "-t", f"{tl:.3f}", "-r", FPS, "-i", nom_png]
-    g = [f"[0:v]{vf('t')}[tv]", f"[3:v]format=rgba,fade=in:d=0.25:alpha=1[nom]", "[tv][nom]overlay=0:0:shortest=1,format=yuv420p,settb=AVTB[v0]",
-         f"[1:v]{vf('m')}[v1]", f"[2:v]fps={FPS},setsar=1,format=yuv420p,fade=in:d=0.3,settb=AVTB[v2]"]
-    if m["ovoz"]:
-        g += [f"[0:a]{af},volume=0.6,afade=in:d=0.15,afade=out:st={tl - 0.2:.2f}:d=0.2,apad,atrim=0:{tl:.3f}[a0]",
-              f"[1:a]{af},apad,atrim=0:{dav:.3f},afade=out:st={max(0, dav - 0.4):.2f}:d=0.4[a1]"]
+    nom = f"[3:v]format=rgba,fade=in:d=0.25:alpha=1[nom]"
+    if zich:
+        g = [nom, f"[1:v]{vf('m')}[mv]", "[mv][nom]overlay=0:0:eof_action=pass,format=yuv420p,settb=AVTB[v1]"]
     else:
-        g += [f"anullsrc=r=48000:cl=stereo,atrim=0:{tl:.3f}[a0]", f"anullsrc=r=48000:cl=stereo,atrim=0:{dav:.3f}[a1]"]
-    g += [f"anullsrc=r=48000:cl=stereo,atrim=0:{OXIR}[a2]", "[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[v][a]"]
+        g = [f"[0:v]{vf('t')}[tv]", nom, "[tv][nom]overlay=0:0:shortest=1,format=yuv420p,settb=AVTB[v0]", f"[1:v]{vf('m')}[v1]"]
+    g += [f"[2:v]fps={FPS},setsar=1,format=yuv420p,fade=in:d=0.3,settb=AVTB[v2]"]
+    if m["ovoz"]:
+        if not zich:
+            g += [f"[0:a]{af},volume=0.6,afade=in:d=0.15,afade=out:st={tl - 0.2:.2f}:d=0.2,apad,atrim=0:{tl:.3f}[a0]"]
+        g += [f"[1:a]{af},apad,atrim=0:{dav:.3f},afade=out:st={max(0, dav - 0.4):.2f}:d=0.4[a1]"]
+    else:
+        g += [] if zich else [f"anullsrc=r=48000:cl=stereo,atrim=0:{tl:.3f}[a0]"]
+        g += [f"anullsrc=r=48000:cl=stereo,atrim=0:{dav:.3f}[a1]"]
+    g += [f"anullsrc=r=48000:cl=stereo,atrim=0:{oxir:.3f}[a2]",
+          "[v1][a1][v2][a2]concat=n=2:v=1:a=1[v][a]" if zich else "[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[v][a]"]
     kbit = min(10000, int(MAX_MB * 8192 / jami) - 200)
     ff(*kir, "-filter_complex", ";".join(g), "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", 19,
        "-maxrate", f"{kbit}k", "-bufsize", f"{kbit}k", "-profile:v", "high", "-pix_fmt", "yuv420p", "-color_primaries", "bt709",
@@ -181,10 +192,10 @@ def namuna(src, out, davom):
        "-bufsize", f"{kbit}k", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", out)
 
 
-def joyla(run, v, net, fayl):
+def joyla(run, v, net, fayl, davom):
     """Bitta tarmoqqa joylaydi. Boshlashdan oldin belgi qo'yiladi: javob yo'qolsa, ikkinchi marta chiqib ketmaydi."""
     if net in ("ig", "frl"):
-        c = run.bot("tvpost", {"id": v["id"], "net": net})
+        c = run.bot("tvpost", {"id": v["id"], "net": net, "davom": round(davom, 1)})
         if c.get("xato"):
             raise RuntimeError(c["xato"])
         for _ in range(60):  # 10 daqiqagacha
@@ -198,6 +209,8 @@ def joyla(run, v, net, fayl):
     if net == "yt":
         tok = run.access_token()
         run.bot("tvbelgi", {"id": v["id"], "net": net, "boshlandi": True})
+        if davom > 180:  # 3 daqiqadan uzuni Shorts emas, oddiy video bo'ladi
+            return "https://youtu.be/" + run.upload(tok, fayl, v["title"].replace(" #shorts", ""), v["matn"])
         return "https://youtube.com/shorts/" + run.upload(tok, fayl, v["title"], v["matn"])
     r = run.bot("tttoken")
     if not r.get("access_token"):
@@ -231,7 +244,7 @@ def ishla(run, v):
                 raise RuntimeError(f"video yuklab olinmadi: HTTP {st}")
             with open(src, "wb") as f:
                 f.write(b)
-            dav = montaj(src, out, v["nomi"], v["telefon"], td, int(v.get("variant") or 0))
+            dav = montaj(src, out, v["nomi"], v["telefon"], td, int(v.get("variant") or 0), v.get("toliq") or "")
             if v["rejim"] == "namuna":
                 yengil = os.path.join(td, "namuna.mp4")
                 namuna(out, yengil, dav)
@@ -248,7 +261,7 @@ def ishla(run, v):
                 return
             for net in v["kerak"]:
                 try:
-                    url = joyla(run, v, net, out)
+                    url = joyla(run, v, net, out, dav)
                     if url is not None:
                         run.bot("tvbelgi", {"id": v["id"], "net": net, "ok": True, "url": url})
                     print(f"  {net}: tayyor")
