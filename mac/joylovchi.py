@@ -1,0 +1,336 @@
+"""DachaLux: tayyor videolarni Mac papkasidan to'g'ridan-to'g'ri Instagram, Facebook, YouTube va TikTok'ka yuklaydi.
+
+launchd har 15 daqiqada ishga tushiradi (o'rnatish: mac/ornatish.command). Bot nima qilishni aytadi (?tvish), video shu
+Mac'da bir marta montaj qilinadi va tarmoqlarga o'zi yuklanadi. Asl videolar faqat o'qiladi, tayyor nusxa ishdan keyin o'chadi.
+Kalitlar jurnalga yozilmaydi.
+"""
+import fcntl
+import hashlib
+import http.client
+import json
+import os
+import re
+import ssl
+import subprocess
+import sys
+import tempfile
+import time
+import traceback
+import unicodedata
+import urllib.parse
+import uuid
+
+UY = os.environ.get("DACHALUX_UY") or os.path.expanduser("~/Library/Application Support/DachaLux")
+BOT = os.environ.get("DACHALUX_BOT") or "https://xmuatfimdtuhpaitnwnt.supabase.co/functions/v1/dachalux-bot"
+os.environ["PATH"] = ":".join(["/opt/homebrew/opt/ffmpeg-full/bin", "/usr/local/opt/ffmpeg-full/bin", "/opt/homebrew/bin", "/usr/local/bin",
+                               UY, os.environ.get("PATH", "/usr/bin:/bin")])
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "youtube"))
+import tayyor  # noqa: E402
+import tiktok  # noqa: E402
+
+try:
+    import certifi
+    SSL = ssl.create_default_context(cafile=certifi.where())
+except ImportError:
+    SSL = ssl.create_default_context()
+
+TURLAR = (".mp4", ".mov", ".m4v")
+MIN_DAVOM, MAX_DAVOM = 5, tayyor.MAX_DAVOM - 5
+BIR_YOQISHDA = 8  # bir ishga tushganda ko'pi bilan shuncha video
+
+
+def log(*a):
+    print(time.strftime("%F %T"), *a, flush=True)
+
+
+def oqi(nom, yoq=""):
+    try:
+        with open(os.path.join(UY, nom), encoding="utf-8") as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return yoq
+
+
+def http_(url, data=None, headers=None, method=None, timeout=120):
+    """data: bytes yoki o'qiladigan fayl (katta video xotiraga to'liq olinmaydi, content-length sarlavhada beriladi)."""
+    u = urllib.parse.urlsplit(url)
+    cls = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
+    c = cls(u.netloc, timeout=timeout, **({"context": SSL} if u.scheme == "https" else {}))
+    try:
+        c.request(method or ("POST" if data is not None else "GET"), u.path + ("?" + u.query if u.query else ""), data,
+                  {"user-agent": "dachalux", **(headers or {})})
+        r = c.getresponse()
+        http_.sarlavha = {k.lower(): v for k, v in r.getheaders()}
+        return r.status, r.read()
+    finally:
+        c.close()
+
+
+def bot(yol, body=None, turi="application/json", urinish=3):
+    data = body if isinstance(body, bytes) else json.dumps(body or {}).encode()
+    for i in range(urinish):
+        try:
+            st, b = http_(f"{BOT}?{yol}", data, {"x-mac-key": oqi("kalit"), "content-type": turi}, "POST", timeout=150)
+            if st == 403:
+                raise SystemExit("Mac hali botga ulanmagan (Telegram'da tasdiqlang)")
+            if st == 200:
+                return json.loads(b or b"{}")
+            xato = f"HTTP {st}"
+        except (OSError, http.client.HTTPException) as e:
+            xato = type(e).__name__
+        if i + 1 < urinish:
+            time.sleep(5 * (i + 1))
+    raise RuntimeError(f"bot javob bermadi ({yol}): {xato}")
+
+
+def tekshir(j):
+    if j.get("xato"):
+        raise RuntimeError(j["xato"])
+    return j
+
+
+def izi(path):
+    """Fayl izi: hajmi + boshi va oxiridan 4 MB (katta faylni to'liq o'qimaydi)."""
+    n = os.path.getsize(path)
+    h = hashlib.sha256(f"{n}\n".encode())
+    with open(path, "rb") as f:
+        h.update(f.read(4 << 20))
+        f.seek(max(0, n - (4 << 20)))
+        h.update(f.read())
+    return h.hexdigest()
+
+
+def sof(nom):
+    return unicodedata.normalize("NFC", nom).replace("\u00a0", " ")  # Finder "— копия" oldiga maxsus bo'shliq qo'yadi
+
+
+def royxat():
+    papka = oqi("papka.txt")
+    if not os.path.isdir(papka):
+        raise SystemExit(f"Papka topilmadi: {papka}")
+    otkaz = {sof(x.strip()) for x in oqi("otkaz.txt").splitlines()}
+    try:
+        kesh = json.loads(oqi("izlar.json") or "{}")
+    except ValueError:
+        kesh = {}
+    yangi, out, yollar = {}, [], {}
+    for nom in sorted(os.listdir(papka)):
+        p = os.path.join(papka, nom)
+        if nom.startswith(".") or not nom.lower().endswith(TURLAR) or sof(nom) in otkaz or not os.path.isfile(p):
+            continue
+        s = os.stat(p)
+        if time.time() - max(s.st_mtime, s.st_ctime) < 120:  # hali nusxalanayotgan bo'lishi mumkin
+            continue
+        k = f"{nom}|{s.st_size}|{int(s.st_mtime)}"
+        try:
+            e = kesh.get(k) or {"izi": izi(p), "davom": tayyor.malumot(p)["davom"]}
+        except Exception as ex:
+            log(f"{nom}: o'qib bo'lmadi ({ex})")
+            continue
+        if k not in kesh and not MIN_DAVOM <= e["davom"] <= MAX_DAVOM:
+            log(f"{nom}: juda uzun yoki juda qisqa, olinmaydi")
+        yangi[k] = e
+        if MIN_DAVOM <= e["davom"] <= MAX_DAVOM:
+            out.append({"fayl": sof(nom), "izi": e["izi"]})
+            yollar[e["izi"]] = p
+    vaqtincha = os.path.join(UY, "izlar.json.tmp")
+    with open(vaqtincha, "w", encoding="utf-8") as f:
+        json.dump(yangi, f)
+    os.replace(vaqtincha, os.path.join(UY, "izlar.json"))
+    return out, yollar
+
+
+# ----- Tarmoqlar -----
+class Noaniq(Exception):
+    """Fayl to'liq ketdi, javob kelmadi: chiqqan bo'lishi mumkin, shuning uchun qayta yuklanmaydi."""
+
+
+def javob(st, b, tok, nima):
+    try:
+        d = json.loads(b or b"{}")
+    except ValueError:
+        d = {}
+    if st not in (200, 201):
+        e = d.get("debug_info") or d.get("error") or {}
+        raise RuntimeError(f"{nima}: HTTP {st} " + str(e.get("message", "") if isinstance(e, dict) else e).replace(tok, "***")[:200])
+    return d
+
+
+class Qoshma:
+    """multipart so'rov: boshi + fayl + oxiri, fayl xotiraga olinmaydi."""
+    def __init__(self, bosh, f, oxir):
+        self.q = [bosh, f, oxir]
+
+    def read(self, n=1 << 20):
+        while self.q:
+            x = self.q[0]
+            if isinstance(x, bytes):
+                self.q.pop(0)
+                if x:
+                    return x
+            else:
+                b = x.read(n)
+                if b:
+                    return b
+                self.q.pop(0)
+        return b""
+
+
+def meta(c, fayl):
+    n = os.path.getsize(fayl)
+    with open(fayl, "rb") as f:
+        if "maydon" not in c:
+            d = javob(*http_(c["manzil"], f, {"Authorization": "OAuth " + c["tok"], "offset": "0", "file_size": str(n), "content-length": str(n),
+                                              "content-type": "application/octet-stream"}, "POST", 1800), c["tok"], "video yuklanmadi")
+            if not d.get("success"):
+                raise RuntimeError("video yuklanmadi: " + str(d.get("debug_info") or "javob tushunarsiz").replace(c["tok"], "***")[:200])
+            return c["kod"]
+        ch = "----dachalux" + uuid.uuid4().hex  # Facebook oddiy video
+        bosh = "".join(f'--{ch}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{x}\r\n' for k, x in {"access_token": c["tok"], **c["maydon"]}.items())
+        bosh = (bosh + f'--{ch}\r\nContent-Disposition: form-data; name="source"; filename="video.mp4"\r\nContent-Type: video/mp4\r\n\r\n').encode()
+        oxir = f"\r\n--{ch}--\r\n".encode()
+        try:
+            j = http_(c["manzil"], Qoshma(bosh, f, oxir), {"content-type": f"multipart/form-data; boundary={ch}",
+                                                           "content-length": str(len(bosh) + n + len(oxir))}, "POST", 1800)
+        except (OSError, http.client.HTTPException) as e:
+            raise (Noaniq if f.tell() == n else RuntimeError)(f"aloqa uzildi ({type(e).__name__})")
+        d = javob(*j, c["tok"], "video yuklanmadi")
+    if not d.get("id"):
+        raise RuntimeError("Facebook video kodi kelmadi")
+    return str(d["id"])
+
+
+def youtube(tok, fayl, v, davom, vaqt):
+    qisqa = davom <= 180  # 3 daqiqadan uzuni Shorts emas, oddiy video bo'ladi
+    meta_ = {
+        "snippet": {"title": v["title"] if qisqa else v["title"].replace(" #shorts", ""), "description": v["matn"], "categoryId": "19",
+                    "tags": ["dacha", "dacha ijarasi", "dachalux", "дача", "аренда дачи"] + (["shorts"] if qisqa else []), "defaultLanguage": "uz"},
+        # publishAt faqat yopiq videoda ishlaydi: vaqti kelganda YouTube o'zi hammaga ochadi
+        "status": {"privacyStatus": "private", "publishAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(vaqt / 1000)),
+                   "selfDeclaredMadeForKids": False, "embeddable": True},
+    }
+    n = str(os.path.getsize(fayl))
+    h = {"Authorization": "Bearer " + tok}
+    st, b = http_("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", json.dumps(meta_).encode(),
+                  {**h, "content-type": "application/json; charset=UTF-8", "x-upload-content-type": "video/mp4", "x-upload-content-length": n}, "POST")
+    javob(st, b, tok, "YouTube")
+    manzil = http_.sarlavha.get("location")
+    if not manzil:
+        raise RuntimeError("YouTube yuklash manzilini bermadi")
+    return yt_havola(yt_davomli(manzil, h, fayl, int(n), tok), qisqa)
+
+
+def yt_davomli(manzil, h, fayl, n, tok):
+    """Internet uzilsa YouTube'dan qayergacha kelganini so'rab, o'sha joydan davom etadi: ikkita video bo'lib qolmaydi."""
+    a, xato = 0, ""
+    for i in range(6):
+        try:
+            if i:
+                time.sleep(15 * i)
+                st, b = http_(manzil, b"", {**h, "content-length": "0", "content-range": f"bytes */{n}"}, "PUT")
+                if st != 308:
+                    return javob(st, b, tok, "YouTube")["id"]
+                m = re.search(r"-(\d+)$", http_.sarlavha.get("range", ""))
+                a = int(m[1]) + 1 if m else 0
+            with open(fayl, "rb") as f:
+                f.seek(a)
+                st, b = http_(manzil, f, {**h, "content-type": "video/mp4", "content-length": str(n - a),
+                                          "content-range": f"bytes {a}-{n - 1}/{n}"}, "PUT", 1800)
+            if st < 500 and st != 308:
+                return javob(st, b, tok, "YouTube")["id"]
+            xato = f"HTTP {st}"
+        except (OSError, http.client.HTTPException) as e:
+            xato = type(e).__name__
+    raise Noaniq(f"YouTube: aloqa uzildi ({xato})")
+
+
+def yt_havola(kod, qisqa):
+    return ("https://youtube.com/shorts/" if qisqa else "https://youtu.be/") + kod
+
+
+def yt_kalit():
+    for _ in range(24):  # GitHub kalitni odatda 1 daqiqada yasaydi, 8 daqiqagacha kutamiz
+        tok = tekshir(bot("tvyt")).get("tok")
+        if tok:
+            return tok
+        time.sleep(20)
+    raise RuntimeError("YouTube kaliti kelmadi")
+
+
+def joyla(v, net, fayl, davom):
+    asos = {"id": v["id"], "net": net}
+    tok = yt_kalit() if net == "yt" else ""
+    c = tekshir(bot("tvpost", {**asos, "davom": round(davom, 1)}))
+    if net in ("ig", "frl"):
+        uzun = "maydon" in c
+        if uzun:  # javobi yo'qolsa ikkinchi marta yuklanmasin
+            tekshir(bot("tvbelgi", {**asos, "boshlandi": True}))
+        tekshir(bot("tvyuklandi", {**asos, "kod": meta(c, fayl), "uzun": uzun}))
+        return
+    tekshir(bot("tvbelgi", {**asos, "boshlandi": True}))
+    url = ""
+    if net == "yt":
+        url = youtube(tok, fayl, v, davom, c["vaqt"])
+    else:
+        tiktok.upload(http_, c["tok"], fayl, v["matn"])
+    tekshir(bot("tvyuklandi", {**asos, "url": url, "vaqt": c["vaqt"]}))
+
+
+def namuna_yubor(v, fayl):
+    ch = "----dachalux" + uuid.uuid4().hex
+    with open(fayl, "rb") as f:
+        b = (f'--{ch}\r\nContent-Disposition: form-data; name="id"\r\n\r\n{v["id"]}\r\n--{ch}\r\nContent-Disposition: form-data; name="video"; '
+             f'filename="namuna.mp4"\r\nContent-Type: video/mp4\r\n\r\n').encode() + f.read() + f"\r\n--{ch}--\r\n".encode()
+    tekshir(bot("tvnamuna", b, f"multipart/form-data; boundary={ch}", urinish=1))
+
+
+def ish(v, src):
+    log(f"#{v['id']} {v['fayl']}: montaj ({v['rejim']})")
+    xato = ""
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            out = os.path.join(td, "tayyor.mp4")
+            davom = tayyor.montaj(src, out, v["nomi"], v["telefon"], td, int(v.get("variant") or 0), v.get("toliq") or "")
+            log(f"  montaj tayyor: {davom:.0f} s, {os.path.getsize(out) >> 20} MB")
+            if v["rejim"] == "namuna":
+                yengil = os.path.join(td, "namuna.mp4")
+                tayyor.namuna(out, yengil, davom)
+                namuna_yubor(v, yengil)
+                return
+            for net in v["kerak"]:
+                try:
+                    joyla(v, net, out, davom)
+                    log(f"  {net}: yuklandi")
+                except Noaniq as ex:
+                    log(f"  {net}: {ex}")  # botda "boshlandi" belgisi qoladi
+                except Exception as ex:
+                    log(f"  {net}: {ex}")
+                    bot("tvbelgi", {"id": v["id"], "net": net, "xato": str(ex)[:300]})
+    except Exception as ex:
+        traceback.print_exc()
+        xato = str(ex)[:300]
+    bot("tvtugat", {"id": v["id"], "xato": xato})
+
+
+def main():
+    qulf = open(os.path.join(UY, "qulf.lock"), "w")
+    try:
+        fcntl.flock(qulf, fcntl.LOCK_EX | fcntl.LOCK_NB)  # bir vaqtda bitta nusxa; dastur yopilsa o'zi ochiladi
+    except OSError:
+        return
+    if sys.platform == "darwin":  # ish tugaguncha Mac o'zi uxlab qolmasin
+        subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
+    fayllar, yollar = royxat()
+    for _ in range(BIR_YOQISHDA):
+        v = tekshir(bot("tvish", {"fayllar": fayllar}, urinish=1)).get("v")
+        if not v:
+            break
+        ish(v, yollar[v["izi"]])
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (SystemExit, RuntimeError) as e:
+        if re.search(r"\S", str(e)):
+            log(e)

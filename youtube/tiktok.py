@@ -22,23 +22,26 @@ def _post(http, tok, path, body):
     return d.get("data") or {}
 
 
-def _put(http, up, path, size):
+def _put(http, up, path, src):
+    size, bolak, soni = src["video_size"], src["chunk_size"], src["total_chunk_count"]
     with open(path, "rb") as f:
-        st, b = http(up, f.read(), {"Content-Type": "video/mp4", "Content-Range": f"bytes 0-{size - 1}/{size}"}, "PUT", timeout=600)
-    if st not in (200, 201):
-        raise RuntimeError(f"TikTok fayl yuklash xatosi {st}: {b[:200]!r}")
+        for i in range(soni):
+            b = f.read(bolak if i < soni - 1 else -1)  # oxirgi bo'lak qoldig'i bilan birga
+            a = i * bolak
+            st, j = http(up, b, {"Content-Type": "video/mp4", "Content-Range": f"bytes {a}-{a + len(b) - 1}/{size}"}, "PUT", timeout=600)
+            if st not in (200, 201, 206):
+                raise RuntimeError(f"TikTok fayl yuklash xatosi {st}: {j[:200]!r}")
 
 
 def upload(http, tok, path, caption):
     """Videoni TikTok'ga yuklaydi. Qaytaradi: (publish_id, post_id yoki None, username, yopiqmi, qoralamami)."""
     size = os.path.getsize(path)
-    if size > 64 * 1024 * 1024:
-        raise RuntimeError(f"video juda katta: {size // 1048576} MB")
-    src = {"source": "FILE_UPLOAD", "video_size": size, "chunk_size": size, "total_chunk_count": 1}
+    bolak = size if size <= 64 * 1024 * 1024 else 32 * 1024 * 1024  # bitta bo'lak 64 MB gacha, oxirgisi 128 MB gacha
+    src = {"source": "FILE_UPLOAD", "video_size": size, "chunk_size": bolak, "total_chunk_count": size // bolak}
     if os.environ.get("TT_OCHIQ") != "1":
         # Tekshiruvgacha: qoralama sifatida TikTok ilovasining "Inbox"iga
         d = _post(http, tok, "/post/publish/inbox/video/init/", {"source_info": src})
-        _put(http, d["upload_url"], path, size)
+        _put(http, d["upload_url"], path, src)
         return d["publish_id"], None, "", True, True
     info = _post(http, tok, "/post/publish/creator_info/query/", {})
     opts = info.get("privacy_level_options") or ["SELF_ONLY"]
@@ -55,7 +58,7 @@ def upload(http, tok, path, caption):
         "source_info": src,
     })
     pid = d["publish_id"]
-    _put(http, d["upload_url"], path, size)
+    _put(http, d["upload_url"], path, src)
     # TikTok videoni o'zi qayta ishlaydi; 5 daqiqagacha kutamiz
     post_id = None
     for _ in range(30):

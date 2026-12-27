@@ -1,29 +1,27 @@
-name: Tayyor video
+name: YouTube kaliti
 
 on:
-  workflow_dispatch: # bot o'zi ishga tushiradi (vaqti kelganda yoki /video tugmasidan)
+  workflow_dispatch: # bot o'zi ishga tushiradi: Mac dasturi YouTube'ga video yuklashidan oldin
 
 permissions:
   contents: read
   id-token: write # bot faqat shu repozitoriydan kelgan so'rovni tan oladi (OIDC)
 
 concurrency:
-  group: tayyor-video
+  group: yt-kalit
   cancel-in-progress: false
 
 jobs:
-  video:
+  kalit:
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: ffmpeg va Pillow
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
-          pip install -q "pillow>=10" numpy
-      - name: Montaj va joylash
+      - run: pip install -q "pillow>=10" numpy
+      - name: Bir soatlik kalitni botga berish (jurnalga chiqmaydi)
         env:
           YT_CLIENT_ID: 996782646248-ibld5tvvilcg1v6i1jclp9snr5hokjcp.apps.googleusercontent.com
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-        run: python3 youtube/tayyor.py
+        working-directory: youtube
+        run: python3 -c "import run; run.bot('tvytkalit', {'tok': run.access_token()})"

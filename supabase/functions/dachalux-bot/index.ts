@@ -1366,15 +1366,9 @@ async function frlPost(id: number, path: string) {
   if (!e) throw new Error("dacha topilmadi");
   return frlYubor(db.storage.from("videolar").getPublicUrl(path).data.publicUrl + "?v=" + Date.now(), socialCaption(e, "fb"));
 }
-const FRL_MAX = 89.5; // Reels API 90 soniyagacha oladi (xato 1363128), uzunrog'i sahifaga oddiy video bo'lib chiqadi
-async function frlYubor(file_url: string, description: string, davom = 0) {
+async function frlYubor(file_url: string, description: string) {
   const a = await accInfo(accOfPlat("dacha_lux"));
   if (!a) throw new Error("Dacha Lux Ijara sahifasi kaliti yo'q");
-  if (davom > FRL_MAX) {
-    const v = await graph("POST", `/${a.page}/videos`, { file_url, description, access_token: a.tok });
-    if (!v.id) throw new Error("Facebook video: id kelmadi");
-    return { video_id: String(v.id) };
-  }
   const st = await graph("POST", `/${a.page}/video_reels`, { upload_phase: "start", access_token: a.tok });
   if (!st.video_id) throw new Error("Facebook Reels: video_id kelmadi");
   const r = await fetch(`https://rupload.facebook.com/video-upload/v25.0/${st.video_id}`, {
@@ -1435,22 +1429,20 @@ async function rlHolat(id: number, creation: string, path: string, qoldir = fals
 }
 
 // ---------- Tayyor videolar (Mac'dagi REKLAMA papkasi) ----------
-// Mac dasturi (mac/tayyor-video.sh) videoni siqib navbatga yuklaydi (?tvyangi, ?tvyuklandi). Bot vaqti kelganda
-// tayyor-video.yml ni ishga tushiradi: u montaj qiladi (youtube/tayyor.py) va joylaydi.
+// Mac dasturi (mac/joylovchi.py) botdan keyingi ishni so'raydi (?tvish), videoni o'zida montaj qiladi va Instagram, Facebook,
+// YouTube, TikTok'ka o'zi yuklaydi: video na Supabase'da, na GitHub'da turadi. Yuklash 23 soat oldin bo'lishi mumkin, vaqtida
+// chiqarish: Instagram — bot (?ping, tvChiqar), Facebook va YouTube — o'zlari (reja vaqti bilan), TikTok — qoralama va eslatma.
 // Har qator = bitta video + bitta Instagram (hisob). dacha.lux: faqat probniy (trial) Reels. dacha_lux: navbat bilan
 // probniy va oddiy Reels, shu bilan birga Facebook, YouTube (oddiy) va TikTok (qoralama).
 // Bitta video ikki akkauntga bir vaqtda tushmaydi: ikkinchisiga kamida TV_ORALIQ kundan keyin, boshqa montaj bilan.
 // Eski avtopostlar tugmasidan (/avto) mustaqil: o'z tugmasi bor (/video). Dacha nomi faqat fayl nomidan olinadi,
 // Mini App bazasi bilan solishtirilmaydi (bir xil nomli har xil dachalar bor).
 const TV = "tayyor_videolar";
-const TV_WF = "tayyor-video.yml";
-const TV_BUCKET = "videolar";
-const TV_NAVBAT_MAX = 4; // har akkaunt uchun bulutda turadigan videolar (joy va trafik cheklangan)
+const TV_WF = "yt-kalit.yml";
 const TV_ORALIQ = 7; // kun
+const TV_OLDIN = 23 * 3600000; // shuncha oldin yuklab qo'yiladi (Instagram yuklangan videoni 24 soat saqlaydi)
 const TV_HISOB = ["dacha_lux", "dacha.lux"];
-const TV_FAOL = ["navbatda", "namuna", "qayta", "ishlanmoqda"];
 const TV_TELEFON = "+998 99 777-02-22";
-// Kuniga nechta -> vaqtlar (Toshkent), har akkauntga alohida
 // Haftalik soatlar (Toshkent), dushanbadan yakshanbagacha.
 // ig soatlarini egasi bergan (2026-12-27); yt va tt — Buffer tadqiqotlari asosida tanlangan.
 const TV_VAQT: Record<string, string[]> = {
@@ -1459,7 +1451,6 @@ const TV_VAQT: Record<string, string[]> = {
   yt: ["17:00 20:00", "19:00 21:00", "19:00 21:00", "19:00 21:00", "16:00 19:00", "11:00 19:00", "17:00 20:00"],
   tt: ["08:00 13:00", "13:00 22:00", "13:00 22:00", "13:00 22:00", "18:00 22:00", "15:00 17:00", "09:00 13:00"],
 };
-const TV_OLDIN = 25 * 60000; // montaj shuncha oldin boshlanadi, post esa aynan vaqtida chiqadi
 const tvKunVaqti = (jad: string, kun: number) => TV_VAQT[jad][haftaKuni(kun)].split(" ").map((x) => {
   const [h, m] = x.split(":").map(Number);
   return JADVAL_BOSH + kun * 86400000 - TASH + (h * 60 + m) * 60000;
@@ -1524,32 +1515,30 @@ async function tvKerak(v: any): Promise<string[]> {
     nets.push("frl", "yt");
     if (await getSet("tiktok")) nets.push("tt");
   }
-  // "boshlandi" bo'lib javobi kelmagan tarmoqqa qayta joylanmaydi (ikki marta chiqib ketmasin)
-  return nets.filter((k) => !v.joylangan?.[k]?.ok && !v.joylangan?.[k]?.boshlandi);
+  // kod — yuklangan, vaqtini kutyapti; boshlandi — javobi kelmagan: ikkalasiga ham qayta yuklanmaydi (ikki marta chiqib ketmasin)
+  return nets.filter((k) => !v.joylangan?.[k]?.ok && !v.joylangan?.[k]?.boshlandi && !v.joylangan?.[k]?.kod);
 }
 // dacha.lux doim probniy; dacha_lux'da har gal almashadi: probniy, oddiy, probniy...
-async function tvTur(v: any): Promise<string> {
-  if (v.tur) return v.tur;
-  if (v.hisob !== "dacha_lux") return "probniy";
-  const { data } = await db.from(TV).select("tur").eq("hisob", "dacha_lux").not("tur", "is", null).order("olingan", { ascending: false }).limit(1);
+async function tvTur(hisob: string): Promise<string> {
+  if (hisob !== "dacha_lux") return "probniy";
+  const { data } = await db.from(TV).select("tur").eq("hisob", "dacha_lux").not("tur", "is", null).order("id", { ascending: false }).limit(1);
   return data?.[0]?.tur === "probniy" ? "oddiy" : "probniy";
 }
 async function tvBelgi(id: number, net: string, q: Record<string, unknown>) {
   const { data } = await db.from(TV).select("joylangan").eq("id", id).maybeSingle();
   if (data) await db.from(TV).update({ joylangan: { ...(data.joylangan || {}), [net]: q } }).eq("id", id);
 }
+const tvOl = async (id: number) => {
+  const { data } = await db.from(TV).select("*").eq("id", id).maybeSingle();
+  if (!data) throw new Error("video topilmadi");
+  return data;
+};
+const iso = (t: number) => new Date(t).toISOString();
 
-// Vaqti kelgan slot (montaj uchun 25 daqiqa oldin olinadi, 2 soatgacha kechikish mumkin), hali ishlatilmagan bo'lsa
-async function tvSlot(hisob: string, now: number): Promise<number | null> {
-  const k = tashKun(now);
-  const all = [k - 1, k, k + 1].flatMap((d) => tvKunVaqti(hisob, d)).filter((x) => x - TV_OLDIN <= now && now - x <= SLOT_KECH_GH);
-  const s = all.length ? Math.max(...all) : null;
-  return s != null && Number(await getSet("tv_oxirgi_" + hisob) || 0) < s ? s : null;
-}
-// YouTube va TikTok'ning o'z jadvali bor: video dacha_lux posti bilan yuklanadi, keyingi bo'sh vaqtda ochiladi / eslatiladi
+// YouTube va TikTok'ning o'z jadvali bor: YouTube videoni keyingi bo'sh vaqtda o'zi ochadi, TikTok'ni bot eslatadi
 async function tvKeyingiVaqt(net: "yt" | "tt", now: number): Promise<number> {
   const oxirgi = Number(await getSet("tv_oxirgi_" + net) || 0), k = tashKun(now);
-  return Array.from({ length: 15 }, (_, i) => tvKunVaqti(net, k + i)).flat().find((x) => x > now + 15 * 60000 && x > oxirgi)!;
+  return Array.from({ length: 15 }, (_, i) => tvKunVaqti(net, k + i)).flat().find((x) => x > now + 30 * 60000 && x > oxirgi)!;
 }
 // TikTok qoralamasi: vaqti kelganda adminga matn bilan eslatma (?ping dan)
 async function tvEslat() {
@@ -1561,186 +1550,299 @@ async function tvEslat() {
     await notifyAdmins(`🎵 <b>${esc(x.nom)}</b>: TikTok'ga joylash vaqti keldi. TikTok'ni oching, qoralamaga shu matnni qo'yib "Joylash"ni bosing:\n<code>${esc(x.matn)}</code>`).catch(() => {});
   }
 }
-// Navbatdagi video: oxirgi 5 ta chiqqan dachadan boshqasi (bitta dachaning videolari ketma-ket chiqmasin)
-async function tvKeyingi(hisoblar: string[]): Promise<any | null> {
-  const { data: q } = await db.from(TV).select("*").eq("holat", "navbatda").in("hisob", hisoblar).order("id").limit(50);
-  if (!q?.length) return null;
-  const { data: o } = await db.from(TV).select("nomi").eq("holat", "tugadi").order("tugagan", { ascending: false }).limit(5);
-  const past = (o || []).map((x: any) => low(String(x.nomi || "")));
-  for (let n = past.length; n > 0; n--) {
-    const v = q.find((x: any) => !past.slice(0, n).includes(low(String(x.nomi || ""))));
+
+// ----- Reja: Mac so'raganda keyingi ishni beradi -----
+// Eng yaqin bo'sh slot: 2 soatgacha kechikkani ham (darrov chiqadi), 23 soat oldingisi ham (Instagram yuklangan videoni 24 soat saqlaydi)
+async function tvBoshSlot(now: number): Promise<{ hisob: string; vaqt: number } | null> {
+  const boshi = Math.max(now - SLOT_KECH_GH, Number(await getSet("tv_boshlandi") || 0)), k = tashKun(now);
+  const { data } = await db.from(TV).select("hisob,vaqt").gte("vaqt", iso(now - 3 * 3600000));
+  const band = new Set((data || []).map((x: any) => x.hisob + Date.parse(x.vaqt)));
+  const l = TV_HISOB.flatMap((hisob) => [k - 1, k, k + 1].flatMap((d) => tvKunVaqti(hisob, d)).map((vaqt) => ({ hisob, vaqt })))
+    .filter((x) => x.vaqt > boshi && x.vaqt <= now + TV_OLDIN && !band.has(x.hisob + x.vaqt));
+  return l.sort((a, b) => a.vaqt - b.vaqt)[0] || null;
+}
+// Video tanlash: hali hech qayerga chiqmagani, bo'lmasa boshqa akkauntga kamida 7 kun oldin chiqqani.
+// Oxirgi 5 ta chiqqan dachadan boshqasi (bitta dachaning videolari ketma-ket chiqmasin).
+async function tvTanla(fayllar: { fayl: string; izi: string }[], hisob: string, vaqt: number): Promise<any | null> {
+  const rows: any[] = [];
+  for (let i = 0; ; i += 1000) {
+    const { data } = await db.from(TV).select("id,nomi,izi,hisob,holat,vaqt").order("id").range(i, i + 999);
+    rows.push(...(data || []));
+    if ((data || []).length < 1000) break;
+  }
+  const past = rows.filter((x) => x.vaqt).sort((a, b) => Date.parse(b.vaqt) - Date.parse(a.vaqt)).slice(0, 5).map((x) => low(String(x.nomi || "")));
+  const mos: any[] = [];
+  for (const f of fayllar) {
+    const r = rows.filter((x) => x.izi === f.izi && x.holat !== "nomsiz");
+    if (r.some((x) => x.hisob === hisob || x.holat === "otkazildi")) continue;
+    const boshqa = r[0];
+    if (boshqa && !(boshqa.holat === "tugadi" && boshqa.vaqt && vaqt - Date.parse(boshqa.vaqt) >= TV_ORALIQ * 86400000)) continue;
+    const nomi = tvNom(f.fayl);
+    if (!nomi) {
+      if (!rows.some((x) => x.izi === f.izi)) {
+        await db.from(TV).insert({ fayl: f.fayl, izi: f.izi, holat: "nomsiz" });
+        await notifyAdmins(`✏️ <b>${esc(f.fayl)}</b>: fayl nomidan dacha nomini tushunmadim. Papkada nomini o'zgartiring, masalan <b>Climber 2.mp4</b>, keyin o'zi olinadi.`).catch(() => {});
+      }
+      continue;
+    }
+    mos.push({ ...f, nomi, variant: boshqa ? 1 : 0 });
+  }
+  mos.sort((a, b) => a.variant - b.variant || (a.izi < b.izi ? -1 : 1)); // tartib aralash, lekin har safar bir xil
+  for (let n = past.length; n >= 0; n--) {
+    const v = mos.find((x) => !past.slice(0, n).includes(low(x.nomi)));
     if (v) return v;
   }
-  return q[0];
+  return null;
 }
-// ol = false — faqat ko'rish; true — GitHub ishga oladi
-async function tvNavbat(ol = false): Promise<any | null> {
-  let v: any = null, rejim = "post", vaqt = 0; // vaqt — post aynan shu paytda chiqadi (0 — darrov)
-  const hz = await getSet("tv_hozir"); // tugmadan: {"id":5,"rejim":"namuna"|"post"}
+async function tvIsh(fayllar: { fayl: string; izi: string }[]): Promise<any | null> {
+  const now = Date.now(), yoq = (await getSet("tv_yoqilgan")) === "1";
+  await setSet("tv_mac_korindi", String(now));
+  // Mac o'chib qolgan bo'lsa: 2 soatdan keyin shu ish qaytadan beriladi
+  const { data: osilgan } = await db.from(TV).select("id").eq("holat", "ishlanmoqda").lt("olingan", iso(now - 2 * 3600000));
+  for (const x of osilgan || []) await tvTugat(x.id, "Mac ishni oxiriga yetkazmadi");
+  const bor = new Set(fayllar.map((f) => f.izi));
+  let v: any = null, rejim = "post";
+  const hz = await getSet("tv_hozir"); // tugmadan: {"rejim":"namuna"} yoki {"rejim":"post","id":5}
   if (hz) {
+    await setSet("tv_hozir", null);
     const o = JSON.parse(hz);
-    const { data } = await db.from(TV).select("*").eq("id", Number(o.id)).in("holat", ["navbatda", "namuna", "qayta"]).maybeSingle();
-    if (ol) await setSet("tv_hozir", null);
-    v = data; rejim = o.rejim === "namuna" ? "namuna" : "post";
+    rejim = o.rejim === "namuna" ? "namuna" : "post";
+    if (o.id) v = (await db.from(TV).select("*").eq("id", Number(o.id)).in("holat", ["namuna", "qayta"]).maybeSingle()).data;
+    else {
+      const { data: o1 } = await db.from(TV).select("hisob").eq("holat", "namuna").order("id", { ascending: false }).limit(1);
+      v = await tvQator(fayllar, o1?.[0]?.hisob === "dacha_lux" ? "dacha.lux" : "dacha_lux", now, null);
+    }
+    if (v && !bor.has(v.izi)) v = null;
   }
-  if (!v && (await getSet("tv_yoqilgan")) === "1") {
+  if (!v && yoq) {
     rejim = "post";
-    const { data } = await db.from(TV).select("*").eq("holat", "qayta").lt("olingan", new Date(Date.now() - 30 * 60000).toISOString()).order("id").limit(1);
-    v = data?.[0] || null;
-    for (const hisob of v ? [] : TV_HISOB) {
-      const slot = await tvSlot(hisob, Date.now());
-      if (slot == null) continue;
-      v = await tvKeyingi([hisob]);
-      vaqt = slot;
-      if (ol || !v) await setSet("tv_oxirgi_" + hisob, String(slot)); // avval belgilaymiz — ikki marta chiqmasin
-      if (v) break;
-      await notifyAdmins(`📭 Tayyor videolar: ${hisob} navbati bo'sh. Mac'ni yoqib qo'ying, yangi videolar o'zi yuklanadi.`).catch(() => {});
+    const { data } = await db.from(TV).select("*").eq("holat", "qayta").not("vaqt", "is", null).lt("olingan", iso(now - 20 * 60000)).order("id").limit(20);
+    v = (data || []).find((x: any) => bor.has(x.izi)) || null;
+    const slot = v ? null : await tvBoshSlot(now);
+    if (slot) {
+      // O'chirib-yoqilganda qolib ketgan video birinchi navbatda
+      const { data: q } = await db.from(TV).select("*").eq("holat", "qayta").is("vaqt", null).eq("hisob", slot.hisob).order("id").limit(20);
+      v = (q || []).find((x: any) => bor.has(x.izi)) || null;
+      if (v) { v.vaqt = iso(slot.vaqt); await db.from(TV).update({ vaqt: v.vaqt }).eq("id", v.id); }
+      else v = await tvQator(fayllar, slot.hisob, slot.vaqt, iso(slot.vaqt));
+      if (!v && now - Number(await getSet("tv_bosh_xabar") || 0) > 86400000) {
+        await setSet("tv_bosh_xabar", String(now));
+        await notifyAdmins(`📭 Tayyor videolar: ${slot.hisob} uchun papkada yangi video qolmadi. Papkaga yangi video qo'shing.`).catch(() => {});
+      }
     }
   }
   if (!v) return null;
-  if (!ol) return { id: v.id };
-  const kerak = await tvKerak(v), tur = await tvTur(v);
-  // Holatni bitta so'rovda almashtiramiz: ikki ishga tushirish bitta videoni olib ketmaydi
-  const { data: oldi } = await db.from(TV).update({
-    holat: "ishlanmoqda", tur, olingan: new Date().toISOString(), urinish: rejim === "post" ? v.urinish + 1 : v.urinish,
-  }).eq("id", v.id).eq("holat", v.holat).select("id");
+  // Holat bitta so'rovda almashadi: bitta video ikki marta olinmaydi
+  const { data: oldi } = await db.from(TV).update({ holat: "ishlanmoqda", olingan: iso(now), urinish: rejim === "post" ? v.urinish + 1 : 0 })
+    .eq("id", v.id).eq("holat", v.holat).select("id");
   if (!oldi?.length) return null;
-  const st = db.storage.from(TV_BUCKET);
-  const chiqish = String(v.path).replace(/\.mp4$/, rejim === "namuna" ? "-n.mp4" : "-t.mp4");
-  const { data: up, error } = await st.createSignedUploadUrl(chiqish, { upsert: true });
-  if (error || !up) throw new Error("yuklash havolasi: " + (error?.message || "xato"));
-  const havola = await tvHavola();
   return {
-    vaqt, id: v.id, rejim, variant: v.variant, nomi: v.nomi, kerak, telefon: TV_TELEFON,
-    video: st.getPublicUrl(v.path).data.publicUrl, yuklash: up.signedUrl,
-    toliq: tvToliq(v.nomi), title: `${tvToliq(v.nomi)} — dacha ijarasi #shorts`.replace(/[<>]/g, "").slice(0, 100),
-    matn: tvMatn(v, "yt", havola),
+    id: v.id, fayl: v.fayl, izi: v.izi, rejim, variant: v.variant, nomi: v.nomi, toliq: tvToliq(v.nomi), telefon: TV_TELEFON,
+    kerak: rejim === "namuna" ? [] : await tvKerak(v),
+    title: `${tvToliq(v.nomi)} — dacha ijarasi #shorts`.replace(/[<>]/g, "").slice(0, 100), matn: tvMatn(v, "yt", await tvHavola()),
   };
 }
-const tvOl = async (id: number) => {
-  const { data } = await db.from(TV).select("*").eq("id", id).maybeSingle();
-  if (!data) throw new Error("video topilmadi");
+async function tvQator(fayllar: { fayl: string; izi: string }[], hisob: string, now: number, vaqt: string | null): Promise<any | null> {
+  const t = await tvTanla(fayllar, hisob, now);
+  if (!t) return null;
+  await db.from(TV).delete().eq("izi", t.izi).eq("holat", "nomsiz"); // nomi to'g'rilangan
+  const { data, error } = await db.from(TV).insert({ ...t, hisob, tur: await tvTur(hisob), vaqt, holat: "qayta" }).select("*").single();
+  if (error) throw new Error(error.message);
   return data;
-};
-const tvUrl = (v: any, q = "-t") => db.storage.from(TV_BUCKET).getPublicUrl(String(v.path).replace(/\.mp4$/, q + ".mp4")).data.publicUrl + "?v=" + Date.now();
+}
 
-// bevosita: GitHub videoni Meta'ga o'zi yuboradi (javobdagi manzil va kalit bilan), Supabase trafigi sarflanmaydi.
-// Aks holda (zaxira yo'l) Meta videoni Supabase'dagi havoladan oladi.
-async function tvPost(id: number, net: string, davom = 0, bevosita = false) {
+// ----- Yuklash: Mac faylni tarmoqqa o'zi yuboradi (javobdagi manzil va kalit bilan), bulutda hech narsa turmaydi -----
+async function tvPost(id: number, net: string, davom = 0) {
   const v = await tvOl(id);
-  if (!(await tvKerak(v)).includes(net)) throw new Error("bu tarmoqqa allaqachon joylangan");
+  if (v.holat !== "ishlanmoqda" || !(await tvKerak(v)).includes(net)) throw new Error("bu tarmoqqa allaqachon yuklangan");
   if (net === "ig") {
     const a = await accInfo(accOfPlat(v.hisob));
     if (!a?.ig) throw new Error("Instagram ulanmagan");
     // Probniy (trial_params): faqat obunachi bo'lmaganlarga ko'rinadi; MANUAL — o'zi hech qachon oddiy Reels'ga aylanmaydi
     const tur = v.tur === "oddiy" ? { share_to_feed: "false" } : { trial_params: { graduation_strategy: "MANUAL" } };
-    const c = await graph("POST", `/${a.ig}/media`, {
-      media_type: "REELS", ...(bevosita ? { upload_type: "resumable" } : { video_url: tvUrl(v) }), caption: tvMatn(v, "ig", ""), ...tur, access_token: a.tok,
-    });
-    return { kod: String(c.id), ...(bevosita ? { manzil: `https://rupload.facebook.com/ig-api-upload/v25.0/${c.id}`, tok: a.tok } : {}) };
+    const c = await graph("POST", `/${a.ig}/media`, { media_type: "REELS", upload_type: "resumable", caption: tvMatn(v, "ig", ""), ...tur, access_token: a.tok });
+    return { kod: String(c.id), manzil: `https://rupload.facebook.com/ig-api-upload/v25.0/${c.id}`, tok: a.tok };
   }
-  if (net === "frl" && bevosita) {
+  if (net === "frl") {
     const a = await accInfo(accOfPlat("dacha_lux"));
     if (!a) throw new Error("Dacha Lux Ijara sahifasi kaliti yo'q");
-    const matn = tvMatn(v, "frl", await tvHavola());
-    if (davom > FRL_MAX) return { manzil: `https://graph-video.facebook.com/v25.0/${a.page}/videos`, tok: a.tok, matn, uzun: true };
+    // Reels API 90 soniyagacha oladi (xato 1363128), uzunrog'i sahifaga oddiy video bo'lib chiqadi
+    if (davom > 89.5) {
+      const r = tvReja(v);
+      return {
+        manzil: `https://graph-video.facebook.com/v25.0/${a.page}/videos`, tok: a.tok,
+        maydon: { description: tvMatn(v, "frl", await tvHavola()), ...(r ? { published: "false", scheduled_publish_time: String(r) } : {}) },
+      };
+    }
     const st = await graph("POST", `/${a.page}/video_reels`, { upload_phase: "start", access_token: a.tok });
     if (!st.video_id) throw new Error("Facebook Reels: video_id kelmadi");
     return { kod: String(st.video_id), manzil: `https://rupload.facebook.com/video-upload/v25.0/${st.video_id}`, tok: a.tok };
   }
-  if (net === "frl") return { kod: (await frlYubor(tvUrl(v), tvMatn(v, "frl", await tvHavola()), davom)).video_id };
+  if (net === "yt") return { vaqt: await tvKeyingiVaqt("yt", Date.now()) };
+  if (net === "tt") return { tok: await ttAccess(), vaqt: await tvKeyingiVaqt("tt", Date.now()) };
   throw new Error("noma'lum tarmoq");
 }
-// Facebook Reels: fayl GitHub'dan yuborib bo'lingach e'lon qilinadi
-async function tvYakun(id: number, kod: string) {
-  const v = await tvOl(id), a = await accInfo(accOfPlat("dacha_lux"));
-  if (!a) throw new Error("Dacha Lux Ijara sahifasi kaliti yo'q");
-  if (!(await tvKerak(v)).includes("frl")) throw new Error("bu tarmoqqa allaqachon joylangan");
-  await graph("POST", `/${a.page}/video_reels`, {
-    upload_phase: "finish", video_id: kod.replace(/\D/g, ""), video_state: "PUBLISHED", description: tvMatn(v, "frl", await tvHavola()), access_token: a.tok,
-  });
-  return { ok: true };
+// Facebook uchun reja vaqti (soniya): kamida 10 daqiqa oldin bo'lishi shart; yaqin yoki o'tgan bo'lsa 0 — darrov chiqadi
+function tvReja(v: any): number {
+  const t = v.vaqt ? Date.parse(v.vaqt) : 0;
+  return t - Date.now() > 12 * 60000 ? Math.floor(t / 1000) : 0;
 }
-async function tvHolat(id: number, net: string, kod: string) {
+// Mac: "shu tarmoqqa yukladim"
+async function tvYuklandi(id: number, net: string, b: any) {
+  const v = await tvOl(id), kod = String(b.kod || "").replace(/[^\w-]/g, "");
+  if (net === "ig") return tvBelgi(id, "ig", { kod });
   if (net === "frl") {
-    const h = await frlHolat(kod.replace(/\D/g, ""));
-    if (h.done) await tvBelgi(id, "frl", { ok: true, url: h.url });
-    return h;
+    if (!b.uzun) {
+      const a = await accInfo(accOfPlat("dacha_lux"));
+      if (!a) throw new Error("Dacha Lux Ijara sahifasi kaliti yo'q");
+      const r = tvReja(v);
+      await tvBelgi(id, "frl", { boshlandi: true });
+      try {
+        await graph("POST", `/${a.page}/video_reels`, {
+          upload_phase: "finish", video_id: kod, description: tvMatn(v, "frl", await tvHavola()), access_token: a.tok,
+          ...(r ? { video_state: "SCHEDULED", scheduled_publish_time: r } : { video_state: "PUBLISHED" }),
+        });
+      } catch (e) { await tvBelgi(id, "frl", { xato: String((e as Error).message).slice(0, 300) }); throw e; }
+    }
+    return tvBelgi(id, "frl", { kod });
   }
-  const v = await tvOl(id);
-  const a = await accInfo(accOfPlat(v.hisob));
-  if (!a?.ig) throw new Error("Instagram ulanmagan");
-  const st = await graph("GET", `/${kod}`, { fields: "status_code,status", access_token: a.tok });
-  if (st.status_code === "ERROR" || st.status_code === "EXPIRED") throw new Error("Instagram videoni qabul qilmadi: " + (st.status || st.status_code));
-  if (st.status_code !== "FINISHED") return { done: false };
-  await tvBelgi(id, "ig", { boshlandi: true });
-  const pub = await graph("POST", `/${a.ig}/media_publish`, { creation_id: kod, access_token: a.tok });
-  let url = "";
-  try { url = (await graph("GET", `/${pub.id}`, { fields: "permalink", access_token: a.tok })).permalink || ""; } catch (_) { /* probniy havolasi bo'lmasligi mumkin */ }
-  await tvBelgi(id, "ig", { ok: true, url, media_id: pub.id });
-  return { done: true, url };
+  const vaqt = Number(b.vaqt) || 0;
+  if (vaqt) await setSet("tv_oxirgi_" + net, String(vaqt));
+  if (vaqt && net === "tt") {
+    const l = JSON.parse(await getSet("tv_tt_eslat") || "[]");
+    await setSet("tv_tt_eslat", JSON.stringify([...l, { vaqt, nom: tvToliq(v.nomi), matn: tvMatn(v, "tt", await tvHavola()) }]));
+  }
+  return tvBelgi(id, net, { ok: true, url: String(b.url || ""), vaqt });
 }
-async function tvOchir(v: any) {
-  const b = String(v.path || "").replace(/\.mp4$/, "");
-  if (b) await db.storage.from(TV_BUCKET).remove([b + ".mp4", b + "-t.mp4", b + "-n.mp4"]).catch(() => {});
+function tvHisobot(v: any): string {
+  const j = v.joylangan || {};
+  return Object.keys(TV_NETS).filter((k) => j[k]).map((k) => {
+    const q = j[k], n = TV_NETS[k], soat = q.vaqt ? tashVaqt(q.vaqt).slice(0, 16) : "";
+    if (q.ok) return `✅ ${n}${soat ? ` (${soat} ${k === "tt" ? "da eslataman" : "da ochiladi"})` : ""}${q.url ? ": " + esc(q.url) : ""}`;
+    if (q.kod) return `🕐 ${n}: yuklandi, vaqtida chiqadi`;
+    if (q.boshlandi) return `❓ ${n}: javob kelmadi, chiqqan-chiqmaganini o'zingiz ko'ring`;
+    return `⚠️ ${n}: ${esc(String(q.xato || "xato"))}`;
+  }).join("\n");
 }
+const tvXabar = (v: any, qosh = "", tugma = false) => Promise.all(ADMIN_IDS.map((adm) => tg("sendMessage", {
+  chat_id: adm, parse_mode: "HTML", disable_web_page_preview: true,
+  text: `🎬 <b>${esc(tvToliq(v.nomi))}</b> (${esc(v.fayl)})\n${esc(tvQayerga(v))}\n\n${[tvHisobot(v), qosh].filter(Boolean).join("\n")}`,
+  ...(tugma ? { reply_markup: { inline_keyboard: [[{ text: "🔁 Qayta urinish", callback_data: "tv:ok:" + v.id }]] } } : {}),
+}).catch(() => {})));
+
+// Mac ishni tugatdi (yoki xato chiqdi)
 async function tvTugat(id: number, xato = "") {
   const v = await tvOl(id);
   if (v.holat !== "ishlanmoqda") return;
-  const j = v.joylangan || {};
-  const qolgan = await tvKerak(v);
-  const namunada = !v.urinish; // namuna yasashda xato: joylashga urinilmagan, navbatga qaytadi
-  const qayta = namunada || (qolgan.length > 0 && v.urinish < 3);
-  await db.from(TV).update(qayta ? { holat: namunada ? "navbatda" : "qayta" } : { holat: "tugadi", tugagan: new Date().toISOString() }).eq("id", id);
-  if (!qayta) await tvOchir(v);
-  const L = Object.keys(TV_NETS).filter((k) => j[k]).map((k) =>
-    j[k].ok ? `✅ ${TV_NETS[k]}${j[k].vaqt ? ` (${tashVaqt(j[k].vaqt).slice(0, 16)} ${k === "tt" ? "da eslataman" : "da ochiladi"})` : ""}${j[k].url ? ": " + esc(j[k].url) : ""}`
-      : j[k].boshlandi ? `❓ ${TV_NETS[k]}: javob kelmadi, chiqqan-chiqmaganini o'zingiz ko'ring`
-      : `⚠️ ${TV_NETS[k]}: ${esc(String(j[k].xato || "xato"))}`);
-  if (xato) L.push("⚠️ " + esc(xato));
-  if (namunada) L.push("Namuna yasalmadi, video navbatda qoldi.");
-  const oziUrin = qayta && !namunada && (await getSet("tv_yoqilgan")) === "1";
-  if (oziUrin) L.push("🔁 Qolganini yarim soatdan keyin yana urinaman.");
-  for (const adm of ADMIN_IDS) {
-    await tg("sendMessage", {
-      chat_id: adm, parse_mode: "HTML", disable_web_page_preview: true,
-      text: `🎬 <b>${esc(tvToliq(v.nomi))}</b> (${esc(v.fayl)})\n${esc(tvQayerga(v))}\n\n${L.join("\n")}`,
-      ...(qayta && !namunada && !oziUrin ? { reply_markup: { inline_keyboard: [[{ text: "🔁 Qayta urinish", callback_data: "tv:ok:" + id }]] } } : {}),
-    }).catch(() => {});
+  if (!v.urinish) { // namuna yasashda xato: hech narsa yuklanmagan, video keyin qayta tanlanadi
+    await db.from(TV).delete().eq("id", id);
+    await notifyAdmins(`⚠️ ${esc(v.fayl)}: namuna yasalmadi. ${esc(xato)}`).catch(() => {});
+    return;
+  }
+  const qolgan = await tvKerak(v), igKut = !!v.joylangan?.ig?.kod;
+  const on = (await getSet("tv_yoqilgan")) === "1";
+  if (!qolgan.length || v.urinish >= 3) {
+    await db.from(TV).update({ holat: igKut ? "tayyor" : "tugadi", vaqt: v.vaqt || iso(Date.now()) }).eq("id", id);
+    if (!on && v.vaqt) await tvToxtat(); // yuklanayotganda o'chirilgan bo'lsa, vaqtida chiqib ketmasin
+    if (qolgan.length || xato) await tvXabar(v, xato ? "⚠️ " + esc(xato) : "");
+    return;
+  }
+  // Instagram yuklangan bo'lsa u vaqtida chiqaveradi, qolgan tarmoqlar keyin qayta uriniladi
+  await db.from(TV).update({ holat: "qayta", vaqt: v.vaqt || iso(Date.now()) }).eq("id", id);
+  if (!on && v.vaqt) await tvToxtat();
+  await tvXabar(v, [xato ? "⚠️ " + esc(xato) : "", on ? "🔁 Yuklanmaganini 20 daqiqadan keyin yana urinaman." : ""].filter(Boolean).join("\n"), !on);
+}
+
+// ----- Vaqtida chiqarish: ?ping dan, har 5 daqiqada (Mac o'chiq bo'lsa ham) -----
+async function tvChiqar() {
+  const now = Date.now();
+  // 4,5 daqiqa oldinroq qaraladi: 23:59 dagi post keyingi kunga o'tib ketmasin (qolgan vaqtlar 5 ga karrali, aynan vaqtida chiqadi)
+  const { data } = await db.from(TV).select("*").in("holat", ["tayyor", "qayta"]).lte("vaqt", iso(now + 270000)).order("vaqt").limit(10);
+  for (const v of data || []) {
+    const kod = v.joylangan?.ig?.kod;
+    if (!kod) continue;
+    try {
+      const a = await accInfo(accOfPlat(v.hisob));
+      if (!a?.ig) throw new Error("Instagram ulanmagan");
+      const st = await graph("GET", `/${kod}`, { fields: "status_code,status", access_token: a.tok });
+      if (st.status_code === "IN_PROGRESS") continue; // keyingi safar
+      if (st.status_code !== "FINISHED") throw Object.assign(new Error("Instagram videoni qabul qilmadi: " + (st.status || st.status_code)), { rad: true });
+      // Avval belgilaymiz: ping ikki marta kelsa ham bitta post chiqadi
+      const { data: oldi } = await db.from(TV).update({ joylangan: { ...v.joylangan, ig: { boshlandi: true } } }).eq("id", v.id).eq("joylangan->ig->>kod", kod).select("id");
+      if (!oldi?.length) continue;
+      const pub = await graph("POST", `/${a.ig}/media_publish`, { creation_id: kod, access_token: a.tok });
+      let url = "";
+      try { url = (await graph("GET", `/${pub.id}`, { fields: "permalink", access_token: a.tok })).permalink || ""; } catch (_) { /* probniy havolasi bo'lmasligi mumkin */ }
+      await tvBelgi(v.id, "ig", { ok: true, url, media_id: pub.id });
+    } catch (e) {
+      const xato = String((e as Error)?.message || e).slice(0, 300);
+      if (!(e as any).rad) { // tarmoq xatosi yoki chiqarishda xato
+        const h = await tvOl(v.id);
+        if (h.joylangan?.ig?.kod && now - Date.parse(v.vaqt) < 3600000) continue; // hali chiqarilmagan: yana urinamiz
+      }
+      await tvBelgi(v.id, "ig", (e as any).rad ? { xato } : { boshlandi: true, xato });
+      if ((e as any).rad && v.urinish < 3) await db.from(TV).update({ holat: "qayta" }).eq("id", v.id);
+    }
+    const h = await tvOl(v.id);
+    if (h.holat === "tayyor") await db.from(TV).update({ holat: "tugadi" }).eq("id", v.id);
+    await tvXabar(h);
+  }
+  // Mac uzoq o'chiq tursa zaxira tugaydi: kuniga bir marta eslatamiz
+  const korindi = Number(await getSet("tv_mac_korindi") || 0);
+  if (korindi && now - korindi > 26 * 3600000 && (await getSet("tv_yoqilgan")) === "1" && now - Number(await getSet("tv_mac_eslatma") || 0) > 86400000) {
+    await setSet("tv_mac_eslatma", String(now));
+    await notifyAdmins("💻 Mac bir kundan beri yoqilmadi. Tayyor videolar chiqishi uchun uni yoqib, internetga ulab qo'ying.").catch(() => {});
+  }
+  // Facebook o'z vaqtida o'zi chiqaradi, bu yerda faqat tekshiramiz
+  const { data: fb } = await db.from(TV).select("*").eq("hisob", "dacha_lux").in("holat", ["tugadi", "qayta"]).lte("vaqt", iso(now - 5 * 60000)).gte("vaqt", iso(now - 6 * 3600000)).limit(10);
+  for (const v of fb || []) {
+    const kod = v.joylangan?.frl?.kod;
+    if (!kod) continue;
+    try {
+      const h = await frlHolat(kod);
+      if (h.done) await tvBelgi(v.id, "frl", { ok: true, url: h.url });
+    } catch (e) {
+      await tvBelgi(v.id, "frl", { boshlandi: true, xato: String((e as Error)?.message).slice(0, 300) });
+      await notifyAdmins(`⚠️ ${esc(tvToliq(v.nomi))}: ${esc(String((e as Error)?.message).slice(0, 300))}`).catch(() => {});
+    }
   }
 }
-async function tvNamuna(id: number) {
-  const v = await tvOl(id);
+
+// ----- Namuna: Mac yengil nusxani yuboradi, bot uni to'g'ri Telegram'ga uzatadi (saqlanmaydi) -----
+async function tvNamuna(id: number, video: Blob) {
+  const v = await tvOl(id), matn = tvMatn(v, "frl", await tvHavola());
   await db.from(TV).update({ holat: "namuna" }).eq("id", id);
-  const havola = await tvHavola();
   for (const adm of ADMIN_IDS) {
-    const r = await tg("sendVideo", {
-      chat_id: adm, video: tvUrl(v, "-n"), supports_streaming: true,
-      caption: `👀 Namuna (hali hech qayerga chiqmadi)\nFayl: ${v.fayl}\nChiqadi: ${tvQayerga(v)}\n\n${tvMatn(v, "frl", havola)}`,
-      reply_markup: { inline_keyboard: [[{ text: "✅ Joylash", callback_data: "tv:ok:" + id }, { text: "❌ Kerak emas", callback_data: "tv:yoq:" + id }]] },
-    });
+    const f = new FormData();
+    f.set("chat_id", adm);
+    f.set("supports_streaming", "true");
+    f.set("caption", `👀 Namuna (hali hech qayerga chiqmadi)\nFayl: ${v.fayl}\nChiqadi: ${tvQayerga(v)}\n\n${matn}`);
+    f.set("reply_markup", JSON.stringify({ inline_keyboard: [[{ text: "✅ Joylash", callback_data: "tv:ok:" + id }, { text: "❌ Kerak emas", callback_data: "tv:yoq:" + id }]] }));
+    f.set("video", video, "namuna.mp4");
+    const r = await (await fetch(API + "/sendVideo", { method: "POST", body: f })).json().catch(() => null);
     if (!r?.ok) await tg("sendMessage", { chat_id: adm, text: `⚠️ Namuna yuborilmadi (${v.fayl}): ${r?.description || "xato"}` });
   }
 }
 
-// ?ping dan (har 5 daqiqa): vaqti kelgan bo'lsa workflow'ni ishga tushiradi; osilib qolganini yopadi
-async function tvChaqir(majbur = false): Promise<boolean> {
-  const { data: osilgan } = await db.from(TV).select("id").eq("holat", "ishlanmoqda").lt("olingan", new Date(Date.now() - 90 * 60000).toISOString());
-  for (const x of osilgan || []) await tvTugat(x.id, "Ish oxiriga yetmadi");
-  const tok = Deno.env.get("GH_DISPATCH_TOKEN");
-  if (!tok || !(await tvNavbat(false))) return false;
-  if (!majbur && Date.now() - Number(await getSet("tv_chaqiruv") || 0) < 9 * 60000) return false;
-  await setSet("tv_chaqiruv", String(Date.now()));
-  const r = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${TV_WF}/dispatches`,
-    { method: "POST", headers: ghHeaders(tok), body: JSON.stringify({ ref: "main" }) });
-  if (!r.ok) console.error("tv dispatch", r.status, (await r.text()).slice(0, 200));
-  return r.ok;
+// ----- YouTube kaliti: GitHub'da turadi. Kerak bo'lganda yt-kalit.yml bir soatlik kalit yasab beradi, Mac shuni oladi -----
+async function tvYtKalit(): Promise<string | null> {
+  const s = JSON.parse(await getSet("tv_yt_kalit") || "{}");
+  if (s.tok && s.tugaydi > Date.now() + 10 * 60000) return s.tok;
+  const gh = Deno.env.get("GH_DISPATCH_TOKEN");
+  if (gh && Date.now() - Number(await getSet("tv_chaqiruv") || 0) > 4 * 60000) {
+    await setSet("tv_chaqiruv", String(Date.now()));
+    const r = await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/${TV_WF}/dispatches`,
+      { method: "POST", headers: ghHeaders(gh), body: JSON.stringify({ ref: "main" }) });
+    if (!r.ok) console.error("yt kalit", r.status, (await r.text()).slice(0, 200));
+  }
+  return null;
 }
 
 // ----- Boshqaruv: /video -----
 async function tvPanel(chat: number, msg?: number) {
   const on = (await getSet("tv_yoqilgan")) === "1";
   const bugun = haftaKuni(tashKun(Date.now())), soat = (h: string) => TV_VAQT[h][bugun].replace(/ /g, ", ");
+  const korindi = Number(await getSet("tv_mac_korindi") || 0);
   const { data } = await db.from(TV).select("holat,hisob");
   const son = (h: string[], hisob?: string) => (data || []).filter((x: any) => h.includes(x.holat) && (!hisob || x.hisob === hisob)).length;
   const L: string[] = [];
@@ -1750,17 +1852,31 @@ async function tvPanel(chat: number, msg?: number) {
       const a = await accInfo(accOfPlat(h));
       if (a?.ig) ob = `, ${(await graph("GET", `/${a.ig}`, { fields: "followers_count", access_token: a.tok })).followers_count} obunachi`;
     } catch (_) { /* ko'rsatish shart emas */ }
-    L.push(`📸 ${h}${ob}\n   ${h === "dacha_lux" ? "probniy va oddiy navbat bilan + Facebook" : "faqat probniy"}\n   🕐 bugun ${soat(h)} · navbatda ${son(TV_FAOL, h)} · chiqqan ${son(["tugadi"], h)}`);
+    L.push(`📸 ${h}${ob}\n   ${h === "dacha_lux" ? "probniy va oddiy navbat bilan + Facebook" : "faqat probniy"}\n   🕐 bugun ${soat(h)} · yuklangan, vaqtini kutyapti ${son(["tayyor"], h)} · chiqqan ${son(["tugadi"], h)}`);
   }
   const body = {
     chat_id: chat,
-    text: `🎬 Tayyor videolar: ${on ? "▶️ YOQILGAN" : "⏸ O'CHIQ"}\n\n${L.join("\n\n")}\n\n▶️ YouTube: bugun ${soat("yt")}\n🎵 TikTok (qoralama, eslatma): bugun ${soat("tt")}\n\n💻 Mac: ${(await getSet("tv_mac")) ? "ulangan" : "ulanmagan"}\n✏️ Nomi tushunarsiz: ${son(["nomsiz"])}`,
+    text: `🎬 Tayyor videolar: ${on ? "▶️ YOQILGAN" : "⏸ O'CHIQ"}\n\n${L.join("\n\n")}\n\n▶️ YouTube: bugun ${soat("yt")}\n🎵 TikTok (qoralama, eslatma): bugun ${soat("tt")}\n\n💻 Mac: ${(await getSet("tv_mac")) ? `ulangan${korindi ? ", oxirgi marta " + tashVaqt(korindi) : ""}` : "ulanmagan"}\n✏️ Nomi tushunarsiz: ${son(["nomsiz"])}`,
     reply_markup: { inline_keyboard: [
       [{ text: on ? "⏸ O'chirish" : "▶️ Yoqish", callback_data: on ? "tv:off" : "tv:on" }, { text: "👀 Namuna ko'rish", callback_data: "tv:namuna" }],
     ] },
   };
   if (msg) await tg("editMessageText", { ...body, message_id: msg });
   else await tg("sendMessage", body);
+}
+// O'chirilganda: yuklab qo'yilgan, hali chiqmagan postlar to'xtaydi; yoqilganda shu videolar birinchi navbatda qayta yuklanadi
+async function tvToxtat() {
+  const { data } = await db.from(TV).select("*").in("holat", ["tayyor", "qayta"]).gt("vaqt", iso(Date.now()));
+  for (const v of data || []) {
+    const j = { ...(v.joylangan || {}) };
+    if (j.ig?.kod) delete j.ig; // Instagram'da yuklangani 24 soatda o'zi o'chadi
+    if (j.frl?.kod) {
+      const a = await accInfo(accOfPlat("dacha_lux")).catch(() => null);
+      const ok = a && await graph("DELETE", `/${j.frl.kod}`, { access_token: a.tok }).then(() => true).catch(() => false);
+      if (ok) delete j.frl;
+    }
+    await db.from(TV).update({ holat: "qayta", vaqt: null, urinish: 0, joylangan: j }).eq("id", v.id);
+  }
 }
 async function tvTugma(cq: any) {
   const [, amal, q] = String(cq.data).split(":");
@@ -1770,32 +1886,33 @@ async function tvTugma(cq: any) {
   if (amal === "mac" && /^[\w-]{43}$/.test(q || "")) {
     await setSet("tv_mac", q);
     await javob("Mac ulandi ✅");
-    return tg("editMessageText", { chat_id: chat, message_id: msg, text: "💻 Mac ulandi ✅ Videolar navbatga yuklana boshlaydi. Boshqarish: /video" });
+    return tg("editMessageText", { chat_id: chat, message_id: msg, text: "💻 Mac ulandi ✅ Boshqarish: /video" });
   }
   if (amal === "ok" || amal === "yoq") {
     const v = await tvOl(Number(q)).catch(() => null);
     if (!v || !["namuna", "qayta"].includes(v.holat)) { await tugmasiz(); return javob("Bu video allaqachon hal qilingan"); }
+    await tugmasiz();
     if (amal === "yoq") {
-      await db.from(TV).update({ holat: "otkazildi", tugagan: new Date().toISOString() }).eq("id", v.id);
-      await tvOchir(v);
-      await tugmasiz();
+      await db.from(TV).update({ holat: "otkazildi" }).eq("id", v.id);
       return javob("O'tkazib yuborildi");
     }
     await setSet("tv_hozir", JSON.stringify({ id: v.id, rejim: "post" }));
-    const ok = await tvChaqir(true);
-    if (ok) await tugmasiz();
-    return javob(ok ? "Joylanyapti, 5-15 daqiqada xabar beraman" : "Ishga tushmadi, birozdan keyin qayta bosing", true);
+    return javob("Mac yoqiq bo'lsa, 10-20 daqiqada chiqadi, xabar beraman", true);
   }
   if (amal === "namuna") {
-    const v = await tvKeyingi(TV_HISOB);
-    if (!v) return javob("Navbatda video yo'q. Mac yoqiq bo'lsin.", true);
-    await setSet("tv_hozir", JSON.stringify({ id: v.id, rejim: "namuna" }));
-    return javob((await tvChaqir(true)) ? `${v.nomi}: namuna 3-10 daqiqada shu yerga keladi` : "Ishga tushmadi, birozdan keyin qayta bosing", true);
+    if (!(await getSet("tv_mac"))) return javob("Mac hali ulanmagan", true);
+    await setSet("tv_hozir", JSON.stringify({ rejim: "namuna" }));
+    return javob("Mac yoqiq bo'lsa, namuna 5-15 daqiqada shu yerga keladi", true);
   }
-  if (amal === "on") await setSet("tv_yoqilgan", "1");
-  if (amal === "on") for (const h of TV_HISOB) await setSet("tv_oxirgi_" + h, String(Date.now())); // o'tib ketgan vaqt darrov chiqib ketmasin
-  if (amal === "off") await setSet("tv_yoqilgan", null);
-  await javob("Saqlandi ✅");
+  if (amal === "on") {
+    await setSet("tv_boshlandi", String(Date.now())); // o'tib ketgan vaqt darrov chiqib ketmasin
+    await setSet("tv_yoqilgan", "1");
+  }
+  if (amal === "off") {
+    await setSet("tv_yoqilgan", null);
+    await tvToxtat();
+    await javob("To'xtatildi. YouTube'ga oldindan yuklangan video bo'lsa, u o'z vaqtida ochiladi (YouTube Studio'da o'chirish mumkin).", true);
+  } else await javob("Saqlandi ✅");
   return tvPanel(chat, msg);
 }
 
@@ -1807,86 +1924,36 @@ async function tvMacOk(req: Request): Promise<boolean> {
   const h = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(k)));
   return btoa(String.fromCharCode(...h)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") === iz;
 }
-// Javob oddiy matn (bash oson o'qishi uchun): TUGAGAN — bu video boshqa so'ralmaydi | BOR — hozircha kerak emas |
-// NOM — nomi tushunarsiz | TOLA — navbat to'la | OK [id havola]
-async function tvYangi(f: FormData): Promise<string> {
-  const fayl = String(f.get("fayl") || "").normalize("NFC").slice(0, 200), izi = String(f.get("izi") || "");
-  if (!fayl || !/^[0-9a-f]{64}$/.test(izi)) return "XATO";
-  const { data: bor } = await db.from(TV).select("*").eq("izi", izi);
-  const qator = (bor || []).filter((x: any) => x.holat !== "nomsiz");
-  if (qator.some((x: any) => x.holat === "otkazildi") || (qator.length >= 2 && qator.every((x: any) => x.holat === "tugadi"))) return "TUGAGAN";
-  if (qator.some((x: any) => TV_FAOL.includes(x.holat))) return "BOR";
-  const nomi = tvNom(fayl);
-  if (!nomi) {
-    if (!bor?.length) {
-      await db.from(TV).insert({ fayl, izi, holat: "nomsiz" });
-      await notifyAdmins(`✏️ <b>${esc(fayl)}</b>: fayl nomidan dacha nomini tushunmadim. Papkada nomini o'zgartiring, masalan <b>Climber 2.mp4</b>, keyin o'zi olinadi.`).catch(() => {});
-    }
-    return "NOM";
-  }
-  const { data: faol } = await db.from(TV).select("hisob").in("holat", TV_FAOL);
-  const son = (h: string) => (faol || []).filter((x: any) => x.hisob === h).length;
-  if (TV_HISOB.every((h) => son(h) >= TV_NAVBAT_MAX)) return "TOLA";
-  let v = qator.find((x: any) => x.holat === "yuklanmoqda");
-  const birinchi = qator.find((x: any) => x.holat === "tugadi");
-  if (birinchi && Date.now() - Date.parse(birinchi.tugagan) < TV_ORALIQ * 86400000) return "BOR";
-  // Ikkinchi marta — faqat boshqa akkauntga; birinchi marta — navbati kamrog'iga
-  const hisob = v?.hisob || (birinchi ? TV_HISOB.find((h) => h !== birinchi.hisob)! : [...TV_HISOB].sort((a, b) => son(a) - son(b))[0]);
-  if (son(hisob) >= TV_NAVBAT_MAX) return "BOR";
-  if (f.get("tekshir")) return "OK";
-  await db.from(TV).delete().eq("izi", izi).eq("holat", "nomsiz"); // nomi to'g'rilangan
-  if (v) await db.from(TV).update({ fayl, nomi }).eq("id", v.id);
-  else {
-    const { data, error } = await db.from(TV).insert({ fayl, nomi, izi, hisob, variant: birinchi ? 1 : 0 }).select("*").single();
-    if (error) throw new Error(error.message);
-    v = data;
-  }
-  const path = v.path || `tayyor/${v.id}-${crypto.randomUUID()}.mp4`;
-  if (!v.path) await db.from(TV).update({ path }).eq("id", v.id);
-  const { data: b } = await db.storage.getBucket(TV_BUCKET);
-  if (!b) await db.storage.createBucket(TV_BUCKET, { public: true });
-  const { data: up, error } = await db.storage.from(TV_BUCKET).createSignedUploadUrl(path, { upsert: true });
-  if (error || !up) throw new Error(error?.message || "yuklash havolasi");
-  return `OK ${v.id} ${up.signedUrl}`;
-}
-async function tvYuklandi(id: number): Promise<string> {
-  const v = await tvOl(id);
-  if (v.holat !== "yuklanmoqda") return "BOR";
-  const nom = String(v.path).split("/").pop()!;
-  const { data } = await db.storage.from(TV_BUCKET).list("tayyor", { search: nom, limit: 1 });
-  if (!data?.length) return "XATO";
-  await db.from(TV).update({ holat: "navbatda" }).eq("id", id);
-  return "OK";
-}
 async function tvSorov(req: Request, url: URL): Promise<Response> {
   const p = url.searchParams;
-  if (p.has("tvyangi") || p.has("tvyuklandi")) {
-    if (req.method !== "POST" || !(await tvMacOk(req))) return new Response("ULANMAGAN", { status: 403 });
-    try {
-      return new Response(p.has("tvyangi") ? await tvYangi(await req.formData()) : await tvYuklandi(Number(p.get("tvyuklandi"))));
-    } catch (e) { console.error("tv mac", e); return new Response("XATO", { status: 500 }); }
+  if (req.method !== "POST") return new Response("forbidden", { status: 403 });
+  if (p.has("tvytkalit")) { // GitHub (OIDC): bir soatlik YouTube kaliti
+    if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
+    const b = await req.json().catch(() => ({}));
+    if (b.tok) await setSet("tv_yt_kalit", JSON.stringify({ tok: String(b.tok), tugaydi: Date.now() + 55 * 60000 }));
+    return Response.json({ ok: true });
   }
-  if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
+  if (!(await tvMacOk(req))) return new Response("forbidden", { status: 403 });
   try {
-    if (p.has("tvnavbat")) return Response.json({ v: await tvNavbat(p.has("ol")) });
+    if (p.has("tvnamuna")) {
+      const f = await req.formData(), video = f.get("video");
+      if (!(video instanceof Blob)) throw new Error("video yo'q");
+      await tvNamuna(Number(f.get("id")), video);
+      return Response.json({ ok: true });
+    }
     const b = await req.json().catch(() => ({}));
     const id = Number(b.id), net = String(b.net || "");
-    if (p.has("tvpost")) return Response.json(await tvPost(id, net, Number(b.davom) || 0, !!b.bevosita));
-    if (p.has("tvyakun")) return Response.json(await tvYakun(id, String(b.kod || "")));
-    if (p.has("tvholat")) return Response.json(await tvHolat(id, net, String(b.kod || "")));
-    if (p.has("tvnamuna")) await tvNamuna(id);
-    if (p.has("tvvaqt") && (net === "yt" || net === "tt")) return Response.json({ vaqt: await tvKeyingiVaqt(net, Date.now()) });
-    if (p.has("tvtugat")) await tvTugat(id, String(b.xato || "").slice(0, 300));
-    if (p.has("tvbelgi") && TV_NETS[net]) {
-      const vaqt = b.ok && (net === "yt" || net === "tt") ? Number(b.vaqt) || 0 : 0;
-      if (vaqt) await setSet("tv_oxirgi_" + net, String(vaqt));
-      if (vaqt && net === "tt") {
-        const v = await tvOl(id);
-        const l = JSON.parse(await getSet("tv_tt_eslat") || "[]");
-        await setSet("tv_tt_eslat", JSON.stringify([...l, { vaqt, nom: tvToliq(v.nomi), matn: tvMatn(v, "tt", await tvHavola()) }]));
-      }
-      await tvBelgi(id, net, b.ok ? { ok: true, url: String(b.url || ""), ...(vaqt ? { vaqt } : {}) } : b.boshlandi ? { boshlandi: true } : { xato: String(b.xato || "xato").slice(0, 300) });
+    if (p.has("tvish")) {
+      const l = (Array.isArray(b.fayllar) ? b.fayllar : []).slice(0, 2000)
+        .map((x: any) => ({ fayl: String(x.fayl || "").normalize("NFC").slice(0, 200), izi: String(x.izi || "") }))
+        .filter((x: any) => x.fayl && /^[0-9a-f]{64}$/.test(x.izi));
+      return Response.json({ v: await tvIsh(l) });
     }
+    if (p.has("tvyt")) return Response.json({ tok: await tvYtKalit() });
+    if (p.has("tvpost")) return Response.json(await tvPost(id, net, Number(b.davom) || 0));
+    if (p.has("tvbelgi") && TV_NETS[net]) await tvBelgi(id, net, b.boshlandi ? { boshlandi: true } : { xato: String(b.xato || "xato").slice(0, 300) });
+    if (p.has("tvyuklandi") && TV_NETS[net]) await tvYuklandi(id, net, b);
+    if (p.has("tvtugat")) await tvTugat(id, String(b.xato || "").slice(0, 300));
     return Response.json({ ok: true });
   } catch (err) {
     return Response.json({ xato: String((err as Error)?.message || err).slice(0, 300) });
@@ -2453,7 +2520,7 @@ Deno.serve(async (req) => {
     later(jadvalIshla().catch((e) => console.error("jadval", e)));
     later(ghChaqir().catch((e) => console.error("gh", e)));
     later(tvEslat().catch((e) => console.error("tv eslat", e)));
-    later(tvChaqir().catch((e) => console.error("tv", e)));
+    later(tvChiqar().catch((e) => console.error("tv", e)));
     return new Response("pong", { headers: CORS });
   }
 
@@ -2477,7 +2544,7 @@ Deno.serve(async (req) => {
     if (only) later(postNow(only, [], ALL_ACCS));
     return new Response("ok");
   }
-  if ([...url.searchParams.keys()].some((k) => /^tv(yangi|yuklandi|navbat|post|holat|namuna|tugat|belgi|vaqt|yakun)$/.test(k))) return tvSorov(req, url);
+  if ([...url.searchParams.keys()].some((k) => /^tv(ish|post|belgi|yuklandi|tugat|namuna|yt|ytkalit)$/.test(k))) return tvSorov(req, url);
   if (url.searchParams.has("ytnavbat")) {
     if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
     const items = await ytQueue(url.searchParams.has("ol"));

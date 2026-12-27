@@ -1,10 +1,10 @@
 """DachaLux: egasining tayyor videolarini (Mac'dagi REKLAMA papkasi) qayta montaj qilib joylaydi.
 
-GitHub Actions (tayyor-video.yml) ishga tushiradi, navbat botda (?tvnavbat).
+Mac'dagi mac/joylovchi.py chaqiradi; yuklash ham o'sha yerda.
 Montaj: boshiga videoning o'zidan eng chiroyli 2 soniya + dacha nomi, keyin videoning o'zi to'liq (ovozi va
 subtitrlari joyida: ko'p videoda odam gapiradi, shuning uchun kadrlar tartibi almashtirilmaydi), oxirida aloqa kadri.
 Bitta video ikki Instagram'ga har xil montaj bilan tushadi: variant 1 da bosh kadr va yozuvlar boshqacha.
-Qaysi tarmoqqa va probniymi — bot hal qiladi. TikTok: qoralama.
+Video faqat bir marta, asl fayldan yoziladi, sifat yuqori (oraliq siqish yo'q).
 
 Kompyuterda sinash: python3 youtube/tayyor.py --sinov video.mp4 chiqish.mp4 "Climber" [variant]
 """
@@ -14,8 +14,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import time
-import traceback
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
@@ -24,9 +22,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from video import FPS, GOLD, H, LOGO, W, font  # noqa: E402
 
 TIZER, OXIR = 2.0, 2.5  # bosh kadr va aloqa kadri, soniya
-MAX_MB = 62  # TikTok bitta bo'lakda 64 MB gacha oladi
-ZAXIRA_MB = 44  # zaxira yo'l: Supabase bitta faylga 50 MB gacha ruxsat beradi
-MAX_DAVOM = 215  # undan uzuni sifatli sig'maydi
+MAX_MB = 280  # Instagram 300 MB gacha oladi
+MAX_KBIT = 20000
+MAX_DAVOM = 215
 SHORTS = 179.8  # YouTube Shorts 3 daqiqagacha
 SW, SH = 90, 160  # tahlil uchun kichik kadr
 
@@ -179,190 +177,21 @@ def montaj(src, out, nomi, telefon, td, variant=0, toliq=""):
         g += [f"anullsrc=r=48000:cl=stereo,atrim=0:{dav:.3f}[a1]"]
     g += [f"anullsrc=r=48000:cl=stereo,atrim=0:{oxir:.3f}[a2]",
           "[v1][a1][v2][a2]concat=n=2:v=1:a=1[v][a]" if zich else "[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[v][a]"]
-    kbit = min(12000, int(MAX_MB * 8192 / jami) - 200)
-    ff(*kir, "-map_metadata", -1, "-filter_complex", ";".join(g), "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", 19,
+    kbit = min(MAX_KBIT, int(MAX_MB * 8192 / jami) - 200)
+    ff(*kir, "-map_metadata", -1, "-filter_complex", ";".join(g), "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "slow", "-crf", 17,
        "-maxrate", f"{kbit}k", "-bufsize", f"{kbit}k", "-profile:v", "high", "-pix_fmt", "yuv420p", "-color_primaries", "bt709",
-       "-color_trc", "bt709", "-colorspace", "bt709", "-g", FPS * 2, "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out)
+       "-color_trc", "bt709", "-colorspace", "bt709", "-g", FPS * 2, "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", out)
     return jami
 
 
 def namuna(src, out, davom):
-    """Telegram uchun yengil nusxa (bot havoladan 20 MB gacha yubora oladi)."""
+    """Telegram uchun yengil nusxa (17 MB gacha)."""
     kbit = min(2500, int(17 * 8192 / davom) - 100)
     ff("-i", src, "-vf", "scale=720:1280", "-c:v", "libx264", "-preset", "fast", "-crf", 26, "-maxrate", f"{kbit}k",
        "-bufsize", f"{kbit}k", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", out)
-
-
-def yubor(run, c, fayl, matn=""):
-    """Videoni Meta'ga bevosita yuboradi (oraliq serversiz). Kalit jurnalda ko'rinmaydi."""
-    print(f"::add-mask::{c['tok']}", flush=True)
-    with open(fayl, "rb") as f:
-        b = f.read()
-    if c.get("uzun"):  # Facebook oddiy video
-        ch = "----dachalux" + os.urandom(12).hex()
-        qism = "".join(f'--{ch}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{x}\r\n' for k, x in (("access_token", c["tok"]), ("description", matn)))
-        b = (qism + f'--{ch}\r\nContent-Disposition: form-data; name="source"; filename="video.mp4"\r\nContent-Type: video/mp4\r\n\r\n').encode() + b + f"\r\n--{ch}--\r\n".encode()
-        st, j = run.http(c["manzil"], b, {"content-type": f"multipart/form-data; boundary={ch}"}, "POST", timeout=600)
-    else:
-        st, j = run.http(c["manzil"], b, {"Authorization": "OAuth " + c["tok"], "offset": "0", "file_size": str(len(b)),
-                                          "content-type": "application/octet-stream"}, "POST", timeout=600)
-    try:
-        d = json.loads(j or b"{}")
-    except ValueError:
-        d = {}
-    if st != 200 or not (d.get("id") if c.get("uzun") else d.get("success")):
-        sabab = (d.get("debug_info") or d.get("error") or {}).get("message") or f"HTTP {st}"
-        raise RuntimeError("video yuborilmadi: " + str(sabab).replace(c["tok"], "***")[:200])
-    return str(d.get("id") or c.get("kod"))
-
-
-def zaxiraga(run, v, fayl):
-    """Zaxira yo'l: video Supabase'ga qo'yiladi, Meta uni havoladan oladi."""
-    if os.path.getsize(fayl) > (ZAXIRA_MB + 4) * 1048576:
-        kichik = fayl + ".z.mp4"
-        kbit = int(ZAXIRA_MB * 8192 / malumot(fayl)["davom"]) - 200
-        ff("-i", fayl, "-c:v", "libx264", "-preset", "medium", "-crf", 19, "-maxrate", f"{kbit}k", "-bufsize", f"{kbit}k", "-c:a", "copy",
-           "-movflags", "+faststart", kichik)
-        fayl = kichik
-    with open(fayl, "rb") as f:
-        st, _ = run.http(v["yuklash"], f.read(), {"content-type": "video/mp4", "x-upsert": "true"}, "PUT", timeout=300)
-    if st not in (200, 201):
-        raise RuntimeError(f"video saqlanmadi: HTTP {st}")
-
-
-def metaga(run, v, net, fayl, davom):
-    """Video kodini qaytaradi. Bevosita yuborib bo'lmasa (hali hech narsa e'lon qilinmagan) — zaxira yo'l."""
-    so = {"id": v["id"], "net": net, "davom": round(davom, 1)}
-    c = run.bot("tvpost", {**so, "bevosita": True})
-    try:
-        if c.get("xato"):
-            raise RuntimeError(c["xato"])
-        if c.get("uzun"):  # yuborilishi bilan e'lon qilinadi: javob yo'qolsa ikkinchi marta yuborilmaydi
-            run.bot("tvbelgi", {"id": v["id"], "net": net, "boshlandi": True})
-            return yubor(run, c, fayl, c["matn"])
-        yubor(run, c, fayl)
-    except Exception as ex:
-        if c.get("uzun"):
-            raise
-        print(f"  {net}: bevosita bo'lmadi ({ex}), zaxira yo'l")
-        if not v.get("zaxirada"):
-            zaxiraga(run, v, fayl)
-            v["zaxirada"] = True
-        c = run.bot("tvpost", so)
-        if c.get("xato"):
-            raise RuntimeError(c["xato"])
-        return c["kod"]
-    if net == "frl":
-        y = run.bot("tvyakun", {"id": v["id"], "net": net, "kod": c["kod"]})
-        if y.get("xato"):
-            raise RuntimeError(y["xato"])
-    return c["kod"]
-
-
-def joyla(run, v, net, fayl, davom):
-    """Bitta tarmoqqa joylaydi, (havola, ochilish vaqti) qaytaradi. Boshlashdan oldin belgi qo'yiladi: javob yo'qolsa, ikkinchi marta chiqib ketmaydi."""
-    if net in ("ig", "frl"):
-        kod = metaga(run, v, net, fayl, davom)
-        for _ in range(60):  # 10 daqiqagacha
-            time.sleep(10)
-            h = run.bot("tvholat", {"id": v["id"], "net": net, "kod": kod})
-            if h.get("xato"):
-                raise RuntimeError(h["xato"])
-            if h.get("done"):
-                return None  # botning o'zi belgilab qo'ydi
-        raise RuntimeError("10 daqiqada qayta ishlab bo'lmadi")
-    j = run.bot("tvvaqt", {"id": v["id"], "net": net})  # YouTube va TikTok'ning o'z jadvali bor
-    vaqt = int(j.get("vaqt") or 0)
-    if j.get("xato") or not vaqt:
-        raise RuntimeError(j.get("xato") or "vaqt topilmadi")
-    if net == "yt":
-        tok = run.access_token()
-        iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(vaqt / 1000))
-        run.bot("tvbelgi", {"id": v["id"], "net": net, "boshlandi": True})
-        if davom > 180:  # 3 daqiqadan uzuni Shorts emas, oddiy video bo'ladi
-            return "https://youtu.be/" + run.upload(tok, fayl, v["title"].replace(" #shorts", ""), v["matn"], iso), vaqt
-        return "https://youtube.com/shorts/" + run.upload(tok, fayl, v["title"], v["matn"], iso), vaqt
-    r = run.bot("tttoken")
-    if not r.get("access_token"):
-        raise RuntimeError(r.get("xato") or "TikTok ulanmagan (/tiktok)")
-    run.bot("tvbelgi", {"id": v["id"], "net": net, "boshlandi": True})
-    run.tiktok.upload(run.http, r["access_token"], fayl, v["matn"])
-    return "", vaqt
-
-
-def main():
-    import run  # bot, YouTube va TikTok bilan aloqa — youtube-shorts bilan umumiy
-
-    with tempfile.TemporaryDirectory() as td:
-        # Avval hammasi montaj qilinadi, keyin vaqti kelganda joylanadi: ikki akkaunt bir vaqtda chiqsa ham kechikmaydi
-        tayyor = []
-        for i in range(3):
-            r = run.bot("tvnavbat&ol=1")
-            if r.get("xato"):
-                print(r["xato"])
-                break
-            if not r.get("v"):
-                break
-            papka = os.path.join(td, str(i))
-            os.mkdir(papka)
-            t = tayyorla(run, r["v"], papka)
-            if t:
-                tayyor.append(t)
-        for v, out, dav in sorted(tayyor, key=lambda t: t[0].get("vaqt") or 0):
-            kut = min((v.get("vaqt") or 0) / 1000 - time.time(), 1800)
-            if kut > 0:
-                print(f"  {v['nomi']}: {kut / 60:.0f} daqiqa kutiladi")
-                time.sleep(kut)
-            tarqat(run, v, out, dav)
-
-
-def tayyorla(run, v, td):
-    """Montaj qiladi. Namuna bo'lsa yoki xato chiqsa None qaytaradi."""
-    print(f"Video #{v['id']}: {v['nomi']} ({v['rejim']})")
-    xato = ""
-    try:
-        src, out = os.path.join(td, "asl.mp4"), os.path.join(td, "tayyor.mp4")
-        st, b = run.http(v["video"], timeout=300)
-        if st != 200 or not b:
-            raise RuntimeError(f"video yuklab olinmadi: HTTP {st}")
-        with open(src, "wb") as f:
-            f.write(b)
-        dav = montaj(src, out, v["nomi"], v["telefon"], td, int(v.get("variant") or 0), v.get("toliq") or "")
-        if v["rejim"] == "namuna":
-            yengil = os.path.join(td, "namuna.mp4")
-            namuna(out, yengil, dav)
-            out = yengil
-        print(f"  montaj: {dav:.1f}s, {os.path.getsize(out) // 1024} KB")
-        if v["rejim"] != "namuna":
-            return v, out, dav
-        zaxiraga(run, v, out)  # namunani Telegram havoladan oladi
-        n = run.bot("tvnamuna", {"id": v["id"]})
-        if n.get("xato"):
-            raise RuntimeError(n["xato"])
-        return None
-    except Exception as ex:
-        traceback.print_exc()
-        xato = str(ex)[:300]
-    run.bot("tvtugat", {"id": v["id"], "xato": xato})
-    return None
-
-
-def tarqat(run, v, out, dav):
-    for net in v["kerak"]:
-        try:
-            j = joyla(run, v, net, out, dav)
-            if j is not None:
-                run.bot("tvbelgi", {"id": v["id"], "net": net, "ok": True, "url": j[0], "vaqt": j[1]})
-            print(f"  {net}: tayyor")
-        except Exception as ex:
-            traceback.print_exc()
-            run.bot("tvbelgi", {"id": v["id"], "net": net, "xato": str(ex)[:300]})
-    run.bot("tvtugat", {"id": v["id"], "xato": ""})
 
 
 if __name__ == "__main__":
     if len(sys.argv) >= 5 and sys.argv[1] == "--sinov":
         with tempfile.TemporaryDirectory() as t:
             print(f"{montaj(sys.argv[2], sys.argv[3], sys.argv[4], '+998 99 777-02-22', t, int((sys.argv[5:] or [0])[0])):.1f} s")
-    else:
-        main()
