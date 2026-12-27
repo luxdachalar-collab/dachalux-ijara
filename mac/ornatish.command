@@ -14,7 +14,7 @@ cp joylovchi.py "$UY/dastur/mac/"
 cp ../youtube/tayyor.py ../youtube/tiktok.py "$UY/dastur/youtube/"
 [ -x "$UY/venv/bin/python3" ] || python3 -m venv "$UY/venv"
 "$UY/venv/bin/python3" -m pip install -q --disable-pip-version-check certifi "imageio-ffmpeg==0.6.0"
-# Dasturning o'z ffmpeg'i (iPhone HDR uchun zscale bilan); 0.6.0: Mac Python 3.9 uchun: Mac'dagi boshqa ffmpeg'ga tegilmaydi
+# Dasturning o'z ffmpeg'i (iPhone HDR uchun zscale bilan), Mac'dagi boshqa ffmpeg'ga tegilmaydi. 0.6.0: yangisi Python 3.10+ so'raydi
 mkdir -p "$UY/bin"
 ln -sf "$("$UY/venv/bin/python3" -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" "$UY/bin/ffmpeg"
 FILTRLAR="$("$UY/bin/ffmpeg" -hide_banner -filters 2>/dev/null || true)"
