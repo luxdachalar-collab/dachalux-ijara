@@ -22,8 +22,7 @@ import uuid
 
 UY = os.environ.get("DACHALUX_UY") or os.path.expanduser("~/Library/Application Support/DachaLux")
 BOT = os.environ.get("DACHALUX_BOT") or "https://xmuatfimdtuhpaitnwnt.supabase.co/functions/v1/dachalux-bot"
-os.environ["PATH"] = ":".join(["/opt/homebrew/opt/ffmpeg-full/bin", "/usr/local/opt/ffmpeg-full/bin", "/opt/homebrew/bin", "/usr/local/bin",
-                               UY, os.environ.get("PATH", "/usr/bin:/bin")])
+os.environ["PATH"] = ":".join([os.path.join(UY, "bin"), "/opt/homebrew/bin", "/usr/local/bin", os.environ.get("PATH", "/usr/bin:/bin")])
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "youtube"))
 import tayyor  # noqa: E402
 import tiktok  # noqa: E402

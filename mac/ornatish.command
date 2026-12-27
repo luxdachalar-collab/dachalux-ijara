@@ -7,19 +7,18 @@ UY="$HOME/Library/Application Support/DachaLux"
 NOM="uz.dachalux.tayyor-video"
 PLIST="$HOME/Library/LaunchAgents/$NOM.plist"
 [ -d "$PAPKA" ] || { echo "Papka topilmadi: $PAPKA"; exit 1; }
-export PATH="/opt/homebrew/opt/ffmpeg-full/bin:/usr/local/opt/ffmpeg-full/bin:/opt/homebrew/bin:/usr/local/bin:$UY:$PATH"
-FILTRLAR="$(ffmpeg -hide_banner -filters 2>/dev/null || true)"
-case "$FILTRLAR" in
-  *zscale*) ;;
-  "") echo "ffmpeg kerak. Avval: brew install ffmpeg-full"; exit 1 ;;
-  *) echo "Bu ffmpeg'da zscale yo'q (iPhone HDR videolari uchun kerak). Avval: brew install ffmpeg-full"; exit 1 ;;
-esac
-command -v ffprobe >/dev/null || { echo "ffprobe topilmadi"; exit 1; }
+export PATH="$UY/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+command -v ffprobe >/dev/null || { echo "ffprobe kerak. Avval: brew install ffmpeg"; exit 1; }
 mkdir -p "$UY/dastur/mac" "$UY/dastur/youtube" "$HOME/Library/LaunchAgents"
 cp joylovchi.py "$UY/dastur/mac/"
 cp ../youtube/tayyor.py ../youtube/tiktok.py "$UY/dastur/youtube/"
 [ -x "$UY/venv/bin/python3" ] || python3 -m venv "$UY/venv"
-"$UY/venv/bin/python3" -m pip install -q --disable-pip-version-check certifi
+"$UY/venv/bin/python3" -m pip install -q --disable-pip-version-check certifi "imageio-ffmpeg==0.7.0"
+# Dasturning o'z ffmpeg'i (iPhone HDR uchun zscale bilan): Mac'dagi boshqa ffmpeg'ga tegilmaydi
+mkdir -p "$UY/bin"
+ln -sf "$("$UY/venv/bin/python3" -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" "$UY/bin/ffmpeg"
+FILTRLAR="$("$UY/bin/ffmpeg" -hide_banner -filters 2>/dev/null || true)"
+case "$FILTRLAR" in *zscale*) ;; *) echo "ffmpeg ishlamadi (zscale yo'q)"; exit 1 ;; esac
 [ -f otkaz.txt ] && [ ! -f "$UY/otkaz.txt" ] && cp otkaz.txt "$UY/otkaz.txt"
 echo "$PAPKA" > "$UY/papka.txt"
 if [ ! -s "$UY/kalit" ]; then
