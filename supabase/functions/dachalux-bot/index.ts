@@ -1453,7 +1453,7 @@ const TV_TELEFON = "+998 99 777-02-22";
 // Kuniga nechta -> vaqtlar (Toshkent), har akkauntga alohida
 const TV_VAQT: Record<string, Record<number, string[]>> = {
   "dacha_lux": { 1: ["19:20"], 2: ["12:20", "19:20"], 3: ["10:00", "14:00", "19:20"] },
-  "dacha.lux": { 1: ["20:35"], 2: ["13:35", "20:35"], 3: ["11:15", "16:30", "20:35"] },
+  "dacha.lux": { 1: ["20:35"], 2: ["13:35", "20:35"], 3: ["08:30", "13:35", "20:35"] },
 };
 const TV_NETS: Record<string, string> = { ig: "📸 Instagram", frl: "📘 Facebook Reels", yt: "▶️ YouTube", tt: "🎵 TikTok (qoralama)" };
 const TV_ALIAS: Record<string, string> = { ostorv: "ostrov", carleone: "corleone", partofino: "portofino", cassagrande: "casagrande", liverpol: "liverpool", vocco: "voco", dabi: "dhabi", hils: "hills" };
@@ -1508,7 +1508,8 @@ function tvMatn(v: any, net: string, havola: string): string {
   ].join("\n");
 }
 
-const tvSoni = async () => Math.min(3, Math.max(1, Number(await getSet("tv_soni")) || 2));
+// Kuniga nechta: dacha.lux 3 ta (ertalab, tushlik, kechqurun), dacha_lux 2 ta; /video da o'zgartiriladi
+const tvSoni = async (hisob: string) => Math.min(3, Math.max(1, Number(await getSet("tv_soni_" + hisob)) || (hisob === "dacha.lux" ? 3 : 2)));
 const tvQayerga = (v: any) => `${v.hisob} (${v.tur === "oddiy" ? "oddiy" : "probniy"} Reels)${v.hisob === "dacha_lux" ? " + Facebook, YouTube, TikTok" : ""}`;
 async function tvKerak(v: any): Promise<string[]> {
   const nets = ["ig"];
@@ -1534,7 +1535,7 @@ async function tvBelgi(id: number, net: string, q: Record<string, unknown>) {
 // Vaqti kelgan slot (2 soatgacha kechikish mumkin), hali ishlatilmagan bo'lsa
 async function tvSlot(hisob: string, now: number): Promise<number | null> {
   const k = tashKun(now);
-  const vaqtlar = TV_VAQT[hisob][await tvSoni()];
+  const vaqtlar = TV_VAQT[hisob][await tvSoni(hisob)];
   const all = [k - 1, k].flatMap((d) => vaqtlar.map((x) => {
     const [h, m] = x.split(":").map(Number);
     return JADVAL_BOSH + d * 86400000 - TASH + (h * 60 + m) * 60000;
@@ -1699,7 +1700,9 @@ async function tvChaqir(majbur = false): Promise<boolean> {
 
 // ----- Boshqaruv: /video -----
 async function tvPanel(chat: number, msg?: number) {
-  const on = (await getSet("tv_yoqilgan")) === "1", n = await tvSoni();
+  const on = (await getSet("tv_yoqilgan")) === "1";
+  const n: Record<string, number> = {};
+  for (const h of TV_HISOB) n[h] = await tvSoni(h);
   const { data } = await db.from(TV).select("holat,hisob");
   const son = (h: string[], hisob?: string) => (data || []).filter((x: any) => h.includes(x.holat) && (!hisob || x.hisob === hisob)).length;
   const L: string[] = [];
@@ -1709,14 +1712,14 @@ async function tvPanel(chat: number, msg?: number) {
       const a = await accInfo(accOfPlat(h));
       if (a?.ig) ob = `, ${(await graph("GET", `/${a.ig}`, { fields: "followers_count", access_token: a.tok })).followers_count} obunachi`;
     } catch (_) { /* ko'rsatish shart emas */ }
-    L.push(`📸 ${h}${ob}\n   ${h === "dacha_lux" ? "probniy va oddiy navbat bilan + Facebook, YouTube, TikTok" : "faqat probniy"}\n   🕐 ${TV_VAQT[h][n].join(", ")} · navbatda ${son(TV_FAOL, h)} · chiqqan ${son(["tugadi"], h)}`);
+    L.push(`📸 ${h}${ob}\n   ${h === "dacha_lux" ? "probniy va oddiy navbat bilan + Facebook, YouTube, TikTok" : "faqat probniy"}\n   🕐 ${TV_VAQT[h][n[h]].join(", ")} · navbatda ${son(TV_FAOL, h)} · chiqqan ${son(["tugadi"], h)}`);
   }
   const body = {
     chat_id: chat,
     text: `🎬 Tayyor videolar: ${on ? "▶️ YOQILGAN" : "⏸ O'CHIQ"}\n\n${L.join("\n\n")}\n\n💻 Mac: ${(await getSet("tv_mac")) ? "ulangan" : "ulanmagan"}\n✏️ Nomi tushunarsiz: ${son(["nomsiz"])}`,
     reply_markup: { inline_keyboard: [
       [{ text: on ? "⏸ O'chirish" : "▶️ Yoqish", callback_data: on ? "tv:off" : "tv:on" }, { text: "👀 Namuna ko'rish", callback_data: "tv:namuna" }],
-      [1, 2, 3].map((k) => ({ text: (k === n ? "✓ " : "") + `kuniga ${k} ta`, callback_data: "tv:soni:" + k })),
+      ...TV_HISOB.map((h, i) => [1, 2, 3].map((k) => ({ text: `${k === n[h] ? "✓ " : ""}${h}: ${k} ta`, callback_data: `tv:soni:${i}${k}` }))),
     ] },
   };
   if (msg) await tg("editMessageText", { ...body, message_id: msg });
@@ -1753,9 +1756,10 @@ async function tvTugma(cq: any) {
     return javob((await tvChaqir(true)) ? `${v.nomi}: namuna 3-10 daqiqada shu yerga keladi` : "Ishga tushmadi, birozdan keyin qayta bosing", true);
   }
   if (amal === "on") await setSet("tv_yoqilgan", "1");
-  if (amal === "on" || amal === "soni") for (const h of TV_HISOB) await setSet("tv_oxirgi_" + h, String(Date.now())); // o'tib ketgan vaqt darrov chiqib ketmasin
+  const soni = amal === "soni" && /^[01][123]$/.test(q || "") ? TV_HISOB[Number(q[0])] : "";
+  if (soni) await setSet("tv_soni_" + soni, q[1]);
+  if (amal === "on" || soni) for (const h of soni ? [soni] : TV_HISOB) await setSet("tv_oxirgi_" + h, String(Date.now())); // o'tib ketgan vaqt darrov chiqib ketmasin
   if (amal === "off") await setSet("tv_yoqilgan", null);
-  if (amal === "soni" && ["1", "2", "3"].includes(q)) await setSet("tv_soni", q);
   await javob("Saqlandi ✅");
   return tvPanel(chat, msg);
 }
