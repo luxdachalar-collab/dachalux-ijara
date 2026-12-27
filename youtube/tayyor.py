@@ -193,7 +193,7 @@ def namuna(src, out, davom):
 
 
 def joyla(run, v, net, fayl, davom):
-    """Bitta tarmoqqa joylaydi. Boshlashdan oldin belgi qo'yiladi: javob yo'qolsa, ikkinchi marta chiqib ketmaydi."""
+    """Bitta tarmoqqa joylaydi, (havola, ochilish vaqti) qaytaradi. Boshlashdan oldin belgi qo'yiladi: javob yo'qolsa, ikkinchi marta chiqib ketmaydi."""
     if net in ("ig", "frl"):
         c = run.bot("tvpost", {"id": v["id"], "net": net, "davom": round(davom, 1)})
         if c.get("xato"):
@@ -206,72 +206,96 @@ def joyla(run, v, net, fayl, davom):
             if h.get("done"):
                 return None  # botning o'zi belgilab qo'ydi
         raise RuntimeError("10 daqiqada qayta ishlab bo'lmadi")
+    j = run.bot("tvvaqt", {"id": v["id"], "net": net})  # YouTube va TikTok'ning o'z jadvali bor
+    vaqt = int(j.get("vaqt") or 0)
+    if j.get("xato") or not vaqt:
+        raise RuntimeError(j.get("xato") or "vaqt topilmadi")
     if net == "yt":
         tok = run.access_token()
+        iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(vaqt / 1000))
         run.bot("tvbelgi", {"id": v["id"], "net": net, "boshlandi": True})
         if davom > 180:  # 3 daqiqadan uzuni Shorts emas, oddiy video bo'ladi
-            return "https://youtu.be/" + run.upload(tok, fayl, v["title"].replace(" #shorts", ""), v["matn"])
-        return "https://youtube.com/shorts/" + run.upload(tok, fayl, v["title"], v["matn"])
+            return "https://youtu.be/" + run.upload(tok, fayl, v["title"].replace(" #shorts", ""), v["matn"], iso), vaqt
+        return "https://youtube.com/shorts/" + run.upload(tok, fayl, v["title"], v["matn"], iso), vaqt
     r = run.bot("tttoken")
     if not r.get("access_token"):
         raise RuntimeError(r.get("xato") or "TikTok ulanmagan (/tiktok)")
     run.bot("tvbelgi", {"id": v["id"], "net": net, "boshlandi": True})
     run.tiktok.upload(run.http, r["access_token"], fayl, v["matn"])
-    return ""
+    return "", vaqt
 
 
 def main():
     import run  # bot, YouTube va TikTok bilan aloqa — youtube-shorts bilan umumiy
 
-    for _ in range(3):  # ikki akkaunt vaqti ustma-ust kelsa, ketma-ket ishlanadi
-        r = run.bot("tvnavbat&ol=1")
-        if r.get("xato"):
-            sys.exit(r["xato"])
-        if not r.get("v"):
-            print("Navbatda video yo'q")
-            return
-        ishla(run, r["v"])
+    with tempfile.TemporaryDirectory() as td:
+        # Avval hammasi montaj qilinadi, keyin vaqti kelganda joylanadi: ikki akkaunt bir vaqtda chiqsa ham kechikmaydi
+        tayyor = []
+        for i in range(3):
+            r = run.bot("tvnavbat&ol=1")
+            if r.get("xato"):
+                print(r["xato"])
+                break
+            if not r.get("v"):
+                break
+            papka = os.path.join(td, str(i))
+            os.mkdir(papka)
+            t = tayyorla(run, r["v"], papka)
+            if t:
+                tayyor.append(t)
+        for v, out, dav in sorted(tayyor, key=lambda t: t[0].get("vaqt") or 0):
+            kut = min((v.get("vaqt") or 0) / 1000 - time.time(), 1800)
+            if kut > 0:
+                print(f"  {v['nomi']}: {kut / 60:.0f} daqiqa kutiladi")
+                time.sleep(kut)
+            tarqat(run, v, out, dav)
 
 
-def ishla(run, v):
+def tayyorla(run, v, td):
+    """Montaj qilib bulutga yuklaydi. Namuna bo'lsa yoki xato chiqsa None qaytaradi."""
     print(f"Video #{v['id']}: {v['nomi']} ({v['rejim']})")
     xato = ""
     try:
-        with tempfile.TemporaryDirectory() as td:
-            src, out = os.path.join(td, "asl.mp4"), os.path.join(td, "tayyor.mp4")
-            st, b = run.http(v["video"], timeout=300)
-            if st != 200 or not b:
-                raise RuntimeError(f"video yuklab olinmadi: HTTP {st}")
-            with open(src, "wb") as f:
-                f.write(b)
-            dav = montaj(src, out, v["nomi"], v["telefon"], td, int(v.get("variant") or 0), v.get("toliq") or "")
-            if v["rejim"] == "namuna":
-                yengil = os.path.join(td, "namuna.mp4")
-                namuna(out, yengil, dav)
-                out = yengil
-            print(f"  montaj: {dav:.1f}s, {os.path.getsize(out) // 1024} KB")
-            with open(out, "rb") as f:
-                st, b = run.http(v["yuklash"], f.read(), {"content-type": "video/mp4", "x-upsert": "true"}, "PUT", timeout=300)
-            if st not in (200, 201):
-                raise RuntimeError(f"video saqlanmadi: HTTP {st}")
-            if v["rejim"] == "namuna":
-                n = run.bot("tvnamuna", {"id": v["id"]})
-                if n.get("xato"):
-                    raise RuntimeError(n["xato"])
-                return
-            for net in v["kerak"]:
-                try:
-                    url = joyla(run, v, net, out, dav)
-                    if url is not None:
-                        run.bot("tvbelgi", {"id": v["id"], "net": net, "ok": True, "url": url})
-                    print(f"  {net}: tayyor")
-                except Exception as ex:
-                    traceback.print_exc()
-                    run.bot("tvbelgi", {"id": v["id"], "net": net, "xato": str(ex)[:300]})
+        src, out = os.path.join(td, "asl.mp4"), os.path.join(td, "tayyor.mp4")
+        st, b = run.http(v["video"], timeout=300)
+        if st != 200 or not b:
+            raise RuntimeError(f"video yuklab olinmadi: HTTP {st}")
+        with open(src, "wb") as f:
+            f.write(b)
+        dav = montaj(src, out, v["nomi"], v["telefon"], td, int(v.get("variant") or 0), v.get("toliq") or "")
+        if v["rejim"] == "namuna":
+            yengil = os.path.join(td, "namuna.mp4")
+            namuna(out, yengil, dav)
+            out = yengil
+        print(f"  montaj: {dav:.1f}s, {os.path.getsize(out) // 1024} KB")
+        with open(out, "rb") as f:
+            st, b = run.http(v["yuklash"], f.read(), {"content-type": "video/mp4", "x-upsert": "true"}, "PUT", timeout=300)
+        if st not in (200, 201):
+            raise RuntimeError(f"video saqlanmadi: HTTP {st}")
+        if v["rejim"] != "namuna":
+            return v, out, dav
+        n = run.bot("tvnamuna", {"id": v["id"]})
+        if n.get("xato"):
+            raise RuntimeError(n["xato"])
+        return None
     except Exception as ex:
         traceback.print_exc()
         xato = str(ex)[:300]
     run.bot("tvtugat", {"id": v["id"], "xato": xato})
+    return None
+
+
+def tarqat(run, v, out, dav):
+    for net in v["kerak"]:
+        try:
+            j = joyla(run, v, net, out, dav)
+            if j is not None:
+                run.bot("tvbelgi", {"id": v["id"], "net": net, "ok": True, "url": j[0], "vaqt": j[1]})
+            print(f"  {net}: tayyor")
+        except Exception as ex:
+            traceback.print_exc()
+            run.bot("tvbelgi", {"id": v["id"], "net": net, "xato": str(ex)[:300]})
+    run.bot("tvtugat", {"id": v["id"], "xato": ""})
 
 
 if __name__ == "__main__":

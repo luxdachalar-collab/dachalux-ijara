@@ -90,13 +90,16 @@ def access_token():
     return d["access_token"]
 
 
-def upload(tok, path, title, desc):
+def upload(tok, path, title, desc, ochilish=None):
+    """ochilish: ISO vaqt (UTC). Berilsa, video yopiq turadi va YouTube uni shu vaqtda o'zi ochadi."""
     meta = {
         "snippet": {"title": title, "description": desc, "categoryId": "19",
                     "tags": ["dacha", "dacha ijarasi", "dachalux", "дача", "аренда дачи", "shorts"],
                     "defaultLanguage": "uz"},
         "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False, "embeddable": True},
     }
+    if ochilish:
+        meta["status"].update(privacyStatus="private", publishAt=ochilish)
     bnd = uuid.uuid4().hex
     with open(path, "rb") as f:
         vid = f.read()
