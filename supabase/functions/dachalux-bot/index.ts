@@ -1451,11 +1451,11 @@ const TV_HISOB = ["dacha_lux", "dacha.lux"];
 const TV_FAOL = ["navbatda", "namuna", "qayta", "ishlanmoqda"];
 const TV_TELEFON = "+998 99 777-02-22";
 // Kuniga nechta -> vaqtlar (Toshkent), har akkauntga alohida
-// Haftalik soatlar (Toshkent), dushanbadan yakshanbagacha. 24:00 = shu kun tugagandagi yarim tun.
+// Haftalik soatlar (Toshkent), dushanbadan yakshanbagacha.
 // ig soatlarini egasi bergan (2026-12-27); yt va tt — Buffer tadqiqotlari asosida tanlangan.
 const TV_VAQT: Record<string, string[]> = {
-  "dacha.lux": ["08:30 13:35 18:00", "09:00 12:30 21:00", "08:00 12:00 18:30", "10:00 14:00 21:30", "07:30 13:00 24:00", "08:30 13:35 18:00", "09:00 12:30 21:00"],
-  "dacha_lux": ["08:30 18:00", "09:00 21:00", "08:00 18:30", "10:00 21:30", "07:30 24:00", "08:30 18:00", "09:00 21:00"], // + Facebook
+  "dacha.lux": ["08:30 13:35 18:00", "09:00 12:30 21:00", "08:00 12:00 18:30", "10:00 14:00 21:30", "07:30 13:00 23:59", "08:30 13:35 18:00", "09:00 12:30 21:00"],
+  "dacha_lux": ["08:30 18:00", "09:00 21:00", "08:00 18:30", "10:00 21:30", "07:30 23:59", "08:30 18:00", "09:00 21:00"], // + Facebook
   yt: ["17:00 20:00", "19:00 21:00", "19:00 21:00", "19:00 21:00", "16:00 19:00", "11:00 19:00", "17:00 20:00"],
   tt: ["08:00 13:00", "13:00 22:00", "13:00 22:00", "13:00 22:00", "18:00 22:00", "15:00 17:00", "09:00 13:00"],
 };
@@ -1719,7 +1719,7 @@ async function tvChaqir(majbur = false): Promise<boolean> {
 // ----- Boshqaruv: /video -----
 async function tvPanel(chat: number, msg?: number) {
   const on = (await getSet("tv_yoqilgan")) === "1";
-  const bugun = haftaKuni(tashKun(Date.now())), soat = (h: string) => TV_VAQT[h][bugun].replace(/ /g, ", ").replace("24:00", "00:00");
+  const bugun = haftaKuni(tashKun(Date.now())), soat = (h: string) => TV_VAQT[h][bugun].replace(/ /g, ", ");
   const { data } = await db.from(TV).select("holat,hisob");
   const son = (h: string[], hisob?: string) => (data || []).filter((x: any) => h.includes(x.holat) && (!hisob || x.hisob === hisob)).length;
   const L: string[] = [];
