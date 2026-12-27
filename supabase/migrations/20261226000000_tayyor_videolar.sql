@@ -5,7 +5,7 @@ create table if not exists public.tayyor_videolar (
   nomi        text,                                  -- fayl nomidan olingan dacha nomi
   izi         text not null,                         -- fayl izi (sha256)
   hisob       text not null default '',              -- Instagram: dacha_lux | dacha.lux ('' = nomi tushunarsiz fayl)
-  variant     int not null default 0,                -- 0 = birinchi montaj, 1 = ikkinchi akkaunt uchun boshqa montaj
+  variant     int not null default 0,                -- 0 = asl video, 1 = ikkinchi akkaunt uchun sal o'zgartirilgan nusxa
   tur         text check (tur in ('probniy','oddiy')),
   vaqt        timestamptz,                           -- Instagram'da chiqish vaqti
   holat       text not null default 'qayta'

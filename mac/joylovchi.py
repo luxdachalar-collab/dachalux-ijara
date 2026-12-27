@@ -1,7 +1,7 @@
 """DachaLux: tayyor videolarni Mac papkasidan to'g'ridan-to'g'ri Instagram, Facebook, YouTube va TikTok'ka yuklaydi.
 
-launchd har 15 daqiqada ishga tushiradi (o'rnatish: mac/ornatish.command). Bot nima qilishni aytadi (?tvish), video shu
-Mac'da bir marta montaj qilinadi va tarmoqlarga o'zi yuklanadi. Asl videolar faqat o'qiladi, tayyor nusxa ishdan keyin o'chadi.
+launchd har 15 daqiqada ishga tushiradi (o'rnatish: mac/ornatish.command). Bot nima qilishni aytadi (?tvish), video
+papkadan to'g'ridan-to'g'ri tarmoqlarga yuklanadi (tayyorlash qoidasi: youtube/tayyor.py). Asl videolar faqat o'qiladi, vaqtinchalik nusxa o'chadi.
 Kalitlar jurnalga yozilmaydi.
 """
 import fcntl
@@ -35,7 +35,7 @@ except ImportError:
     SSL = ssl.create_default_context()
 
 TURLAR = (".mp4", ".mov", ".m4v")
-MIN_DAVOM, MAX_DAVOM = 5, tayyor.MAX_DAVOM - 5
+MIN_DAVOM, MAX_DAVOM = 5, tayyor.MAX_DAVOM
 BIR_YOQISHDA = 8  # bir ishga tushganda ko'pi bilan shuncha video
 
 
@@ -200,8 +200,9 @@ def meta(c, fayl):
     return str(d["id"])
 
 
-def youtube(tok, fayl, v, davom, vaqt):
-    qisqa = davom <= 180  # 3 daqiqadan uzuni Shorts emas, oddiy video bo'ladi
+def youtube(tok, fayl, v, olcham, vaqt):
+    davom, w, h = olcham
+    qisqa = davom <= 180 and w <= h  # 3 daqiqadan uzuni va yotiq video Shorts emas, oddiy video bo'ladi
     meta_ = {
         "snippet": {"title": v["title"] if qisqa else v["title"].replace(" #shorts", ""), "description": v["matn"], "categoryId": "19",
                     "tags": ["dacha", "dacha ijarasi", "dachalux", "дача", "аренда дачи"] + (["shorts"] if qisqa else []), "defaultLanguage": "uz"},
@@ -257,10 +258,10 @@ def yt_kalit():
     raise RuntimeError("YouTube kaliti kelmadi")
 
 
-def joyla(v, net, fayl, davom):
+def joyla(v, net, fayl, olcham):
     asos = {"id": v["id"], "net": net}
     tok = yt_kalit() if net == "yt" else ""
-    c = tekshir(bot("tvpost", {**asos, "davom": round(davom, 1)}))
+    c = tekshir(bot("tvpost", {**asos, "davom": round(olcham[0], 1), "eni": olcham[1], "boyi": olcham[2]}))
     if net in ("ig", "frl"):
         uzun = "maydon" in c
         if uzun:  # javobi yo'qolsa ikkinchi marta yuklanmasin
@@ -270,7 +271,7 @@ def joyla(v, net, fayl, davom):
     tekshir(bot("tvbelgi", {**asos, "boshlandi": True}))
     url = ""
     if net == "yt":
-        url = youtube(tok, fayl, v, davom, c["vaqt"])
+        url = youtube(tok, fayl, v, olcham, c["vaqt"])
     else:
         tiktok.upload(http_, c["tok"], fayl, v["matn"])
     tekshir(bot("tvyuklandi", {**asos, "url": url, "vaqt": c["vaqt"]}))
@@ -285,21 +286,21 @@ def namuna_yubor(v, fayl):
 
 
 def ish(v, src):
-    log(f"#{v['id']} {v['fayl']}: montaj ({v['rejim']})")
+    log(f"#{v['id']} {v['fayl']}: tayyorlanyapti ({v['rejim']})")
     xato = ""
     try:
         with tempfile.TemporaryDirectory() as td:
             out = os.path.join(td, "tayyor.mp4")
-            davom = tayyor.montaj(src, out, v["nomi"], v["telefon"], td, int(v.get("variant") or 0), v.get("toliq") or "")
-            log(f"  montaj tayyor: {davom:.0f} s, {os.path.getsize(out) >> 20} MB")
+            olcham = tayyor.tayyorla(src, out, int(v.get("variant") or 0))
+            log(f"  tayyor: {olcham[0]:.0f} s, {olcham[1]}x{olcham[2]}, {os.path.getsize(out) >> 20} MB")
             if v["rejim"] == "namuna":
                 yengil = os.path.join(td, "namuna.mp4")
-                tayyor.namuna(out, yengil, davom)
+                tayyor.namuna(out, yengil, olcham[0])
                 namuna_yubor(v, yengil)
                 return
             for net in v["kerak"]:
                 try:
-                    joyla(v, net, out, davom)
+                    joyla(v, net, out, olcham)
                     log(f"  {net}: yuklandi")
                 except Noaniq as ex:
                     log(f"  {net}: {ex}")  # botda "boshlandi" belgisi qoladi

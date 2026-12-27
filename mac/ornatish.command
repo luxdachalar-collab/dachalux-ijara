@@ -15,12 +15,11 @@ case "$FILTRLAR" in
   *) echo "Bu ffmpeg'da zscale yo'q (iPhone HDR videolari uchun kerak). Avval: brew install ffmpeg-full"; exit 1 ;;
 esac
 command -v ffprobe >/dev/null || { echo "ffprobe topilmadi"; exit 1; }
-mkdir -p "$UY/dastur/mac" "$UY/dastur/youtube" "$UY/dastur/dachalux-yordamchi" "$HOME/Library/LaunchAgents"
+mkdir -p "$UY/dastur/mac" "$UY/dastur/youtube" "$HOME/Library/LaunchAgents"
 cp joylovchi.py "$UY/dastur/mac/"
-cp ../youtube/tayyor.py ../youtube/video.py ../youtube/musiqa.py ../youtube/tiktok.py "$UY/dastur/youtube/"
-cp ../dachalux-yordamchi/Montserrat.ttf "$UY/dastur/dachalux-yordamchi/"; cp ../logo-mark.png "$UY/dastur/"
+cp ../youtube/tayyor.py ../youtube/tiktok.py "$UY/dastur/youtube/"
 [ -x "$UY/venv/bin/python3" ] || python3 -m venv "$UY/venv"
-"$UY/venv/bin/python3" -m pip install -q --disable-pip-version-check "pillow>=10" numpy certifi
+"$UY/venv/bin/python3" -m pip install -q --disable-pip-version-check certifi
 [ -f otkaz.txt ] && [ ! -f "$UY/otkaz.txt" ] && cp otkaz.txt "$UY/otkaz.txt"
 echo "$PAPKA" > "$UY/papka.txt"
 if [ ! -s "$UY/kalit" ]; then

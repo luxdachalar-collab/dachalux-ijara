@@ -1429,12 +1429,12 @@ async function rlHolat(id: number, creation: string, path: string, qoldir = fals
 }
 
 // ---------- Tayyor videolar (Mac'dagi REKLAMA papkasi) ----------
-// Mac dasturi (mac/joylovchi.py) botdan keyingi ishni so'raydi (?tvish), videoni o'zida montaj qiladi va Instagram, Facebook,
-// YouTube, TikTok'ka o'zi yuklaydi: video na Supabase'da, na GitHub'da turadi. Yuklash 23 soat oldin bo'lishi mumkin, vaqtida
+// Mac dasturi (mac/joylovchi.py) botdan keyingi ishni so'raydi (?tvish), videoni papkadan Instagram, Facebook,
+// YouTube, TikTok'ka o'zi yuklaydi (hech qanday yozuv qo'shilmaydi): video na Supabase'da, na GitHub'da turadi. Yuklash 23 soat oldin bo'lishi mumkin, vaqtida
 // chiqarish: Instagram — bot (?ping, tvChiqar), Facebook va YouTube — o'zlari (reja vaqti bilan), TikTok — qoralama va eslatma.
 // Har qator = bitta video + bitta Instagram (hisob). dacha.lux: faqat probniy (trial) Reels. dacha_lux: navbat bilan
 // probniy va oddiy Reels, shu bilan birga Facebook, YouTube (oddiy) va TikTok (qoralama).
-// Bitta video ikki akkauntga bir vaqtda tushmaydi: ikkinchisiga kamida TV_ORALIQ kundan keyin, boshqa montaj bilan.
+// Bitta video ikki akkauntga bir vaqtda tushmaydi: ikkinchisiga kamida TV_ORALIQ kundan keyin, sal o'zgartirilgan nusxasi (variant 1).
 // Eski avtopostlar tugmasidan (/avto) mustaqil: o'z tugmasi bor (/video). Dacha nomi faqat fayl nomidan olinadi,
 // Mini App bazasi bilan solishtirilmaydi (bir xil nomli har xil dachalar bor).
 const TV = "tayyor_videolar";
@@ -1637,7 +1637,7 @@ async function tvIsh(fayllar: { fayl: string; izi: string }[]): Promise<any | nu
     .eq("id", v.id).eq("holat", v.holat).select("id");
   if (!oldi?.length) return null;
   return {
-    id: v.id, fayl: v.fayl, izi: v.izi, rejim, variant: v.variant, nomi: v.nomi, toliq: tvToliq(v.nomi), telefon: TV_TELEFON,
+    id: v.id, fayl: v.fayl, izi: v.izi, rejim, variant: v.variant,
     kerak: rejim === "namuna" ? [] : await tvKerak(v),
     title: `${tvToliq(v.nomi)} — dacha ijarasi #shorts`.replace(/[<>]/g, "").slice(0, 100), matn: tvMatn(v, "yt", await tvHavola()),
   };
@@ -1652,7 +1652,7 @@ async function tvQator(fayllar: { fayl: string; izi: string }[], hisob: string, 
 }
 
 // ----- Yuklash: Mac faylni tarmoqqa o'zi yuboradi (javobdagi manzil va kalit bilan), bulutda hech narsa turmaydi -----
-async function tvPost(id: number, net: string, davom = 0) {
+async function tvPost(id: number, net: string, davom = 0, eni = 9, boyi = 16) {
   const v = await tvOl(id);
   if (v.holat !== "ishlanmoqda" || !(await tvKerak(v)).includes(net)) throw new Error("bu tarmoqqa allaqachon yuklangan");
   if (net === "ig") {
@@ -1666,8 +1666,8 @@ async function tvPost(id: number, net: string, davom = 0) {
   if (net === "frl") {
     const a = await accInfo(accOfPlat("dacha_lux"));
     if (!a) throw new Error("Dacha Lux Ijara sahifasi kaliti yo'q");
-    // Reels API 90 soniyagacha oladi (xato 1363128), uzunrog'i sahifaga oddiy video bo'lib chiqadi
-    if (davom > 89.5) {
+    // Reels API faqat tik (9:16) va 90 soniyagacha videoni oladi (xato 1363128), boshqasi sahifaga oddiy video bo'lib chiqadi
+    if (davom > 89.5 || eni / boyi > 0.6) {
       const r = tvReja(v);
       return {
         manzil: `https://graph-video.facebook.com/v25.0/${a.page}/videos`, tok: a.tok,
@@ -1950,7 +1950,7 @@ async function tvSorov(req: Request, url: URL): Promise<Response> {
       return Response.json({ v: await tvIsh(l) });
     }
     if (p.has("tvyt")) return Response.json({ tok: await tvYtKalit() });
-    if (p.has("tvpost")) return Response.json(await tvPost(id, net, Number(b.davom) || 0));
+    if (p.has("tvpost")) return Response.json(await tvPost(id, net, Number(b.davom) || 0, Number(b.eni) || 9, Number(b.boyi) || 16));
     if (p.has("tvbelgi") && TV_NETS[net]) await tvBelgi(id, net, b.boshlandi ? { boshlandi: true } : { xato: String(b.xato || "xato").slice(0, 300) });
     if (p.has("tvyuklandi") && TV_NETS[net]) await tvYuklandi(id, net, b);
     if (p.has("tvtugat")) await tvTugat(id, String(b.xato || "").slice(0, 300));
