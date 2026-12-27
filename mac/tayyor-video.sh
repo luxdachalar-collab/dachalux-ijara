@@ -10,7 +10,7 @@ BOT="${DACHALUX_BOT:-https://xmuatfimdtuhpaitnwnt.supabase.co/functions/v1/dacha
 KALIT="$UY/kalit"            # maxfiy kalit, faqat shu Mac'da (chmod 600)
 OTKAZ="$UY/otkaz.txt"        # joylanmaydigan fayllar nomi, har qatorda bitta
 TUGAGAN="$UY/tugagan.txt"    # boshqa so'ralmaydigan fayllar izi
-MAX_MB=40; MAX_SONIYA=205; MIN_SONIYA=5
+MAX_SONIYA=205; MIN_SONIYA=5
 FFMPEG="$(command -v ffmpeg || echo "$UY/ffmpeg")"
 
 log() { echo "$(date '+%F %T') $*"; }
@@ -42,14 +42,24 @@ siq() { # $1 asl, $2 chiqish
   son="$(echo "$info" | sed -n 's/.*Duration: \([0-9]*\):\([0-9]*\):\([0-9]*\).*/\1 \2 \3/p' | awk 'NR==1{print $1*3600+$2*60+$3}')"
   [ -n "$son" ] || return 1
   if [ "$son" -gt "$MAX_SONIYA" ] || [ "$son" -lt "$MIN_SONIYA" ]; then return 2; fi
-  kbit=$(( MAX_MB * 8192 / (son + 1) - 200 ))
-  [ "$kbit" -gt 14000 ] && kbit=14000
-  # HDR video 10 bitda qoladi, rangini keyin montaj to'g'rilaydi
+  # Bulut trafigi bepul limitga sig'ishi uchun: 1 daqiqagacha 25 MB, uzunroq videoga ko'proq (45 MB gacha)
+  local mb=25 hajm hdr=0
+  [ "$son" -gt 60 ] && mb=$(( 25 + (son - 60) / 5 ))
+  [ "$mb" -gt 45 ] && mb=45
+  hajm=$(( $(wc -c < "$1") / 1048576 ))
+  echo "$info" | grep -Eq 'arib-std-b67|smpte2084' && echo "$info" | grep -q '10le' && hdr=1
+  # Kichik fayl qayta siqilmaydi: sifati asl holida qoladi (faqat joylashuv kabi yashirin ma'lumotlar olib tashlanadi)
+  if [ "$hajm" -lt "$mb" ] && echo "$info" | grep -Eq 'Video: (h264|hevc)'; then
+    "$FFMPEG" -nostdin -v error -y -i "$1" -map 0:v:0 -map '0:a:0?' -c copy -map_metadata -1 -movflags +faststart "$2" && return 0
+  fi
+  kbit=$(( mb * 8192 / (son + 1) - 200 ))
+  [ "$kbit" -gt 12000 ] && kbit=12000
+  # HEVC: shu hajmda H.264 dan ancha tiniq. HDR video 10 bitda qoladi, rangini keyin montaj to'g'rilaydi
   local pix=yuv420p
-  echo "$info" | grep -Eq 'arib-std-b67|smpte2084' && echo "$info" | grep -q '10le' && pix=yuv420p10le
-  "$FFMPEG" -nostdin -v error -y -i "$1" -map 0:v:0 -map '0:a:0?' \
+  [ $hdr -eq 1 ] && pix=yuv420p10le
+  "$FFMPEG" -nostdin -v error -y -i "$1" -map 0:v:0 -map '0:a:0?' -map_metadata -1 \
     -vf "scale=w='if(gt(iw,ih),-2,min(1080,iw))':h='if(gt(iw,ih),min(1080,ih),-2)':flags=lanczos,fps=30" \
-    -c:v libx264 -preset medium -crf 17 -maxrate "${kbit}k" -bufsize "${kbit}k" -pix_fmt $pix \
+    -c:v libx265 -preset medium -crf 19 -x265-params "log-level=error:vbv-maxrate=$kbit:vbv-bufsize=$kbit" -tag:v hvc1 -pix_fmt $pix \
     -c:a aac -b:a 192k -ac 2 -movflags +faststart "$2"
 }
 

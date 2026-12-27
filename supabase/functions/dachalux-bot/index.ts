@@ -1366,11 +1366,11 @@ async function frlPost(id: number, path: string) {
   if (!e) throw new Error("dacha topilmadi");
   return frlYubor(db.storage.from("videolar").getPublicUrl(path).data.publicUrl + "?v=" + Date.now(), socialCaption(e, "fb"));
 }
+const FRL_MAX = 89.5; // Reels API 90 soniyagacha oladi (xato 1363128), uzunrog'i sahifaga oddiy video bo'lib chiqadi
 async function frlYubor(file_url: string, description: string, davom = 0) {
   const a = await accInfo(accOfPlat("dacha_lux"));
   if (!a) throw new Error("Dacha Lux Ijara sahifasi kaliti yo'q");
-  // Reels API 90 soniyagacha oladi (xato 1363128), uzunrog'i sahifaga oddiy video bo'lib chiqadi
-  if (davom > 89.5) {
+  if (davom > FRL_MAX) {
     const v = await graph("POST", `/${a.page}/videos`, { file_url, description, access_token: a.tok });
     if (!v.id) throw new Error("Facebook video: id kelmadi");
     return { video_id: String(v.id) };
@@ -1624,7 +1624,9 @@ const tvOl = async (id: number) => {
 };
 const tvUrl = (v: any, q = "-t") => db.storage.from(TV_BUCKET).getPublicUrl(String(v.path).replace(/\.mp4$/, q + ".mp4")).data.publicUrl + "?v=" + Date.now();
 
-async function tvPost(id: number, net: string, davom = 0) {
+// bevosita: GitHub videoni Meta'ga o'zi yuboradi (javobdagi manzil va kalit bilan), Supabase trafigi sarflanmaydi.
+// Aks holda (zaxira yo'l) Meta videoni Supabase'dagi havoladan oladi.
+async function tvPost(id: number, net: string, davom = 0, bevosita = false) {
   const v = await tvOl(id);
   if (!(await tvKerak(v)).includes(net)) throw new Error("bu tarmoqqa allaqachon joylangan");
   if (net === "ig") {
@@ -1633,12 +1635,31 @@ async function tvPost(id: number, net: string, davom = 0) {
     // Probniy (trial_params): faqat obunachi bo'lmaganlarga ko'rinadi; MANUAL — o'zi hech qachon oddiy Reels'ga aylanmaydi
     const tur = v.tur === "oddiy" ? { share_to_feed: "false" } : { trial_params: { graduation_strategy: "MANUAL" } };
     const c = await graph("POST", `/${a.ig}/media`, {
-      media_type: "REELS", video_url: tvUrl(v), caption: tvMatn(v, "ig", ""), ...tur, access_token: a.tok,
+      media_type: "REELS", ...(bevosita ? { upload_type: "resumable" } : { video_url: tvUrl(v) }), caption: tvMatn(v, "ig", ""), ...tur, access_token: a.tok,
     });
-    return { kod: String(c.id) };
+    return { kod: String(c.id), ...(bevosita ? { manzil: `https://rupload.facebook.com/ig-api-upload/v25.0/${c.id}`, tok: a.tok } : {}) };
+  }
+  if (net === "frl" && bevosita) {
+    const a = await accInfo(accOfPlat("dacha_lux"));
+    if (!a) throw new Error("Dacha Lux Ijara sahifasi kaliti yo'q");
+    const matn = tvMatn(v, "frl", await tvHavola());
+    if (davom > FRL_MAX) return { manzil: `https://graph-video.facebook.com/v25.0/${a.page}/videos`, tok: a.tok, matn, uzun: true };
+    const st = await graph("POST", `/${a.page}/video_reels`, { upload_phase: "start", access_token: a.tok });
+    if (!st.video_id) throw new Error("Facebook Reels: video_id kelmadi");
+    return { kod: String(st.video_id), manzil: `https://rupload.facebook.com/video-upload/v25.0/${st.video_id}`, tok: a.tok };
   }
   if (net === "frl") return { kod: (await frlYubor(tvUrl(v), tvMatn(v, "frl", await tvHavola()), davom)).video_id };
   throw new Error("noma'lum tarmoq");
+}
+// Facebook Reels: fayl GitHub'dan yuborib bo'lingach e'lon qilinadi
+async function tvYakun(id: number, kod: string) {
+  const v = await tvOl(id), a = await accInfo(accOfPlat("dacha_lux"));
+  if (!a) throw new Error("Dacha Lux Ijara sahifasi kaliti yo'q");
+  if (!(await tvKerak(v)).includes("frl")) throw new Error("bu tarmoqqa allaqachon joylangan");
+  await graph("POST", `/${a.page}/video_reels`, {
+    upload_phase: "finish", video_id: kod.replace(/\D/g, ""), video_state: "PUBLISHED", description: tvMatn(v, "frl", await tvHavola()), access_token: a.tok,
+  });
+  return { ok: true };
 }
 async function tvHolat(id: number, net: string, kod: string) {
   if (net === "frl") {
@@ -1850,7 +1871,8 @@ async function tvSorov(req: Request, url: URL): Promise<Response> {
     if (p.has("tvnavbat")) return Response.json({ v: await tvNavbat(p.has("ol")) });
     const b = await req.json().catch(() => ({}));
     const id = Number(b.id), net = String(b.net || "");
-    if (p.has("tvpost")) return Response.json(await tvPost(id, net, Number(b.davom) || 0));
+    if (p.has("tvpost")) return Response.json(await tvPost(id, net, Number(b.davom) || 0, !!b.bevosita));
+    if (p.has("tvyakun")) return Response.json(await tvYakun(id, String(b.kod || "")));
     if (p.has("tvholat")) return Response.json(await tvHolat(id, net, String(b.kod || "")));
     if (p.has("tvnamuna")) await tvNamuna(id);
     if (p.has("tvvaqt") && (net === "yt" || net === "tt")) return Response.json({ vaqt: await tvKeyingiVaqt(net, Date.now()) });
@@ -2455,7 +2477,7 @@ Deno.serve(async (req) => {
     if (only) later(postNow(only, [], ALL_ACCS));
     return new Response("ok");
   }
-  if ([...url.searchParams.keys()].some((k) => /^tv(yangi|yuklandi|navbat|post|holat|namuna|tugat|belgi|vaqt)$/.test(k))) return tvSorov(req, url);
+  if ([...url.searchParams.keys()].some((k) => /^tv(yangi|yuklandi|navbat|post|holat|namuna|tugat|belgi|vaqt|yakun)$/.test(k))) return tvSorov(req, url);
   if (url.searchParams.has("ytnavbat")) {
     if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
     const items = await ytQueue(url.searchParams.has("ol"));
