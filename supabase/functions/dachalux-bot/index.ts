@@ -1602,12 +1602,14 @@ async function tvIsh(fayllar: { fayl: string; izi: string }[]): Promise<any | nu
   for (const x of osilgan || []) await tvTugat(x.id, "Mac ishni oxiriga yetkazmadi");
   const bor = new Set(fayllar.map((f) => f.izi));
   let v: any = null, rejim = "post";
-  const hz = await getSet("tv_hozir"); // tugmadan: {"rejim":"namuna"} yoki {"rejim":"post","id":5}
+  // Tugmadan: {"rejim":"namuna"} yoki {"rejim":"post","id":5}; {"rejim":"post","hisob":"dacha.lux"} — yangi video darrov chiqadi. Ro'yxat ham bo'ladi.
+  const hz = await getSet("tv_hozir");
   if (hz) {
-    await setSet("tv_hozir", null);
-    const o = JSON.parse(hz);
+    const [o, ...qoldi] = [JSON.parse(hz)].flat();
+    await setSet("tv_hozir", qoldi.length ? JSON.stringify(qoldi) : null);
     rejim = o.rejim === "namuna" ? "namuna" : "post";
     if (o.id) v = (await db.from(TV).select("*").eq("id", Number(o.id)).in("holat", ["namuna", "qayta"]).maybeSingle()).data;
+    else if (rejim === "post" && TV_HISOB.includes(o.hisob)) v = await tvQator(fayllar, o.hisob, now, null);
     else {
       const { data: o1 } = await db.from(TV).select("hisob").eq("holat", "namuna").order("id", { ascending: false }).limit(1);
       v = await tvQator(fayllar, o1?.[0]?.hisob === "dacha_lux" ? "dacha.lux" : "dacha_lux", now, null);
@@ -1678,8 +1680,10 @@ async function tvPost(id: number, net: string, davom = 0, eni = 9, boyi = 16) {
     if (!st.video_id) throw new Error("Facebook Reels: video_id kelmadi");
     return { kod: String(st.video_id), manzil: `https://rupload.facebook.com/video-upload/v25.0/${st.video_id}`, tok: a.tok };
   }
-  if (net === "yt") return { vaqt: await tvKeyingiVaqt("yt", Date.now()) };
-  if (net === "tt") return { tok: await ttAccess(), vaqt: await tvKeyingiVaqt("tt", Date.now()) };
+  // Tugmadan darrov chiqarilayotgan video (vaqt yo'q) YouTube'da ham kutmaydi: o'tgan publishAt bilan YouTube darrov ochadi
+  const vaqt = v.vaqt ? await tvKeyingiVaqt(net as "yt" | "tt", Date.now()) : Date.now();
+  if (net === "yt") return { vaqt };
+  if (net === "tt") return { tok: await ttAccess(), vaqt };
   throw new Error("noma'lum tarmoq");
 }
 // Facebook uchun reja vaqti (soniya): kamida 10 daqiqa oldin bo'lishi shart; yaqin yoki o'tgan bo'lsa 0 — darrov chiqadi
