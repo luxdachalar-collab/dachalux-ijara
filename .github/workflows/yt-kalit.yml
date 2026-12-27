@@ -1,0 +1,27 @@
+name: YouTube kaliti
+
+on:
+  workflow_dispatch: # bot o'zi ishga tushiradi: Mac dasturi YouTube'ga video yuklashidan oldin
+
+permissions:
+  contents: read
+  id-token: write # bot faqat shu repozitoriydan kelgan so'rovni tan oladi (OIDC)
+
+concurrency:
+  group: yt-kalit
+  cancel-in-progress: false
+
+jobs:
+  kalit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q "pillow>=10" numpy
+      - name: Bir soatlik kalitni botga berish (jurnalga chiqmaydi)
+        env:
+          YT_CLIENT_ID: 996782646248-ibld5tvvilcg1v6i1jclp9snr5hokjcp.apps.googleusercontent.com
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        working-directory: youtube
+        run: python3 -c "import run; run.bot('tvytkalit', {'tok': run.access_token()})"

@@ -11,6 +11,11 @@ Asos: Uy Taklif loyihasining dacha qismi (asl Uy Taklif'ga tegilmagan).
 | `call.html`, `privacy.html` | Qo'ng'iroq sahifasi va maxfiylik siyosati |
 | `supabase/functions/dachalux-bot/index.ts` | Bot va Mini App API (Supabase Edge Function) |
 | `supabase/migrations/…_dacha.sql` | Baza: `dachalar`, `qiziqishlar`, `bot_foydalanuvchilar`, `bot_sozlamalar`, rasmlar uchun `dacha-rasmlar` |
+| `mac/`, `youtube/tayyor.py`, `.github/workflows/yt-kalit.yml` | Tayyor videolar: Mac papkasi → to'g'ridan-to'g'ri tarmoqlarga |
+
+## Tayyor videolar
+Mac dasturi (`mac/joylovchi.py`) videoni papkadan tarmoqlarga o'zi yuklaydi (23 soatgacha oldindan). Yozuv qo'shilmaydi: birinchi akkauntga asl video, ikkinchisiga 7 kundan keyin sal o'zgartirilgan nusxa (`youtube/tayyor.py`). Video Supabase yoki GitHub'dan o'tmaydi, asl faylga tegilmaydi. Vaqtida chiqarish: Instagram'ni bot, Facebook va YouTube'ni ularning o'zi. YouTube uchun bir soatlik kalitni `yt-kalit.yml` beradi. `dacha.lux`: probniy Reels. `dacha_lux`: probniy va oddiy Reels navbat bilan, Facebook, YouTube, TikTok (qoralama). Boshqarish: botda `/video`. Boshqa avtopostlar tugmasidan (`/avto`) mustaqil.
+Ishga tushirish: migratsiya (`…_tayyor_videolar.sql`) → bot → merge → Mac'da `mac/ornatish.command`.
 
 ## Narx
 Har bir dachada ikki narx bor: **ish kuni** (`narx_ish_kuni`) va **dam olish kuni** (`narx_dam_olish`). Valyuta odatda so'm.

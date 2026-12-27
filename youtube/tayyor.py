@@ -1,0 +1,88 @@
+"""DachaLux: egasining tayyor videosini tarmoqlarga yuklashga tayyorlaydi (mac/joylovchi.py chaqiradi).
+
+Videoga hech qanday yozuv yoki kadr qo'shilmaydi.
+variant 0 — birinchi akkauntga: videoning o'zi, tasviri qayta siqilmaydi. Faqat Instagram talabidan katta fayl
+(4K, 25 Mbit/s yoki 300 MB dan ortiq) 1080 ga tushiriladi.
+variant 1 — ikkinchi akkauntga: sal boshqacha nusxa (3,5% yaqin, rangi ozgina yorqin, boshidan 0,2 soniya qirqilgan).
+
+Kompyuterda sinash: python3 youtube/tayyor.py video.mp4 chiqish.mp4 [variant]
+"""
+import json
+import subprocess
+import sys
+
+QIRQ = 0.2  # soniya: ko'proq bo'lsa gap boshi kesilib qolishi mumkin
+YAQIN = 1.035
+MAX_MB, MAX_MBIT = 290, 25  # Instagram: 300 MB, 25 Mbit/s, eni 1920 gacha, 23-60 kadr
+YOZ_MBIT = 20
+MAX_DAVOM = 590  # TikTok 10 daqiqagacha
+
+
+def ff(*a):
+    r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", *map(str, a)], capture_output=True)
+    if r.returncode:
+        raise RuntimeError("ffmpeg: " + r.stderr.decode(errors="replace")[-300:])
+
+
+def malumot(path):
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", path], capture_output=True)
+    d = json.loads(r.stdout or b"{}")
+    v = next((s for s in d.get("streams", []) if s["codec_type"] == "video"), None)
+    a = next((s for s in d.get("streams", []) if s["codec_type"] == "audio"), None)
+    if not v:
+        raise RuntimeError("faylda video yo'q")
+    burilish = next((abs(int(x["rotation"])) for x in v.get("side_data_list", []) if "rotation" in x), 0)
+    w, h = v["width"], v["height"]
+    if burilish in (90, 270):
+        w, h = h, w
+    k, m = map(int, v["avg_frame_rate"].split("/"))
+    return {"w": w, "h": h, "davom": float(d["format"]["duration"]), "mb": int(d["format"]["size"]) / 1e6,
+            "mbit": float(d["format"]["bit_rate"]) / 1e6, "fps": k / m if m else 0, "kodek": v["codec_name"], "ovoz": a and a["codec_name"],
+            "rang420": v.get("pix_fmt") in ("yuv420p", "yuvj420p", "yuv420p10le"),
+            "hdr": v.get("color_transfer") in ("arib-std-b67", "smpte2084") and "10" in v.get("pix_fmt", "")}
+
+
+def mos(m):
+    """Instagram faylni shu holicha qabul qiladimi."""
+    return (m["w"] <= 1920 and m["mbit"] <= MAX_MBIT and m["mb"] <= MAX_MB and 23 <= m["fps"] <= 60.01
+            and m["kodek"] in ("h264", "hevc") and m["rang420"])
+
+
+def tayyorla(src, out, variant=0):
+    """Qaytaradi: tayyor faylning davomi, eni, bo'yi."""
+    m = malumot(src)
+    # Joylashuv kabi yashirin ma'lumotlar olib tashlanadi, boshi oldinga olinadi (Instagram talabi)
+    umumiy = ["-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", -1, "-movflags", "+faststart"]
+    if not variant and mos(m):
+        ff("-i", src, *umumiy, "-c:v", "copy", *(["-tag:v", "hvc1"] if m["kodek"] == "hevc" else []),
+           *(["-c:a", "copy"] if m["ovoz"] in (None, "aac") else ["-c:a", "aac", "-b:a", "256k"]), out)
+        return m["davom"], m["w"], m["h"]
+    k = min(1, 1080 / min(m["w"], m["h"]), 1920 / max(m["w"], m["h"]))
+    w, h = round(m["w"] * k / 2) * 2, round(m["h"] * k / 2) * 2
+    f = []
+    if not 23 <= m["fps"] <= 60.01:
+        f.append(f"fps={30 if m['fps'] < 23 else 60}")
+    if m["hdr"]:  # iPhone HDR -> oddiy rang (aks holda oqarib chiqadi)
+        f.append("zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=mobius:desat=0,zscale=t=bt709:m=bt709:r=tv")
+    z = YAQIN if variant else 1
+    f.append(f"scale={round(w * z / 2) * 2}:{round(h * z / 2) * 2}:flags=lanczos")
+    if variant:
+        f.append(f"crop={w}:{h},eq=brightness=0.015:saturation=1.05:contrast=1.02")
+    f.append("setsar=1,format=yuv420p")
+    kes = QIRQ if variant else 0
+    davom = m["davom"] - kes
+    kbit = min(YOZ_MBIT * 1000, int((MAX_MB - 10) * 8000 / davom) - 260)
+    ff(*(["-ss", kes] if kes else []), "-i", src, *umumiy, "-vf", ",".join(f), "-c:v", "libx264", "-preset", "slow", "-crf", 17,
+       "-maxrate", f"{kbit}k", "-bufsize", f"{kbit}k", "-profile:v", "high", "-flags", "+cgop", "-c:a", "aac", "-b:a", "256k", "-ac", 2, out)
+    return davom, w, h
+
+
+def namuna(src, out, davom):
+    """Telegram uchun yengil nusxa (17 MB gacha)."""
+    kbit = min(2500, int(17 * 8192 / davom) - 100)
+    ff("-i", src, "-vf", "scale='if(gt(iw,ih),1280,720)':-2,format=yuv420p", "-c:v", "libx264", "-preset", "fast", "-crf", 26, "-maxrate", f"{kbit}k",
+       "-bufsize", f"{kbit}k", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", out)
+
+
+if __name__ == "__main__":
+    print(tayyorla(sys.argv[1], sys.argv[2], int((sys.argv[3:] or [0])[0])))
