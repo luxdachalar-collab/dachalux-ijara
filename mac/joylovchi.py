@@ -156,6 +156,7 @@ def javob(st, b, tok, nima):
         d = {}
     if st not in (200, 201):
         e = d.get("debug_info") or d.get("error") or {}
+        log(f"  javob {st}: " + (b or b"").decode("utf-8", "replace").replace(tok, "***")[:600])
         raise RuntimeError(f"{nima}: HTTP {st} " + str(e.get("message", "") if isinstance(e, dict) else e).replace(tok, "***")[:200])
     return d
 
@@ -403,7 +404,24 @@ def yt_kalit():
     raise RuntimeError("YouTube kaliti kelmadi")
 
 
-def joyla(v, net, fayl, olcham):
+def oddiy(id_, fayl, olcham, asl):
+    """Oddiy Reels to'g'ridan-to'g'ri yuklanadi. 2026-12-28: muqova maydoni (cover_url, thumb_offset) bor uchala urinishga
+    Instagram 400 qaytardi, shuning uchun muqovasiz so'raladi; nusxani olmasa, asl video bilan yana bir marta."""
+    for i in range(2):
+        if i:
+            fayl, olcham = asl()
+        c = tekshir(bot("tvpost", {"id": id_, "net": "ig", "davom": round(olcham[0], 1), "eni": olcham[1], "boyi": olcham[2]}))
+        try:
+            kod = meta(c, fayl)
+            log(f"  ig: {'asl' if i else 'nusxa'} qabul qilindi")
+            return kod
+        except RuntimeError as ex:
+            if i:
+                raise
+            log(f"  ig (nusxa): {ex}; asl video bilan urinaman")
+
+
+def joyla(v, net, fayl, olcham, asl):
     asos = {"id": v["id"], "net": net}
     tok = yt_kalit() if net == "yt" else ""
     if net == "ig":
@@ -422,6 +440,9 @@ def joyla(v, net, fayl, olcham):
     if net in ("ig", "frl"):
         if c.get("havola"):  # probniy Reels
             tekshir(bot("tvyuklandi", {**asos, "kod": probniy(asos, fayl)}))
+            return
+        if net == "ig":
+            tekshir(bot("tvyuklandi", {**asos, "kod": oddiy(v["id"], fayl, olcham, asl)}))
             return
         uzun = "maydon" in c
         if uzun:  # javobi yo'qolsa ikkinchi marta yuklanmasin
@@ -469,7 +490,7 @@ def ish(v, src):
                 return
             for net in v["kerak"]:
                 try:
-                    joyla(v, net, *nusxa(variant if net == "ig" else 0))  # o'zgartirilgan nusxa faqat Instagram'ga
+                    joyla(v, net, *nusxa(variant if net == "ig" else 0), lambda: nusxa(0))  # o'zgartirilgan nusxa faqat Instagram'ga
                     log(f"  {net}: yuklandi")
                 except Noaniq as ex:
                     log(f"  {net}: {ex}")  # botda "boshlandi" belgisi qoladi
