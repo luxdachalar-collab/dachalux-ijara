@@ -1,19 +1,23 @@
 """DachaLux: tayyor videolarni Mac papkasidan to'g'ridan-to'g'ri Instagram, Facebook, YouTube va TikTok'ka yuklaydi.
 
 launchd har 15 daqiqada ishga tushiradi (o'rnatish: mac/ornatish.command). Bot nima qilishni aytadi (?tvish), video
-papkadan to'g'ridan-to'g'ri tarmoqlarga yuklanadi (tayyorlash qoidasi: youtube/tayyor.py). Asl videolar faqat o'qiladi, vaqtinchalik nusxa o'chadi.
+papkadan to'g'ridan-to'g'ri tarmoqlarga yuklanadi, faqat probniy Reels vaqtinchalik havola orqali (tayyorlash qoidasi: youtube/tayyor.py). Asl videolar faqat o'qiladi, vaqtinchalik nusxa o'chadi.
 Kalitlar jurnalga yozilmaydi.
 """
+import contextlib
 import fcntl
 import hashlib
 import http.client
+import http.server
 import json
 import os
 import re
+import secrets
 import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import traceback
 import unicodedata
@@ -199,6 +203,124 @@ def meta(c, fayl):
     return str(d["id"])
 
 
+def bir_fayl(fayl, yol):
+    """Faqat bitta maxfiy manzildagi bitta faylni beradigan server (Range bilan). Boshqa hamma manzil: 404."""
+    n = os.path.getsize(fayl)
+
+    class Server(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        timeout = 120
+
+        def do_GET(self):
+            if self.path != yol:
+                self.send_response(404)
+                self.send_header("content-length", "0")
+                return self.end_headers()
+            a, b = 0, n - 1
+            m = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("range", ""))
+            m = m if m and (m[1] or m[2]) else None
+            if m:
+                a, b = (int(m[1]), min(int(m[2] or b), b)) if m[1] else (max(0, n - int(m[2])), b)
+                if a > b:
+                    self.send_response(416)
+                    self.send_header("content-range", f"bytes */{n}")
+                    self.send_header("content-length", "0")
+                    return self.end_headers()
+                self.send_response(206)
+                self.send_header("content-range", f"bytes {a}-{b}/{n}")
+            else:
+                self.send_response(200)
+            for k, x in {"content-type": "video/mp4", "content-length": str(b - a + 1), "accept-ranges": "bytes",
+                         "cache-control": "private, no-store"}.items():  # Cloudflare nusxa saqlab qolmasin
+                self.send_header(k, x)
+            self.end_headers()
+            if self.command == "HEAD":
+                return
+            with open(fayl, "rb") as f:
+                f.seek(a)
+                qoldi = b - a + 1
+                while qoldi:
+                    x = f.read(min(1 << 20, qoldi))
+                    if not x:
+                        break
+                    self.wfile.write(x)
+                    qoldi -= len(x)
+
+        do_HEAD = do_GET
+
+        def handle(self):
+            try:
+                super().handle()
+            except OSError:  # oluvchi ulanishni o'zi uzdi
+                pass
+
+        def log_message(self, *a):  # maxfiy manzil jurnalga yozilmasin
+            pass
+
+    return http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
+
+
+@contextlib.contextmanager
+def havola(fayl):
+    """Faylga vaqtinchalik maxfiy havola (Cloudflare tunnel): video Mac'ning o'zidan o'qiladi, blokdan chiqilganda havola yopiladi."""
+    yol = f"/{secrets.token_urlsafe(32)}.mp4"
+    server = bir_fayl(fayl, yol)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    p = None
+    try:
+        p = subprocess.Popen(["cloudflared", "tunnel", "--config", os.devnull, "--no-autoupdate", "--url", f"http://127.0.0.1:{server.server_port}"],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
+        manzil, ulandi = [], threading.Event()
+
+        def oqi_():  # oxirigacha o'qiladi, aks holda cloudflared yozolmay to'xtab qoladi
+            for q in p.stderr:
+                m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", q)
+                if m and not manzil and "api.trycloudflare" not in m[0]:
+                    manzil.append(m[0])
+                if "Registered tunnel connection" in q:
+                    ulandi.set()
+            ulandi.set()  # dastur yopilib qoldi: bekorga kutilmasin
+        threading.Thread(target=oqi_, daemon=True).start()
+        if not ulandi.wait(90) or not manzil:
+            raise RuntimeError("vaqtinchalik havola ochilmadi")
+        url, xato = manzil[0] + yol, ""
+        for i in range(12):  # yangi manzil internetda bir necha soniyada paydo bo'ladi
+            time.sleep(5 if i else 8)
+            try:
+                st, b = http_(url, headers={"range": "bytes=0-99"}, timeout=20)
+                if st == 206 and len(b) == 100:
+                    break
+                xato = f"HTTP {st}"
+            except (OSError, http.client.HTTPException) as e:
+                xato = type(e).__name__
+        else:
+            raise RuntimeError(f"vaqtinchalik havola ishlamadi ({xato})")
+        yield url
+    finally:
+        if p:
+            p.terminate()
+            try:
+                p.wait(10)
+            except subprocess.TimeoutExpired:
+                p.kill()
+        server.shutdown()
+        server.server_close()
+
+
+def probniy(asos, fayl):
+    """Meta probniy (trial) Reels'ni faqat havola orqali oladi: to'g'ridan-to'g'ri yuklansa, indamay oddiy Reels qilib chiqaradi."""
+    with havola(fayl) as url:
+        kod = tekshir(bot("tvpost", {**asos, "havola": url}, urinish=1))["kod"]
+        for _ in range(120):  # Instagram videoni olib bo'lguncha havola ochiq turadi (20 daqiqagacha)
+            time.sleep(10)
+            h = tekshir(bot("tvholat", {**asos, "kod": kod}))
+            if h.get("holat") == "FINISHED":
+                return kod
+            if h.get("holat") != "IN_PROGRESS":
+                raise RuntimeError("Instagram videoni qabul qilmadi: " + str(h.get("izoh") or h.get("holat"))[:200])
+    raise RuntimeError("Instagram videoni 20 daqiqada olib bo'lmadi")
+
+
 def youtube(tok, fayl, v, olcham, vaqt):
     davom, w, h = olcham
     qisqa = davom <= 180 and w <= h  # 3 daqiqadan uzuni va yotiq video Shorts emas, oddiy video bo'ladi
@@ -262,6 +384,9 @@ def joyla(v, net, fayl, olcham):
     tok = yt_kalit() if net == "yt" else ""
     c = tekshir(bot("tvpost", {**asos, "davom": round(olcham[0], 1), "eni": olcham[1], "boyi": olcham[2]}))
     if net in ("ig", "frl"):
+        if c.get("havola"):  # probniy Reels
+            tekshir(bot("tvyuklandi", {**asos, "kod": probniy(asos, fayl)}))
+            return
         uzun = "maydon" in c
         if uzun:  # javobi yo'qolsa ikkinchi marta yuklanmasin
             tekshir(bot("tvbelgi", {**asos, "boshlandi": True}))

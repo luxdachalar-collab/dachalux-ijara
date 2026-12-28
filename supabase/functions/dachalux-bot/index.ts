@@ -1654,15 +1654,26 @@ async function tvQator(fayllar: { fayl: string; izi: string }[], hisob: string, 
 }
 
 // ----- Yuklash: Mac faylni tarmoqqa o'zi yuboradi (javobdagi manzil va kalit bilan), bulutda hech narsa turmaydi -----
-async function tvPost(id: number, net: string, davom = 0, eni = 9, boyi = 16) {
+async function tvPost(id: number, net: string, davom = 0, eni = 9, boyi = 16, havola = "") {
   const v = await tvOl(id);
   if (v.holat !== "ishlanmoqda" || !(await tvKerak(v)).includes(net)) throw new Error("bu tarmoqqa allaqachon yuklangan");
   if (net === "ig") {
     const a = await accInfo(accOfPlat(v.hisob));
     if (!a?.ig) throw new Error("Instagram ulanmagan");
     // Probniy (trial_params): faqat obunachi bo'lmaganlarga ko'rinadi; MANUAL — o'zi hech qachon oddiy Reels'ga aylanmaydi
-    const tur = v.tur === "oddiy" ? { share_to_feed: "false" } : { trial_params: { graduation_strategy: "MANUAL" } };
-    const c = await graph("POST", `/${a.ig}/media`, { media_type: "REELS", upload_type: "resumable", caption: tvMatn(v, "ig", ""), ...tur, access_token: a.tok });
+    // Meta trial_params'ni faqat video_url bilan qabul qiladi, resumable yuklashda indamay oddiy Reels qiladi (2026-12-28 da ko'rildi).
+    // Shuning uchun Mac shu video uchun vaqtinchalik havola ochadi.
+    if (v.tur !== "oddiy") {
+      if (!havola) return { havola: true };
+      if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/[\w-]{43}\.mp4$/.test(havola)) throw new Error("havola noto'g'ri");
+      const c = await graph("POST", `/${a.ig}/media`, {
+        media_type: "REELS", video_url: havola, caption: tvMatn(v, "ig", ""), trial_params: { graduation_strategy: "MANUAL" }, access_token: a.tok,
+      });
+      return { kod: String(c.id) };
+    }
+    const c = await graph("POST", `/${a.ig}/media`, {
+      media_type: "REELS", upload_type: "resumable", caption: tvMatn(v, "ig", ""), share_to_feed: "false", access_token: a.tok,
+    });
     return { kod: String(c.id), manzil: `https://rupload.facebook.com/ig-api-upload/v25.0/${c.id}`, tok: a.tok };
   }
   if (net === "frl") {
@@ -1685,6 +1696,13 @@ async function tvPost(id: number, net: string, davom = 0, eni = 9, boyi = 16) {
   if (net === "yt") return { vaqt };
   if (net === "tt") return { tok: await ttAccess(), vaqt };
   throw new Error("noma'lum tarmoq");
+}
+// Probniy: Instagram videoni havoladan olib bo'ldimi (Mac shunga qarab havolani yopadi)
+async function tvHolat(id: number, kod: string) {
+  const a = await accInfo(accOfPlat((await tvOl(id)).hisob));
+  if (!a?.ig) throw new Error("Instagram ulanmagan");
+  const st = await graph("GET", `/${kod.replace(/\D/g, "")}`, { fields: "status_code,status", access_token: a.tok });
+  return { holat: st.status_code, izoh: st.status };
 }
 // Facebook uchun reja vaqti (soniya): kamida 10 daqiqa oldin bo'lishi shart; yaqin yoki o'tgan bo'lsa 0 — darrov chiqadi
 function tvReja(v: any): number {
@@ -1954,7 +1972,8 @@ async function tvSorov(req: Request, url: URL): Promise<Response> {
       return Response.json({ v: await tvIsh(l) });
     }
     if (p.has("tvyt")) return Response.json({ tok: await tvYtKalit() });
-    if (p.has("tvpost")) return Response.json(await tvPost(id, net, Number(b.davom) || 0, Number(b.eni) || 9, Number(b.boyi) || 16));
+    if (p.has("tvpost")) return Response.json(await tvPost(id, net, Number(b.davom) || 0, Number(b.eni) || 9, Number(b.boyi) || 16, String(b.havola || "")));
+    if (p.has("tvholat")) return Response.json(await tvHolat(id, String(b.kod || "")));
     if (p.has("tvbelgi") && TV_NETS[net]) await tvBelgi(id, net, b.boshlandi ? { boshlandi: true } : { xato: String(b.xato || "xato").slice(0, 300) });
     if (p.has("tvyuklandi") && TV_NETS[net]) await tvYuklandi(id, net, b);
     if (p.has("tvtugat")) await tvTugat(id, String(b.xato || "").slice(0, 300));
@@ -2548,7 +2567,7 @@ Deno.serve(async (req) => {
     if (only) later(postNow(only, [], ALL_ACCS));
     return new Response("ok");
   }
-  if ([...url.searchParams.keys()].some((k) => /^tv(ish|post|belgi|yuklandi|tugat|namuna|yt|ytkalit)$/.test(k))) return tvSorov(req, url);
+  if ([...url.searchParams.keys()].some((k) => /^tv(ish|post|holat|belgi|yuklandi|tugat|namuna|yt|ytkalit)$/.test(k))) return tvSorov(req, url);
   if (url.searchParams.has("ytnavbat")) {
     if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
     const items = await ytQueue(url.searchParams.has("ol"));
