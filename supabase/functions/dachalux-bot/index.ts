@@ -1610,8 +1610,30 @@ async function tvTanla(fayllar: TvFayl[], hisob: string, vaqt: number): Promise<
   if (v) delete v.qolda;
   return v;
 }
+// Egasi (2026-12-29): kunlik videolar yuklanib bo'lgach bitta xabar, MacBook'ni qachon o'chirsa bo'lishini bilishi uchun.
+// Mac'ga beradigan ish qolmaganda chaqiriladi. Bir yoqishda bir marta; Mac doim yoniq tursa kuniga bir marta.
+async function tvKunTayyor(now: number, bor: Set<string>) {
+  if (now - Number(await getSet("tv_tayyor_xabar") || 0) < 20 * 3600000) return;
+  const { data } = await db.from(TV).select("*").in("holat", ["ishlanmoqda", "qayta", "tayyor", "tugadi"]).not("vaqt", "is", null).gte("vaqt", iso(now - 6 * 3600000));
+  const rows = data || [];
+  if (rows.some((x: any) => x.holat === "ishlanmoqda" || (x.holat === "qayta" && bor.has(x.izi)))) return; // hali yuklanadi yoki qayta uriniladi
+  const band = new Set(rows.map((x: any) => x.hisob + Date.parse(x.vaqt))), k = tashKun(now);
+  const keyingi = Math.min(...TV_HISOB.flatMap((h) => [k, k + 1, k + 2].flatMap((d) => tvKunVaqti(h, d)).filter((t) => t > now && !band.has(h + t))));
+  if (keyingi <= now + TV_OLDIN) return; // shu kunga video yetmadi: u haqda alohida xabar bor
+  const kunlik = rows.filter((x: any) => Date.parse(x.vaqt) > now);
+  if (!kunlik.length) return;
+  let chala = 0;
+  for (const x of kunlik) if ((await tvKerak(x)).length || tvNoaniq(x).length) chala++;
+  await setSet("tv_tayyor_xabar", String(now));
+  const sana = (t: number) => `${Number(tashVaqt(t).slice(8, 10))}-${OY_UZ[Number(tashVaqt(t).slice(5, 7)) - 1]} soat ${tashVaqt(t).slice(11)}`;
+  const oxirgi = Math.max(...kunlik.map((x: any) => Date.parse(x.vaqt)));
+  await tvXato(`${chala ? `⚠️ <b>1 kunlik postdan ${chala} tasi to'liq yuklanmadi</b>\nSababi alohida xabarda. Qolganlari tayyor.` : "✅ <b>1 kunlik post tayyor</b>"}\n${
+    kunlik.length} ta post navbatda, oxirgisi ${sana(oxirgi)} da chiqadi.\n\n💻 MacBook'ni o'chirsangiz bo'ladi. ${sana(keyingi - 3600000)} gacha yana yoqib qo'ying.`);
+}
 async function tvIsh(fayllar: { fayl: string; izi: string }[]): Promise<any | null> {
   const now = Date.now(), yoq = (await getSet("tv_yoqilgan")) === "1";
+  // Mac uzoq o'chiq turib yana yoqildi: ish tugagach "1 kunlik post tayyor" xabari yana boradi
+  if (now - Number(await getSet("tv_mac_korindi") || 0) > 3 * 3600000) await setSet("tv_tayyor_xabar", null);
   await setSet("tv_mac_korindi", String(now));
   const papka = JSON.stringify(fayllar); // admin panel rejani shu ro'yxatdan hisoblaydi
   if (fayllar.length && papka !== await getSet("tv_papka")) await setSet("tv_papka", papka);
@@ -1651,7 +1673,10 @@ async function tvIsh(fayllar: { fayl: string; izi: string }[]): Promise<any | nu
       }
     }
   }
-  if (!v) return null;
+  if (!v) {
+    if (yoq) await tvKunTayyor(now, bor).catch((e) => console.error("tv tayyor", e));
+    return null;
+  }
   // Holat bitta so'rovda almashadi: bitta video ikki marta olinmaydi
   const { data: oldi } = await db.from(TV).update({ holat: "ishlanmoqda", olingan: iso(now), urinish: rejim === "post" ? v.urinish + 1 : 0 })
     .eq("id", v.id).eq("holat", v.holat).select("id");
@@ -1850,7 +1875,7 @@ async function tvYuklandi(id: number, net: string, b: any) {
   }
   return tvBelgi(id, net, { ok: true, url: String(b.url || ""), vaqt });
 }
-// Egasi (2026-12-29): botga faqat xato keladi, u ham hamma urinish tugagach. Chiqqanlari va jadval Admin paneldagi "🎬 Video" bo'limida.
+// Egasi (2026-12-29): botga faqat xato (hamma urinish tugagach) va "1 kunlik post tayyor" (tvKunTayyor) keladi. Chiqqanlari va jadval Admin paneldagi "🎬 Video" bo'limida.
 const TV_OCHIR = { text: "✅ Tasdiqlash", callback_data: "tv:ochir" };
 const tvXato = (text: string, tugmalar: any[] = []) => Promise.all(ADMIN_IDS.map((adm) => tg("sendMessage", {
   chat_id: adm, parse_mode: "HTML", disable_web_page_preview: true, text, reply_markup: { inline_keyboard: [[...tugmalar, TV_OCHIR]] },
@@ -2009,6 +2034,7 @@ async function tvPanel(chat: number, msg?: number) {
 }
 // O'chirilganda: yuklab qo'yilgan, hali chiqmagan postlar to'xtaydi; yoqilganda shu videolar birinchi navbatda qayta yuklanadi
 async function tvToxtat() {
+  await setSet("tv_tayyor_xabar", null); // yoqilganda videolar qayta yuklanadi, xabar ham yangidan
   const { data } = await db.from(TV).select("*").in("holat", ["tayyor", "qayta"]).gt("vaqt", iso(Date.now()));
   for (const v of data || []) {
     const j = { ...(v.joylangan || {}) };
