@@ -11,7 +11,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 BU = os.path.dirname(os.path.abspath(__file__))
 SHRIFT = next((p for p in (os.path.join(BU, "Montserrat.ttf"), os.path.join(BU, "..", "dachalux-yordamchi", "Montserrat.ttf")) if os.path.exists(p)), "")
 W, H = 1080, 1920
-OLTIN, OQ = (244, 205, 120), (255, 255, 255)
+OLTIN = (244, 205, 120)
+Y = 1490
 
 
 def shrift(olcham, qalin="ExtraBold"):
@@ -40,20 +41,14 @@ def yasa(video, ms, nom, out):
     parda.putdata([int(190 * min(1, max(0, (y - 850) / 650))) for y in range(H)])
     im.paste((8, 12, 18), (0, 0), parda.resize((W, H)))
     d = ImageDraw.Draw(im)
-    tepa, asosiy = ("DACHA", nom[6:]) if nom.lower().startswith("dacha ") else ("", nom)
-    asosiy = asosiy.upper()
-    f = sigdir(d, asosiy, 190, 940)
-    yozuv = [(1365, asosiy, f, OLTIN), (1530, "KUNLIK IJARAGA", shrift(62, "Bold"), OQ)]
-    if tepa:
-        yozuv.append((int(1303 - f.size * 0.36), tepa, shrift(70, "Bold"), OQ))
+    # faqat dacha nomi; videodagi "dacha.lux" belgisidan pastroqda
+    matn = (nom[6:] if nom.lower().startswith("dacha ") else nom).upper()
+    f = sigdir(d, matn, 190, 940)
     soya = Image.new("L", (W, H))
     sd = ImageDraw.Draw(soya)
-    for y, t, sh, _ in yozuv:
-        sd.text((W / 2, y + 5), t, font=sh, fill=210, anchor="mm")
+    sd.text((W / 2, Y + 5), matn, font=f, fill=210, anchor="mm")
     im.paste((0, 0, 0), (0, 0), soya.resize((W // 4, H // 4)).filter(ImageFilter.GaussianBlur(4)).resize((W, H)))
-    for y, t, sh, rang in yozuv:
-        d.text((W / 2, y), t, font=sh, fill=rang, anchor="mm")
-    d.rounded_rectangle((W / 2 - 90, 1455, W / 2 + 90, 1461), 3, fill=OLTIN)
+    d.text((W / 2, Y), matn, font=f, fill=OLTIN, anchor="mm")
     im.save(out, quality=88)
 
 
