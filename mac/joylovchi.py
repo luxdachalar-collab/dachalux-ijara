@@ -437,17 +437,26 @@ def ish(v, src):
     xato = ""
     try:
         with tempfile.TemporaryDirectory() as td:
-            out = os.path.join(td, "tayyor.mp4")
-            olcham = tayyor.tayyorla(src, out, int(v.get("variant") or 0))
-            log(f"  tayyor: {olcham[0]:.0f} s, {olcham[1]}x{olcham[2]}, {os.path.getsize(out) >> 20} MB")
+            tayyorlar = {}
+
+            def nusxa(variant):
+                if variant not in tayyorlar:
+                    out = os.path.join(td, f"tayyor{variant}.mp4")
+                    o = tayyor.tayyorla(src, out, variant)
+                    log(f"  tayyor ({'nusxa' if variant else 'asl'}): {o[0]:.0f} s, {o[1]}x{o[2]}, {os.path.getsize(out) >> 20} MB")
+                    tayyorlar[variant] = out, o
+                return tayyorlar[variant]
+
+            variant = int(v.get("variant") or 0)
             if v["rejim"] == "namuna":
+                out, olcham = nusxa(variant)
                 yengil = os.path.join(td, "namuna.mp4")
                 tayyor.namuna(out, yengil, olcham[0])
                 namuna_yubor(v, yengil)
                 return
             for net in v["kerak"]:
                 try:
-                    joyla(v, net, out, olcham)
+                    joyla(v, net, *nusxa(variant if net == "ig" else 0))  # o'zgartirilgan nusxa faqat Instagram'ga
                     log(f"  {net}: yuklandi")
                 except Noaniq as ex:
                     log(f"  {net}: {ex}")  # botda "boshlandi" belgisi qoladi

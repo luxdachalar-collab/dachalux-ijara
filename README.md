@@ -14,7 +14,7 @@ Asos: Uy Taklif loyihasining dacha qismi (asl Uy Taklif'ga tegilmagan).
 | `mac/`, `youtube/tayyor.py`, `.github/workflows/yt-kalit.yml` | Tayyor videolar: Mac papkasi → to'g'ridan-to'g'ri tarmoqlarga |
 
 ## Tayyor videolar
-Mac dasturi (`mac/joylovchi.py`) videoni papkadan tarmoqlarga o'zi yuklaydi (23 soatgacha oldindan). Yozuv qo'shilmaydi: har akkaunt hamma videoni o'z navbati bilan, fayl raqami tartibida chiqaradi: `dacha_lux`ga asl video, `dacha.lux`ga sal o'zgartirilgan nusxa (`youtube/tayyor.py`). Video Supabase yoki GitHub'dan o'tmaydi, asl faylga tegilmaydi. Vaqtida chiqarish: Instagram'ni bot, Facebook va YouTube'ni ularning o'zi. YouTube uchun bir soatlik kalitni `yt-kalit.yml` beradi. `dacha.lux`: probniy Reels. `dacha_lux`: oddiy Reels, Facebook, YouTube, TikTok (qoralama). Boshqarish: botda `/video`. Boshqa avtopostlar tugmasidan (`/avto`) mustaqil.
+Mac dasturi (`mac/joylovchi.py`) videoni papkadan tarmoqlarga o'zi yuklaydi (23 soatgacha oldindan). Yozuv qo'shilmaydi: har akkaunt hamma videoni o'z navbati bilan, fayl raqami tartibida chiqaradi: `dacha.lux`ga asl video, `dacha_lux` Instagram'iga sal o'zgartirilgan nusxa (`youtube/tayyor.py`), Facebook va YouTube'ga asl video. Video Supabase yoki GitHub'dan o'tmaydi, asl faylga tegilmaydi. Vaqtida chiqarish: Instagram'ni bot, Facebook va YouTube'ni ularning o'zi. YouTube uchun bir soatlik kalitni `yt-kalit.yml` beradi. `dacha.lux`: probniy Reels. `dacha_lux`: oddiy Reels, Facebook, YouTube, TikTok (qoralama). Boshqarish: botda `/video`. Boshqa avtopostlar tugmasidan (`/avto`) mustaqil.
 Ishga tushirish: migratsiya (`…_tayyor_videolar.sql`) → bot → merge → Mac'da `mac/ornatish.command`.
 
 ## Narx

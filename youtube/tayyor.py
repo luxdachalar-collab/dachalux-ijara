@@ -1,9 +1,9 @@
 """DachaLux: egasining tayyor videosini tarmoqlarga yuklashga tayyorlaydi (mac/joylovchi.py chaqiradi).
 
 Videoga hech qanday yozuv yoki kadr qo'shilmaydi.
-variant 0 — dacha_lux'ga: videoning o'zi, tasviri qayta siqilmaydi. Faqat Instagram talabidan katta fayl
+variant 0 — dacha.lux, Facebook, YouTube, TikTok'ka: videoning o'zi, tasviri qayta siqilmaydi. Faqat Instagram talabidan katta fayl
 (4K, 25 Mbit/s yoki 300 MB dan ortiq) 1080 ga tushiriladi.
-variant 1 — dacha.lux'ga: sal boshqacha nusxa (3,5% yaqin, rangi ozgina yorqin, boshidan 0,2 soniya qirqilgan).
+variant 1 — dacha_lux Instagram'iga: sal boshqacha nusxa (3,5% yaqin, rangi ozgina yorqin, boshidan 0,2 soniya qirqilgan).
 
 Kompyuterda sinash: python3 youtube/tayyor.py video.mp4 chiqish.mp4 [variant]
 """

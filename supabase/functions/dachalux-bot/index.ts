@@ -1435,7 +1435,8 @@ async function rlHolat(id: number, creation: string, path: string, qoldir = fals
 // Har qator = bitta video + bitta Instagram (hisob). dacha.lux: faqat probniy (trial) Reels. dacha_lux: faqat
 // oddiy Reels, shu bilan birga Facebook, YouTube va TikTok (qoralama).
 // Har akkauntning o'z navbati bor: ikkalasi ham 001 dan boshlab hamma videoni chiqaradi. Instagram takror demasligi uchun
-// dacha_lux'ga asl video, dacha.lux'ga sal o'zgartirilgan nusxasi (variant 1) ketadi.
+// dacha.lux'ga (oldinda boradi) asl video, dacha_lux Instagram'iga sal o'zgartirilgan nusxasi (variant 1) ketadi.
+// Facebook, YouTube va TikTok'ka doim asl video (mac/joylovchi.py).
 // Eski avtopostlar tugmasidan (/avto) mustaqil: o'z tugmasi bor (/video). Dacha nomi faqat fayl nomidan olinadi,
 // Mini App bazasi bilan solishtirilmaydi (bir xil nomli har xil dachalar bor).
 const TV = "tayyor_videolar";
@@ -1583,7 +1584,7 @@ function tvMos(fayllar: TvFayl[], izlar: Map<string, any[]>, hisob: string): any
     if (r.some((x) => x.hisob === hisob || x.holat === "otkazildi")) continue;
     const nomi = tvNom(f.fayl);
     // Boshqa akkauntga qaysi nusxasi ketgan bo'lsa, bunisiga ikkinchisi
-    if (nomi) mos.push({ ...f, nomi, variant: r[0] ? 1 - r[0].variant : hisob === "dacha.lux" ? 1 : 0 });
+    if (nomi) mos.push({ ...f, nomi, variant: r[0] ? 1 - r[0].variant : hisob === "dacha_lux" ? 1 : 0 });
   }
   const n = new Map(mos.map((x) => [x.izi, tvRaqam(x.fayl) ?? 1e9]));
   // Avval egasi raqamlagan tartib, raqamsizlari keyin: aralash, lekin har safar bir xil
