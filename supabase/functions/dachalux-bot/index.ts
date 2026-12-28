@@ -1778,12 +1778,13 @@ async function videoOzgar(b: any): Promise<string | null> {
 }
 
 // ----- Yuklash: Mac faylni tarmoqqa o'zi yuboradi (javobdagi manzil va kalit bilan), bulutda hech narsa turmaydi -----
-async function tvPost(id: number, net: string, davom = 0, eni = 9, boyi = 16, havola = "") {
+async function tvPost(id: number, net: string, davom = 0, eni = 9, boyi = 16, havola = "", muqova = 0) {
   const v = await tvOl(id);
   if (v.holat !== "ishlanmoqda" || !(await tvKerak(v)).includes(net)) throw new Error("bu tarmoqqa allaqachon yuklangan");
   if (net === "ig") {
     const a = await accInfo(accOfPlat(v.hisob));
     if (!a?.ig) throw new Error("Instagram ulanmagan");
+    const thumb = muqova > 0 && muqova < 900000 ? { thumb_offset: String(Math.round(muqova)) } : {}; // muqova: Mac tanlagan eng chiroyli kadr
     // Probniy (trial_params): faqat obunachi bo'lmaganlarga ko'rinadi; MANUAL — o'zi hech qachon oddiy Reels'ga aylanmaydi
     // Meta trial_params'ni faqat video_url bilan qabul qiladi, resumable yuklashda indamay oddiy Reels qiladi (2026-12-28 da ko'rildi).
     // Shuning uchun Mac shu video uchun vaqtinchalik havola ochadi.
@@ -1791,12 +1792,12 @@ async function tvPost(id: number, net: string, davom = 0, eni = 9, boyi = 16, ha
       if (!havola) return { havola: true };
       if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/[\w-]{43}\.mp4$/.test(havola)) throw new Error("havola noto'g'ri");
       const c = await graph("POST", `/${a.ig}/media`, {
-        media_type: "REELS", video_url: havola, caption: tvMatn(v, "ig", ""), trial_params: { graduation_strategy: "MANUAL" }, access_token: a.tok,
+        media_type: "REELS", video_url: havola, caption: tvMatn(v, "ig", ""), trial_params: { graduation_strategy: "MANUAL" }, ...thumb, access_token: a.tok,
       });
       return { kod: String(c.id) };
     }
     const c = await graph("POST", `/${a.ig}/media`, {
-      media_type: "REELS", upload_type: "resumable", caption: tvMatn(v, "ig", ""), share_to_feed: "false", access_token: a.tok,
+      media_type: "REELS", upload_type: "resumable", caption: tvMatn(v, "ig", ""), share_to_feed: "false", ...thumb, access_token: a.tok,
     });
     return { kod: String(c.id), manzil: `https://rupload.facebook.com/ig-api-upload/v25.0/${c.id}`, tok: a.tok };
   }
@@ -2096,7 +2097,7 @@ async function tvSorov(req: Request, url: URL): Promise<Response> {
       return Response.json({ v: await tvIsh(l) });
     }
     if (p.has("tvyt")) return Response.json({ tok: await tvYtKalit() });
-    if (p.has("tvpost")) return Response.json(await tvPost(id, net, Number(b.davom) || 0, Number(b.eni) || 9, Number(b.boyi) || 16, String(b.havola || "")));
+    if (p.has("tvpost")) return Response.json(await tvPost(id, net, Number(b.davom) || 0, Number(b.eni) || 9, Number(b.boyi) || 16, String(b.havola || ""), Number(b.muqova) || 0));
     if (p.has("tvholat")) return Response.json(await tvHolat(id, String(b.kod || "")));
     if (p.has("tvbelgi") && TV_NETS[net]) await tvBelgi(id, net, b.boshlandi ? { boshlandi: true } : { xato: String(b.xato || "xato").slice(0, 300) });
     if (p.has("tvyuklandi") && TV_NETS[net]) await tvYuklandi(id, net, b);

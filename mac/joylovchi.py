@@ -405,6 +405,12 @@ def yt_kalit():
 def joyla(v, net, fayl, olcham):
     asos = {"id": v["id"], "net": net}
     tok = yt_kalit() if net == "yt" else ""
+    if net == "ig":
+        try:
+            asos["muqova"] = tayyor.muqova(fayl)
+            log(f"  muqova: {asos['muqova'] // 1000}-soniya")
+        except Exception as ex:  # muqovasiz ham chiqaveradi
+            log(f"  muqova tanlanmadi: {type(ex).__name__}")
     c = tekshir(bot("tvpost", {**asos, "davom": round(olcham[0], 1), "eni": olcham[1], "boyi": olcham[2]}))
     if net in ("ig", "frl"):
         if c.get("havola"):  # probniy Reels

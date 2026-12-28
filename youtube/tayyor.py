@@ -77,6 +77,33 @@ def tayyorla(src, out, variant=0):
     return davom, w, h
 
 
+def muqova(video):
+    """Muqova uchun eng chiroyli kadr vaqti (millisoniya): rangdor, yorug', tiniq, pastida basseyn suvi bor kadr."""
+    w, h = 54, 96
+    r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", video, "-an", "-vf",
+                        f"fps=1,scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                       capture_output=True)
+    n = w * h * 3
+    kadrlar = [r.stdout[i:i + n] for i in range(0, len(r.stdout) - n + 1, n)]
+    # Oxirgi kadr ko'pincha qorayib ketadi; kadr i soniyaning o'rtasidan emas, boshidan olinadi
+    ballar = [kadr_bali(k, w, h) for k in kadrlar[:-1] or kadrlar]
+    return ballar.index(max(ballar)) * 1000 if ballar else 0
+
+
+def kadr_bali(k, w, h):
+    R, G, B = k[0::3], k[1::3], k[2::3]
+    n = w * h
+    yor = [(a + b + c) / 3 for a, b, c in zip(R, G, B)]
+    orta = sum(yor) / n
+    rang = sum(max(a, b, c) - min(a, b, c) for a, b, c in zip(R, G, B)) / n
+    tiniq = sum(abs(yor[i] - yor[i - 1]) for i in range(1, n) if i % w) / n
+    suv = [b > a + 30 and g > a + 10 and b > 70 for a, g, b in zip(R, G, B)]
+    past, tepa = sum(suv[n // 2:]) / (n / 2), sum(suv[:n // 2]) / (n / 2)
+    qora = sum(y < 18 for y in yor) / n
+    ball = min(rang, 90) / 90 + min(tiniq, 14) / 14 + 2.5 * min(past, 0.5) * (1 if tepa < 0.6 else 0.3)
+    return ball * (1 if 60 < orta < 200 else 0.6) * (1 - 0.7 * min(qora, 0.6))
+
+
 def namuna(src, out, davom):
     """Telegram uchun yengil nusxa (17 MB gacha)."""
     kbit = min(2500, int(17 * 8192 / davom) - 100)
