@@ -1458,9 +1458,11 @@ const tvKunVaqti = (jad: string, kun: number) => TV_VAQT[jad][haftaKuni(kun)].sp
 const TV_NETS: Record<string, string> = { ig: "📸 Instagram", frl: "📘 Facebook Reels", yt: "▶️ YouTube", tt: "🎵 TikTok (qoralama)" };
 const TV_ALIAS: Record<string, string> = { ostorv: "ostrov", carleone: "corleone", partofino: "portofino", cassagrande: "casagrande", liverpol: "liverpool", vocco: "voco", dabi: "dhabi", hils: "hills" };
 
+// Fayl boshidagi navbat raqami: "012. CLIMBER 2.MP4" -> 12. Nuqta (yoki " - ") shart: "001 DACHA" va "100 KISHILIK" da raqam nomning o'zi.
+const tvRaqam = (fayl: string): number | null => { const m = fayl.match(/^\s*(\d{1,4})(?:\.\s*|\s+-\s+)(?=\S)/); return m ? Number(m[1]) : null; };
 // Fayl nomi -> dacha nomi: "CLIMBER_2.MP4" -> "Climber", "Villa 777" o'zicha. null — nomdan dacha nomi chiqmaydi.
 function tvNom(fayl: string): string | null {
-  let s = fayl.normalize("NFC").replace(/\.[a-z0-9]{2,4}$/i, "").replace(/_/g, " ").replace(/\s+/g, " ").trim();
+  let s = fayl.normalize("NFC").replace(/\.[a-z0-9]{2,4}$/i, "").replace(/^\s*\d{1,4}(?:\.\s*|\s+-\s+)(?=\S)/, "").replace(/_/g, " ").replace(/\s+/g, " ").trim();
   if (/^(img|mov|dsc|vid|video|dji|mvi|gx|gopro|screen|untitled)[\s-]*\d*$/i.test(s)) return null;
   for (let old = ""; old !== s;) {
     old = s;
@@ -1562,7 +1564,7 @@ async function tvBoshSlot(now: number): Promise<{ hisob: string; vaqt: number } 
   return l.sort((a, b) => a.vaqt - b.vaqt)[0] || null;
 }
 // Video tanlash: hali hech qayerga chiqmagani, bo'lmasa boshqa akkauntga kamida 7 kun oldin chiqqani.
-// Oxirgi 5 ta chiqqan dachadan boshqasi (bitta dachaning videolari ketma-ket chiqmasin).
+// Fayl nomi raqamlangan bo'lsa ("012. ...") — shu tartibda; bo'lmasa oxirgi 5 ta chiqqan dachadan boshqasi (bitta dacha ketma-ket chiqmasin).
 // Admin paneldagi "🎬 Video" bo'limi ham xuddi shu tartib bilan oldindan hisoblaydi (videoKorish).
 type TvFayl = { fayl: string; izi: string };
 async function tvHammasi(): Promise<any[]> {
@@ -1589,7 +1591,9 @@ function tvMos(fayllar: TvFayl[], izlar: Map<string, any[]>, hisob: string, vaqt
     const nomi = tvNom(f.fayl);
     if (nomi) mos.push({ ...f, nomi, variant: boshqa ? 1 : 0 });
   }
-  return mos.sort((a, b) => a.variant - b.variant || (a.izi < b.izi ? -1 : 1)); // tartib aralash, lekin har safar bir xil
+  const n = new Map(mos.map((x) => [x.izi, tvRaqam(x.fayl) ?? 1e9]));
+  // Avval egasi raqamlagan tartib, raqamsizlari keyin: aralash, lekin har safar bir xil
+  return mos.sort((a, b) => a.variant - b.variant || n.get(a.izi)! - n.get(b.izi)! || (a.izi < b.izi ? -1 : 1));
 }
 // Admin tanlagan videolar: {"dacha.lux|<vaqt ms>": izi}
 const tvQolda = async (): Promise<Record<string, string>> => JSON.parse(await getSet("tv_reja") || "{}");
@@ -1598,6 +1602,8 @@ function tvNavbatdagi(fayllar: TvFayl[], rows: any[], izlar: Map<string, any[]>,
   const q = mos.find((x) => x.izi === qolda[hisob + "|" + vaqt]);
   if (q) return { ...q, qolda: true };
   const band = new Set(Object.entries(qolda).filter(([k]) => Number(k.split("|")[1]) > vaqt).map(([, izi]) => izi)); // keyinroqqa tanlab qo'yilgan
+  const birinchi = mos.find((x) => !band.has(x.izi));
+  if (birinchi && tvRaqam(birinchi.fayl) != null) return birinchi; // raqamlangan: aynan shu tartibda
   const past = rows.filter((x) => x.vaqt).sort((a, b) => Date.parse(b.vaqt) - Date.parse(a.vaqt)).slice(0, 5).map((x) => low(String(x.nomi || "")));
   for (let n = past.length; n >= 0; n--) {
     const v = mos.find((x) => !band.has(x.izi) && !past.slice(0, n).includes(low(x.nomi)));
