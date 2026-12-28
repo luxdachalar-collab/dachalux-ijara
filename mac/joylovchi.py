@@ -156,6 +156,7 @@ def javob(st, b, tok, nima):
         d = {}
     if st not in (200, 201):
         e = d.get("debug_info") or d.get("error") or {}
+        log(f"  javob {st}: " + (b or b"").decode("utf-8", "replace").replace(tok, "***")[:600])
         raise RuntimeError(f"{nima}: HTTP {st} " + str(e.get("message", "") if isinstance(e, dict) else e).replace(tok, "***")[:200])
     return d
 
@@ -403,7 +404,32 @@ def yt_kalit():
     raise RuntimeError("YouTube kaliti kelmadi")
 
 
-def joyla(v, net, fayl, olcham):
+def oddiy(asos, fayl, olcham, asl):
+    """Oddiy Reels to'g'ridan-to'g'ri yuklanadi (egasi: Cloudflare faqat probniyga). 2026-12-28: yozuvli muqova (cover_url) bilan
+    Instagram 400 qaytardi, 720x1280 videolar kadr muqovasi (thumb_offset) bilan o'tdi, 1080x1920 lisi 5 marta o'tmadi.
+    Shuning uchun: to'liq sifatli nusxa, keyin asl video, oxiri 720p nusxa."""
+    for nom in "nusxa", "asl", "720p":
+        if nom == "asl":
+            nus, nus_olcham = fayl, olcham
+            fayl, olcham = asl()
+            if fayl == nus:
+                continue
+        elif nom == "720p":
+            fayl = nus + ".720.mp4"
+            olcham = (nus_olcham[0], *tayyor.kichik(nus, fayl))
+        c = tekshir(bot("tvpost", {"id": asos["id"], "net": "ig", "davom": round(olcham[0], 1), "eni": olcham[1], "boyi": olcham[2],
+                                   "muqova": asos.get("muqova", 0)}))
+        try:
+            kod = meta(c, fayl)
+            log(f"  ig: {nom} qabul qilindi, {olcham[1]}x{olcham[2]}, {os.path.getsize(fayl) >> 20} MB")
+            return kod
+        except (RuntimeError, OSError, http.client.HTTPException) as ex:
+            log(f"  ig ({nom}, {olcham[1]}x{olcham[2]}, {os.path.getsize(fayl) >> 20} MB): {type(ex).__name__} {ex}")
+            xato = ex
+    raise xato
+
+
+def joyla(v, net, fayl, olcham, asl):
     asos = {"id": v["id"], "net": net}
     tok = yt_kalit() if net == "yt" else ""
     if net == "ig":
@@ -422,6 +448,9 @@ def joyla(v, net, fayl, olcham):
     if net in ("ig", "frl"):
         if c.get("havola"):  # probniy Reels
             tekshir(bot("tvyuklandi", {**asos, "kod": probniy(asos, fayl)}))
+            return
+        if net == "ig":
+            tekshir(bot("tvyuklandi", {**asos, "kod": oddiy(asos, fayl, olcham, asl)}))
             return
         uzun = "maydon" in c
         if uzun:  # javobi yo'qolsa ikkinchi marta yuklanmasin
@@ -469,7 +498,7 @@ def ish(v, src):
                 return
             for net in v["kerak"]:
                 try:
-                    joyla(v, net, *nusxa(variant if net == "ig" else 0))  # o'zgartirilgan nusxa faqat Instagram'ga
+                    joyla(v, net, *nusxa(variant if net == "ig" else 0), lambda: nusxa(0))  # o'zgartirilgan nusxa faqat Instagram'ga
                     log(f"  {net}: yuklandi")
                 except Noaniq as ex:
                     log(f"  {net}: {ex}")  # botda "boshlandi" belgisi qoladi

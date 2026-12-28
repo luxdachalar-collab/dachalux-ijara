@@ -77,6 +77,16 @@ def tayyorla(src, out, variant=0):
     return davom, w, h
 
 
+def kichik(src, out):
+    """Instagram to'liq o'lchamdagi videoni olmaganda: qisqa tomoni 720, 30 kadr, 6 Mbit/s gacha. Qaytaradi: eni, bo'yi."""
+    m = malumot(src)
+    k = min(1, 720 / min(m["w"], m["h"]))
+    w, h = round(m["w"] * k / 2) * 2, round(m["h"] * k / 2) * 2
+    ff("-i", src, "-vf", f"fps=30,scale={w}:{h}:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", 18,
+       "-maxrate", "6000k", "-bufsize", "12000k", "-profile:v", "high", "-flags", "+cgop", "-c:a", "copy", "-movflags", "+faststart", out)
+    return w, h
+
+
 def muqova(video):
     """Muqova uchun eng chiroyli kadr vaqti (millisoniya): rangdor, yorug', tiniq, pastida basseyn suvi bor kadr."""
     w, h = 54, 96
