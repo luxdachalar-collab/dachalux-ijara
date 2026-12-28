@@ -12,7 +12,7 @@ if (!SERVICE_KEY) {
 const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const API = "https://api.telegram.org/bot" + TOKEN;
 const MINI_URL = Deno.env.get("MINI_URL") ?? "https://luxdachalar-collab.github.io/dachalux-ijara/";
-const MINI_VER = "43"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
+const MINI_VER = "44"; // Mini App yangilanganda oshiring — Telegram keshini yangilaydi
 const BUCKET = "dacha-rasmlar";
 const TABLE = "dachalar";
 // egasi_tel va izoh bu yerda YO'Q — ular faqat admin uchun
@@ -1159,7 +1159,7 @@ async function jadvalKorish() {
     }
   }
   qatorlar.sort((a, b) => a.ts - b.ts);
-  return { hozir: tashVaqt(now), hafta: haftaKuni(k), jadval: JADVAL_ON, navbat, qatorlar };
+  return { hozir: tashVaqt(now), hafta: haftaKuni(k), jadval: JADVAL_ON, toxtatilgan: await avtoToxta(), navbat, qatorlar };
 }
 // Admin panel: navbatni qo'lda o'zgartirish. amal: "vaqt" (yangi vaqt), "almash" (ikki e'lon joy almashadi), "olib" (shu tarmoqdan olib tashlash)
 const RK_OK = (rk: string) => PAGES.some((x) => x.plat === rk) || rk in JADVAL_PLATS;
@@ -1563,40 +1563,64 @@ async function tvBoshSlot(now: number): Promise<{ hisob: string; vaqt: number } 
 }
 // Video tanlash: hali hech qayerga chiqmagani, bo'lmasa boshqa akkauntga kamida 7 kun oldin chiqqani.
 // Oxirgi 5 ta chiqqan dachadan boshqasi (bitta dachaning videolari ketma-ket chiqmasin).
-async function tvTanla(fayllar: { fayl: string; izi: string }[], hisob: string, vaqt: number): Promise<any | null> {
+// Admin paneldagi "🎬 Video" bo'limi ham xuddi shu tartib bilan oldindan hisoblaydi (videoKorish).
+type TvFayl = { fayl: string; izi: string };
+async function tvHammasi(): Promise<any[]> {
   const rows: any[] = [];
   for (let i = 0; ; i += 1000) {
-    const { data } = await db.from(TV).select("id,nomi,izi,hisob,holat,vaqt").order("id").range(i, i + 999);
+    const { data } = await db.from(TV).select("*").order("id").range(i, i + 999);
     rows.push(...(data || []));
-    if ((data || []).length < 1000) break;
+    if ((data || []).length < 1000) return rows;
   }
-  const past = rows.filter((x) => x.vaqt).sort((a, b) => Date.parse(b.vaqt) - Date.parse(a.vaqt)).slice(0, 5).map((x) => low(String(x.nomi || "")));
+}
+const tvIzlar = (rows: any[]) => {
+  const m = new Map<string, any[]>();
+  for (const x of rows) if (x.holat !== "nomsiz") m.set(x.izi, [...(m.get(x.izi) || []), x]);
+  return m;
+};
+// Shu akkauntga shu vaqtda chiqishi mumkin bo'lgan videolar, navbat tartibida
+function tvMos(fayllar: TvFayl[], izlar: Map<string, any[]>, hisob: string, vaqt: number): any[] {
   const mos: any[] = [];
   for (const f of fayllar) {
-    const r = rows.filter((x) => x.izi === f.izi && x.holat !== "nomsiz");
+    const r = izlar.get(f.izi) || [];
     if (r.some((x) => x.hisob === hisob || x.holat === "otkazildi")) continue;
     const boshqa = r[0];
     if (boshqa && !(boshqa.holat === "tugadi" && boshqa.vaqt && vaqt - Date.parse(boshqa.vaqt) >= TV_ORALIQ * 86400000)) continue;
     const nomi = tvNom(f.fayl);
-    if (!nomi) {
-      if (!rows.some((x) => x.izi === f.izi)) {
-        await db.from(TV).insert({ fayl: f.fayl, izi: f.izi, holat: "nomsiz" });
-        await notifyAdmins(`✏️ <b>${esc(f.fayl)}</b>: fayl nomidan dacha nomini tushunmadim. Papkada nomini o'zgartiring, masalan <b>Climber 2.mp4</b>, keyin o'zi olinadi.`).catch(() => {});
-      }
-      continue;
-    }
-    mos.push({ ...f, nomi, variant: boshqa ? 1 : 0 });
+    if (nomi) mos.push({ ...f, nomi, variant: boshqa ? 1 : 0 });
   }
-  mos.sort((a, b) => a.variant - b.variant || (a.izi < b.izi ? -1 : 1)); // tartib aralash, lekin har safar bir xil
+  return mos.sort((a, b) => a.variant - b.variant || (a.izi < b.izi ? -1 : 1)); // tartib aralash, lekin har safar bir xil
+}
+// Admin tanlagan videolar: {"dacha.lux|<vaqt ms>": izi}
+const tvQolda = async (): Promise<Record<string, string>> => JSON.parse(await getSet("tv_reja") || "{}");
+function tvNavbatdagi(fayllar: TvFayl[], rows: any[], izlar: Map<string, any[]>, qolda: Record<string, string>, hisob: string, vaqt: number): any | null {
+  const mos = tvMos(fayllar, izlar, hisob, vaqt);
+  const q = mos.find((x) => x.izi === qolda[hisob + "|" + vaqt]);
+  if (q) return { ...q, qolda: true };
+  const band = new Set(Object.entries(qolda).filter(([k]) => Number(k.split("|")[1]) > vaqt).map(([, izi]) => izi)); // keyinroqqa tanlab qo'yilgan
+  const past = rows.filter((x) => x.vaqt).sort((a, b) => Date.parse(b.vaqt) - Date.parse(a.vaqt)).slice(0, 5).map((x) => low(String(x.nomi || "")));
   for (let n = past.length; n >= 0; n--) {
-    const v = mos.find((x) => !past.slice(0, n).includes(low(x.nomi)));
+    const v = mos.find((x) => !band.has(x.izi) && !past.slice(0, n).includes(low(x.nomi)));
     if (v) return v;
   }
   return null;
 }
+async function tvTanla(fayllar: TvFayl[], hisob: string, vaqt: number): Promise<any | null> {
+  const rows = await tvHammasi();
+  for (const f of fayllar) {
+    if (tvNom(f.fayl) || rows.some((x) => x.izi === f.izi)) continue;
+    await db.from(TV).insert({ fayl: f.fayl, izi: f.izi, holat: "nomsiz" });
+    await notifyAdmins(`✏️ <b>${esc(f.fayl)}</b>: fayl nomidan dacha nomini tushunmadim. Papkada nomini o'zgartiring, masalan <b>Climber 2.mp4</b>, keyin o'zi olinadi.`).catch(() => {});
+  }
+  const v = tvNavbatdagi(fayllar, rows, tvIzlar(rows), await tvQolda(), hisob, vaqt);
+  if (v) delete v.qolda;
+  return v;
+}
 async function tvIsh(fayllar: { fayl: string; izi: string }[]): Promise<any | null> {
   const now = Date.now(), yoq = (await getSet("tv_yoqilgan")) === "1";
   await setSet("tv_mac_korindi", String(now));
+  const papka = JSON.stringify(fayllar); // admin panel rejani shu ro'yxatdan hisoblaydi
+  if (fayllar.length && papka !== await getSet("tv_papka")) await setSet("tv_papka", papka);
   // Mac o'chib qolgan bo'lsa: 2 soatdan keyin shu ish qaytadan beriladi
   const { data: osilgan } = await db.from(TV).select("id").eq("holat", "ishlanmoqda").lt("olingan", iso(now - 2 * 3600000));
   for (const x of osilgan || []) await tvTugat(x.id, "Mac ishni oxiriga yetkazmadi");
@@ -1651,6 +1675,106 @@ async function tvQator(fayllar: { fayl: string; izi: string }[], hisob: string, 
   const { data, error } = await db.from(TV).insert({ ...t, hisob, tur: await tvTur(hisob), vaqt, holat: "qayta" }).select("*").single();
   if (error) throw new Error(error.message);
   return data;
+}
+
+// ----- Admin panel: "🎬 Video" bo'limi (qaysi video qaysi akkauntga qachon chiqadi) -----
+const TV_KUN = 7; // shuncha kun oldinga ko'rsatiladi
+const tvPapka = async (): Promise<TvFayl[]> => JSON.parse(await getSet("tv_papka") || "[]");
+async function videoKorish() {
+  const now = Date.now(), k = tashKun(now);
+  const yoqilgan = (await getSet("tv_yoqilgan")) === "1", tt = !!(await getSet("tiktok"));
+  const fayllar = await tvPapka(), rows = await tvHammasi(), qolda = await tvQolda(), izlar = tvIzlar(rows);
+  const korindi = Number(await getSet("tv_mac_korindi") || 0);
+  const qator = (ts: number, x: any) => ({ ts, vaqt: tashVaqt(ts).slice(11), sana: tashVaqt(ts).slice(0, 10), kun: tashKun(ts) - k, ...x });
+  const video = (v: any) => ({ hisob: v.hisob, tur: v.tur, izi: v.izi, fayl: v.fayl, nom: tvToliq(v.nomi) });
+  const qatorlar: any[] = [];
+  // 1) Haqiqiy qatorlar: chiqqan (oxirgi 7 kun), yuklangan, yuklanayotgan
+  for (const v of rows) {
+    if (!["tugadi", "tayyor", "qayta", "ishlanmoqda"].includes(v.holat) || !v.nomi) continue;
+    const ts = Date.parse(v.vaqt || (v.holat === "ishlanmoqda" ? v.olingan : ""));
+    if (!(ts >= now - TV_KUN * 86400000)) continue;
+    const j = v.joylangan || {}, ig = j.ig || {};
+    const holat = ig.ok ? "chiqdi" : v.holat === "ishlanmoqda" ? "yuklanyapti" : ig.kod ? "yuklangan" : ig.boshlandi ? "noaniq" : "xato";
+    qatorlar.push(qator(ts, {
+      ...video(v), holat,
+      tarmoq: Object.keys(TV_NETS).filter((n) => j[n]).map((n) => ({
+        n, holat: j[n].ok ? "ok" : j[n].kod ? "kutyapti" : j[n].boshlandi ? "noaniq" : "xato", url: j[n].url || "", xato: j[n].xato || "",
+        vaqt: j[n].vaqt ? tashVaqt(j[n].vaqt) : "",
+      })),
+    }));
+  }
+  // 2) Reja: bo'sh vaqtlarga videolar tvIsh bilan bir xil tartibda taqsimlanadi
+  const boshi = yoqilgan ? Math.max(now - SLOT_KECH_GH, Number(await getSet("tv_boshlandi") || 0)) : now;
+  const band = new Set(rows.filter((x) => x.vaqt).map((x) => x.hisob + Date.parse(x.vaqt)));
+  const slotlar = TV_HISOB.flatMap((hisob) => Array.from({ length: TV_KUN + 2 }, (_, i) => tvKunVaqti(hisob, k - 1 + i)).flat().map((ts) => ({ hisob, ts })))
+    .filter((x) => x.ts > boshi && x.ts <= now + TV_KUN * 86400000 && !band.has(x.hisob + x.ts)).sort((a, b) => a.ts - b.ts);
+  const bor = new Set(fayllar.map((f) => f.izi));
+  const kutgan = rows.filter((x) => x.holat === "qayta" && !x.vaqt && bor.has(x.izi));
+  let tur = [...rows].reverse().find((x) => x.hisob === "dacha_lux" && x.tur)?.tur;
+  const oxirgi: Record<string, number> = { yt: Number(await getSet("tv_oxirgi_yt") || 0), tt: Number(await getSet("tv_oxirgi_tt") || 0) };
+  const sim = [...rows];
+  const bosh: string[] = [];
+  for (const { hisob, ts } of slotlar) {
+    const i = kutgan.findIndex((x) => x.hisob === hisob);
+    const v = i >= 0 ? kutgan.splice(i, 1)[0] : tvNavbatdagi(fayllar, sim, izlar, qolda, hisob, ts);
+    if (!v) { if (!bosh.includes(hisob)) bosh.push(hisob); continue; }
+    if (i < 0) v.tur = hisob === "dacha_lux" ? (tur = tur === "probniy" ? "oddiy" : "probniy") : "probniy";
+    const x = { ...v, hisob, holat: "tugadi", vaqt: iso(ts) };
+    sim.push(x);
+    izlar.set(v.izi, [...(izlar.get(v.izi) || []).filter((y) => y.id !== v.id || !v.id), x]);
+    const tarmoq: any[] = [{ n: "ig", holat: "reja" }];
+    if (hisob === "dacha_lux") {
+      tarmoq.push({ n: "frl", holat: "reja" });
+      // YouTube va TikTok'ning o'z soatlari bor (tvKeyingiVaqt): video chiqishidan 23 soat oldin yuklanadi deb hisoblanadi
+      for (const n of tt ? ["yt", "tt"] : ["yt"]) {
+        if (v.joylangan?.[n]) continue;
+        const yuk = Math.max(now, ts - TV_OLDIN), kk = tashKun(yuk);
+        const t = Array.from({ length: 15 }, (_, d) => tvKunVaqti(n, kk + d)).flat().find((y) => y > yuk + 30 * 60000 && y > oxirgi[n]);
+        if (t) { oxirgi[n] = t; tarmoq.push({ n, holat: "reja", vaqt: tashVaqt(t) }); }
+      }
+    }
+    qatorlar.push(qator(ts, { ...video(x), holat: "reja", tahrir: i < 0 && ts > now, qolda: !!v.qolda, tarmoq }));
+  }
+  const nomli = fayllar.filter((f) => tvNom(f.fayl)), asl = tvIzlar(rows);
+  return {
+    hozir: tashVaqt(now), hafta: haftaKuni(k), yoqilgan, mac: korindi ? tashVaqt(korindi) : "", papka: fayllar.length, bosh,
+    qoldi: TV_HISOB.map((hisob) => ({ hisob, soni: nomli.filter((f) => !(asl.get(f.izi) || []).some((x) => x.hisob === hisob || x.holat === "otkazildi")).length })),
+    nomsiz: fayllar.filter((f) => !tvNom(f.fayl)).map((f) => f.fayl),
+    otkazilgan: rows.filter((x) => x.holat === "otkazildi").map((x) => ({ id: x.id, nom: x.nomi ? tvToliq(x.nomi) : x.fayl, fayl: x.fayl })),
+    qatorlar: qatorlar.sort((a, b) => a.ts - b.ts),
+  };
+}
+const tvSlotmi = (hisob: string, ts: number) => TV_HISOB.includes(hisob) && ts > Date.now() && tvKunVaqti(hisob, tashKun(ts)).includes(ts);
+// "Boshqa video tanlash" ro'yxati
+async function videoRoyxat(hisob: string, ts: number) {
+  if (!tvSlotmi(hisob, ts)) return [];
+  return tvMos(await tvPapka(), tvIzlar(await tvHammasi()), hisob, ts).map((x) => ({ izi: x.izi, nom: tvToliq(x.nomi), fayl: x.fayl }))
+    .sort((a, b) => a.fayl.localeCompare(b.fayl, "en", { numeric: true }));
+}
+// amal: "tanla" (shu vaqtga boshqa video), "olib" (video hech qachon chiqmaydi), "qaytar" (yana navbatga)
+async function videoOzgar(b: any): Promise<string | null> {
+  const hisob = String(b.hisob || ""), ts = Number(b.ts), izi = String(b.izi || "");
+  if (b.amal === "qaytar") {
+    const { data: v } = await db.from(TV).select("*").eq("id", Number(b.id)).eq("holat", "otkazildi").maybeSingle();
+    if (!v) return "Video topilmadi";
+    // Biror tarmoqqa chiqib bo'lgan bo'lsa, belgilar saqlanadi: ikkinchi marta chiqmasin
+    if (Object.keys(v.joylangan || {}).length) await db.from(TV).update({ holat: "qayta", vaqt: null }).eq("id", v.id);
+    else await db.from(TV).delete().eq("id", v.id);
+    return null;
+  }
+  if (!tvSlotmi(hisob, ts)) return "Bu vaqt o'tib ketgan, ro'yxatni yangilang";
+  const { data: yuk } = await db.from(TV).select("id").eq("hisob", hisob).eq("vaqt", iso(ts)).limit(1);
+  if (yuk?.length) return "Bu video allaqachon yuklangan, endi o'zgartirib bo'lmaydi";
+  const rows = await tvHammasi(), v = tvMos(await tvPapka(), tvIzlar(rows), hisob, ts).find((x) => x.izi === izi);
+  if (!v) return "Bu video bu vaqtga to'g'ri kelmaydi";
+  const q = Object.fromEntries(Object.entries(await tvQolda()).filter(([key, x]) => x !== izi && Number(key.split("|")[1]) > Date.now()));
+  if (b.amal === "tanla") q[hisob + "|" + ts] = izi;
+  else if (b.amal === "olib") {
+    const { error } = await db.from(TV).insert({ fayl: v.fayl, izi, nomi: v.nomi, hisob, holat: "otkazildi" });
+    if (error) return error.message;
+  } else return "Noto'g'ri so'rov";
+  await setSet("tv_reja", JSON.stringify(q));
+  return null;
 }
 
 // ----- Yuklash: Mac faylni tarmoqqa o'zi yuboradi (javobdagi manzil va kalit bilan), bulutda hech narsa turmaydi -----
@@ -2324,6 +2448,14 @@ async function api(req: Request, name: string) {
     const xato = await jadvalOzgar(body);
     if (xato) return json({ error: xato }, 400);
     return json(await jadvalKorish());
+  }
+
+  if (name === "video") return json(await videoKorish());
+  if (name === "video_royxat") return json({ items: await videoRoyxat(String(body.hisob), Number(body.ts)) });
+  if (name === "video_ozgar") {
+    const xato = await videoOzgar(body);
+    if (xato) return json({ error: xato }, 400);
+    return json(await videoKorish());
   }
 
   if (name === "status") {
