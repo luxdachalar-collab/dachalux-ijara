@@ -1489,35 +1489,8 @@ function tvNom(fayl: string): string | null {
 // To'liq nomi: "Dacha Climber", lekin "001 Dacha", "50 Sotx Dacha", "Oilaviy Dacha"
 const tvToliq = (nomi: string) => /^(\d|(oilaviy|family)$)/i.test(nomi) ? `${nomi} Dacha` : `Dacha ${nomi}`;
 
-// Havola: dachalux.uz Mini App'ga ulangan bo'lsa — o'sha, hali ishlamasa — bot manzili
-async function tvHavola(): Promise<string> {
-  try {
-    const r = await fetch("https://dachalux.uz/", { redirect: "manual", signal: AbortSignal.timeout(5000) });
-    await r.body?.cancel();
-    if (r.status >= 300 && r.status < 400 && (r.headers.get("location") || "").includes("t.me/" + BOT_USERNAME)) return "https://dachalux.uz";
-  } catch (_) { /* domen hali ishlamaydi */ }
-  return "https://t.me/" + BOT_USERNAME;
-}
-function tvMatn(v: any, net: string, havola: string): string {
-  const n = Number(v.id) || 0;
-  const tur = (a: string[]) => a[n % a.length];
-  const nom = String(v.nomi);
-  return [
-    `${tur(["🏡", "🌿", "✨", "🏔", "🌴"])} ${tvToliq(nom)}, kunlik ijaraga`,
-    `📞 ${TV_TELEFON}`,
-    `🔎 Batafsil: ${net === "ig" ? "@" + BOT_USERNAME : havola}`,
-    "",
-    tur([
-      "👇 Dachaga birga boradigan do'stingizga yuboring", "👇 Kim bilan borardingiz? Do'stingizni belgilang",
-      "💬 Nechi kishi borasiz? Do'stlaringizga yuboring", "📌 Saqlab qo'ying, dam olish kunlariga kerak bo'ladi",
-      "👇 Oilangizga yuboring, birga dam oling", "💬 Shu dachada dam olishni xohlaysizmi? Do'stingizga ham ko'rsating",
-      "📌 Saqlab qo'ying va do'stlaringiz bilan maslahatlashing",
-    ]),
-    tur(["Дача в аренду посуточно", "Аренда дачи на выходные", "Снять дачу на сутки"]),
-    "",
-    tur(["#dacha #dachalux #dachaijarasi", "#dachalux #dacha #damolish", "#dachaijarasi #dacha #dachalux #hordiq", "#dacha #ijara #dachalux"]),
-  ].join("\n");
-}
+// Egasi (2026-12-28): opisaniyada faqat nomi, telefon va domen, boshqa hech narsa yo'q. Hamma tarmoqda bir xil
+const tvMatn = (v: any): string => [`🏡 ${tvToliq(String(v.nomi))}`, `📞 ${TV_TELEFON}`, "🌐 www.dachalux.uz"].join("\n");
 
 const tvQayerga = (v: any) => `${v.hisob} (${v.tur === "oddiy" ? "oddiy" : "probniy"} Reels)${v.hisob === "dacha_lux" ? " + Facebook, YouTube, TikTok" : ""}`;
 async function tvKerak(v: any): Promise<string[]> {
@@ -1674,7 +1647,7 @@ async function tvIsh(fayllar: { fayl: string; izi: string }[]): Promise<any | nu
   return {
     id: v.id, fayl: v.fayl, izi: v.izi, rejim, variant: v.variant, nom: tvToliq(v.nomi),
     kerak: rejim === "namuna" ? [] : await tvKerak(v),
-    title: `${tvToliq(v.nomi)} — dacha ijarasi #shorts`.replace(/[<>]/g, "").slice(0, 100), matn: tvMatn(v, "yt", await tvHavola()),
+    title: `${tvToliq(v.nomi)} — dacha ijarasi #shorts`.replace(/[<>]/g, "").slice(0, 100), matn: tvMatn(v),
   };
 }
 async function tvQator(fayllar: { fayl: string; izi: string }[], hisob: string, now: number, vaqt: string | null): Promise<any | null> {
@@ -1803,12 +1776,12 @@ async function tvPost(id: number, net: string, davom = 0, eni = 9, boyi = 16, ha
       if (!havola) return { havola: true };
       if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/[\w-]{43}\.mp4$/.test(havola)) throw new Error("havola noto'g'ri");
       const c = await graph("POST", `/${a.ig}/media`, {
-        media_type: "REELS", video_url: havola, caption: tvMatn(v, "ig", ""), trial_params: { graduation_strategy: "MANUAL" }, ...thumb, access_token: a.tok,
+        media_type: "REELS", video_url: havola, caption: tvMatn(v), trial_params: { graduation_strategy: "MANUAL" }, ...thumb, access_token: a.tok,
       });
       return { kod: String(c.id) };
     }
     const c = await graph("POST", `/${a.ig}/media`, {
-      media_type: "REELS", upload_type: "resumable", caption: tvMatn(v, "ig", ""), share_to_feed: "false", ...thumb, access_token: a.tok,
+      media_type: "REELS", upload_type: "resumable", caption: tvMatn(v), share_to_feed: "false", ...thumb, access_token: a.tok,
     });
     return { kod: String(c.id), manzil: `https://rupload.facebook.com/ig-api-upload/v25.0/${c.id}`, tok: a.tok };
   }
@@ -1820,7 +1793,7 @@ async function tvPost(id: number, net: string, davom = 0, eni = 9, boyi = 16, ha
       const r = tvReja(v);
       return {
         manzil: `https://graph-video.facebook.com/v25.0/${a.page}/videos`, tok: a.tok,
-        maydon: { description: tvMatn(v, "frl", await tvHavola()), ...(r ? { published: "false", scheduled_publish_time: String(r) } : {}) },
+        maydon: { description: tvMatn(v), ...(r ? { published: "false", scheduled_publish_time: String(r) } : {}) },
       };
     }
     const st = await graph("POST", `/${a.page}/video_reels`, { upload_phase: "start", access_token: a.tok });
@@ -1857,7 +1830,7 @@ async function tvYuklandi(id: number, net: string, b: any) {
       await tvBelgi(id, "frl", { boshlandi: true });
       try {
         await graph("POST", `/${a.page}/video_reels`, {
-          upload_phase: "finish", video_id: kod, description: tvMatn(v, "frl", await tvHavola()), access_token: a.tok,
+          upload_phase: "finish", video_id: kod, description: tvMatn(v), access_token: a.tok,
           ...(r ? { video_state: "SCHEDULED", scheduled_publish_time: r } : { video_state: "PUBLISHED" }),
         });
       } catch (e) { await tvBelgi(id, "frl", { xato: String((e as Error).message).slice(0, 300) }); throw e; }
@@ -1868,7 +1841,7 @@ async function tvYuklandi(id: number, net: string, b: any) {
   if (vaqt) await setSet("tv_oxirgi_" + net, String(vaqt));
   if (vaqt && net === "tt") {
     const l = JSON.parse(await getSet("tv_tt_eslat") || "[]");
-    await setSet("tv_tt_eslat", JSON.stringify([...l, { vaqt, nom: tvToliq(v.nomi), matn: tvMatn(v, "tt", await tvHavola()) }]));
+    await setSet("tv_tt_eslat", JSON.stringify([...l, { vaqt, nom: tvToliq(v.nomi), matn: tvMatn(v) }]));
   }
   return tvBelgi(id, net, { ok: true, url: String(b.url || ""), vaqt });
 }
@@ -1969,7 +1942,7 @@ async function tvChiqar() {
 
 // ----- Namuna: Mac yengil nusxani yuboradi, bot uni to'g'ri Telegram'ga uzatadi (saqlanmaydi) -----
 async function tvNamuna(id: number, video: Blob) {
-  const v = await tvOl(id), matn = tvMatn(v, "frl", await tvHavola());
+  const v = await tvOl(id), matn = tvMatn(v);
   await db.from(TV).update({ holat: "namuna" }).eq("id", id);
   for (const adm of ADMIN_IDS) {
     const f = new FormData();

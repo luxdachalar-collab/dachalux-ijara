@@ -77,10 +77,14 @@ def tayyorla(src, out, variant=0):
     return davom, w, h
 
 
-def yengil(src, out):
-    """Instagram katta faylni olmaganda oxirgi chora: o'lchami o'sha, 30 kadr, 5 Mbit/s gacha."""
-    ff("-i", src, "-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", 20, "-maxrate", "5000k", "-bufsize", "10000k",
-       "-profile:v", "high", "-flags", "+cgop", "-c:a", "copy", "-movflags", "+faststart", out)
+def kichik(src, out):
+    """Instagram to'liq o'lchamdagi videoni olmaganda: qisqa tomoni 720, 30 kadr, 6 Mbit/s gacha. Qaytaradi: eni, bo'yi."""
+    m = malumot(src)
+    k = min(1, 720 / min(m["w"], m["h"]))
+    w, h = round(m["w"] * k / 2) * 2, round(m["h"] * k / 2) * 2
+    ff("-i", src, "-vf", f"fps=30,scale={w}:{h}:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", 18,
+       "-maxrate", "6000k", "-bufsize", "12000k", "-profile:v", "high", "-flags", "+cgop", "-c:a", "copy", "-movflags", "+faststart", out)
+    return w, h
 
 
 def muqova(video):
