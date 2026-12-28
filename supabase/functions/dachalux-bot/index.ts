@@ -1489,8 +1489,11 @@ function tvNom(fayl: string): string | null {
 // To'liq nomi: "Dacha Climber", lekin "001 Dacha", "50 Sotx Dacha", "Oilaviy Dacha"
 const tvToliq = (nomi: string) => /^(\d|(oilaviy|family)$)/i.test(nomi) ? `${nomi} Dacha` : `Dacha ${nomi}`;
 
-// Egasi (2026-12-28): opisaniyada faqat nomi, telefon va domen, boshqa hech narsa yo'q. Hamma tarmoqda bir xil
-const tvMatn = (v: any): string => [`🏡 ${tvToliq(String(v.nomi))}`, `📞 ${TV_TELEFON}`, "🌐 www.dachalux.uz"].join("\n");
+// Egasi (2026-12-29): hamma tarmoqda faqat nomi, telefon, domen va heshteglar; chaqiruv gapi va ruscha qator kerak emas
+function tvMatn(v: any): string {
+  const tag = ["#dacha #dachalux #dachaijarasi", "#dachalux #dacha #damolish", "#dachaijarasi #dacha #dachalux #hordiq", "#dacha #ijara #dachalux"];
+  return [`🏡 ${tvToliq(String(v.nomi))}`, `📞 ${TV_TELEFON}`, "🌐 www.dachalux.uz", "", tag[(Number(v.id) || 0) % tag.length]].join("\n");
+}
 
 const tvQayerga = (v: any) => `${v.hisob} (${v.tur === "oddiy" ? "oddiy" : "probniy"} Reels)${v.hisob === "dacha_lux" ? " + Facebook, YouTube" : ""}`;
 // TikTok vaqtincha o'chiq: Mac'ning interneti uning yuklash serveriga ulanmayapti (2026-12-28, 18 urinishdan 0 tasi). Yoqish: tv_tiktok = "1"
