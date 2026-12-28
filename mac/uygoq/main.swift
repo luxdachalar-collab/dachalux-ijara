@@ -338,7 +338,8 @@ final class Dastur: NSObject, NSApplicationDelegate, NSMenuDelegate {
 if CommandLine.arguments.contains("--sinov") { sinov(); exit(0) }
 if CommandLine.arguments.contains("--ornatish-skripti") { print(ornatishSkripti(), terminator: ""); exit(0) }
 if NSRunningApplication.runningApplications(withBundleIdentifier: NOM).contains(where: { $0.processIdentifier != getpid() }) { exit(0) }
+_ = NSApplication.shared // menyu belgisidan oldin tayyor bo'lishi shart
 let dastur = Dastur()
-NSApplication.shared.delegate = dastur
+NSApp.delegate = dastur
 NSApp.setActivationPolicy(.accessory)
 NSApp.run()

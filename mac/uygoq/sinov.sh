@@ -31,4 +31,5 @@ kut 0 5 "dastur yopilganda odatiy holat qaytdi"
 kut 1 20 "qayta ochilganda tanlangan rejim davom etdi"
 kill -9 "$P"; wait "$P" 2>/dev/null || true
 [ "$(flag)" = 1 ] || { echo "XATO: sinov sharti buzildi"; exit 1; }
-kut 0 300 "dastur o'ldirilganda qorovul odatiy holatni qaytardi"
+touch -t 202601010000 "$HOME/Library/Application Support/DachaLux-Uygoq/yurak" # 3 daqiqa kutmaslik uchun
+kut 0 80 "dastur o'ldirilganda qorovul odatiy holatni qaytardi"
