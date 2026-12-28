@@ -63,7 +63,8 @@ def ritm(farq, fps):
         # Harakatdagi kadrlarning 5 foizidan ko'pi yoki biror soniyada yarmidan ko'pi takror bo'lsa, aynan ikkiga bo'linadi:
         # silliq joylari ham bir tekis qoladi
         harakat = {i: farq[i] < 0.35 * min(farq[i - 1], farq[i + 1]) for i in range(1, len(farq) - 1) if min(farq[i - 1], farq[i + 1]) > 0.5}
-        if len(harakat) >= 20 and sum(harakat.values()) > 0.05 * len(harakat):
+        n, yomon = len(harakat), sum(harakat.values())
+        if (n >= 20 and yomon > 0.05 * n) or (n >= 10 and yomon > 0.5 * n):
             return "framestep=2", fps / 2
         for a in range(0, len(farq), 30):
             oyna = [harakat[i] for i in range(a, a + round(fps)) if i in harakat]
