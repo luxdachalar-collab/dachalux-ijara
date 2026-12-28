@@ -260,6 +260,51 @@ def bir_fayl(fayl, yol):
     return http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
 
 
+def tunnel(port, yol):
+    """cloudflared'ni ochadi va havola internetda ishlashini tekshiradi. Qaytaradi: (jarayon, havola)."""
+    p = subprocess.Popen(["cloudflared", "tunnel", "--config", os.devnull, "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
+    manzil, xatolar, ulandi = [], [], threading.Event()
+
+    def oqi_():  # oxirigacha o'qiladi, aks holda cloudflared yozolmay to'xtab qoladi
+        for q in p.stderr:
+            m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", q)
+            if m and not manzil and "api.trycloudflare" not in m[0]:
+                manzil.append(m[0])
+            if "Registered tunnel connection" in q:
+                ulandi.set()
+            if re.search(r"\bERR\b|failed|error", q):
+                xatolar.append(re.sub(r"[a-z0-9-]+\.trycloudflare\.com", "***", q.strip())[-200:])
+        ulandi.set()  # dastur yopilib qoldi: bekorga kutilmasin
+    threading.Thread(target=oqi_, daemon=True).start()
+    try:
+        if not ulandi.wait(90) or not manzil:
+            raise RuntimeError("vaqtinchalik havola ochilmadi " + (xatolar[-1] if xatolar else ""))
+        url, xato = manzil[0] + yol, ""
+        for i in range(12):
+            time.sleep(5 if i else 12)  # nom juda erta so'ralsa, Mac "yo'q" degan javobni eslab qoladi
+            try:
+                st, b = http_(url, headers={"range": "bytes=0-99"}, timeout=20)
+                if st == 206 and len(b) == 100:
+                    return p, url
+                xato = f"HTTP {st}"
+            except (OSError, http.client.HTTPException) as e:
+                xato = type(e).__name__
+        raise RuntimeError(f"vaqtinchalik havola ishlamadi ({xato})")
+    except BaseException:
+        yop(p)
+        raise
+
+
+def yop(p):
+    p.terminate()
+    try:
+        p.wait(10)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+
+
 @contextlib.contextmanager
 def havola(fayl):
     """Faylga vaqtinchalik maxfiy havola (Cloudflare tunnel): video Mac'ning o'zidan o'qiladi, blokdan chiqilganda havola yopiladi."""
@@ -268,41 +313,19 @@ def havola(fayl):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     p = None
     try:
-        p = subprocess.Popen(["cloudflared", "tunnel", "--config", os.devnull, "--no-autoupdate", "--url", f"http://127.0.0.1:{server.server_port}"],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
-        manzil, ulandi = [], threading.Event()
-
-        def oqi_():  # oxirigacha o'qiladi, aks holda cloudflared yozolmay to'xtab qoladi
-            for q in p.stderr:
-                m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", q)
-                if m and not manzil and "api.trycloudflare" not in m[0]:
-                    manzil.append(m[0])
-                if "Registered tunnel connection" in q:
-                    ulandi.set()
-            ulandi.set()  # dastur yopilib qoldi: bekorga kutilmasin
-        threading.Thread(target=oqi_, daemon=True).start()
-        if not ulandi.wait(90) or not manzil:
-            raise RuntimeError("vaqtinchalik havola ochilmadi")
-        url, xato = manzil[0] + yol, ""
-        for i in range(12):  # yangi manzil internetda bir necha soniyada paydo bo'ladi
-            time.sleep(5 if i else 8)
+        for i in range(4):  # bepul havola har doim ham birinchi urinishda ochilavermaydi
             try:
-                st, b = http_(url, headers={"range": "bytes=0-99"}, timeout=20)
-                if st == 206 and len(b) == 100:
-                    break
-                xato = f"HTTP {st}"
-            except (OSError, http.client.HTTPException) as e:
-                xato = type(e).__name__
-        else:
-            raise RuntimeError(f"vaqtinchalik havola ishlamadi ({xato})")
+                p, url = tunnel(server.server_port, yol)
+                break
+            except RuntimeError as e:
+                log(f"  {e}")
+                if i == 3:
+                    raise
+                time.sleep(30 * (i + 1))
         yield url
     finally:
         if p:
-            p.terminate()
-            try:
-                p.wait(10)
-            except subprocess.TimeoutExpired:
-                p.kill()
+            yop(p)
         server.shutdown()
         server.server_close()
 
