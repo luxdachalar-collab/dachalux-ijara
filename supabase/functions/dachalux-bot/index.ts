@@ -1432,8 +1432,8 @@ async function rlHolat(id: number, creation: string, path: string, qoldir = fals
 // Mac dasturi (mac/joylovchi.py) botdan keyingi ishni so'raydi (?tvish), videoni papkadan Instagram, Facebook,
 // YouTube, TikTok'ka o'zi yuklaydi (hech qanday yozuv qo'shilmaydi): video na Supabase'da, na GitHub'da turadi. Yuklash 23 soat oldin bo'lishi mumkin, vaqtida
 // chiqarish: Instagram — bot (?ping, tvChiqar), Facebook va YouTube — o'zlari (reja vaqti bilan), TikTok — qoralama va eslatma.
-// Har qator = bitta video + bitta Instagram (hisob). dacha.lux: faqat probniy (trial) Reels. dacha_lux: navbat bilan
-// probniy va oddiy Reels, shu bilan birga Facebook, YouTube (oddiy) va TikTok (qoralama).
+// Har qator = bitta video + bitta Instagram (hisob). dacha.lux: faqat probniy (trial) Reels. dacha_lux: faqat
+// oddiy Reels, shu bilan birga Facebook, YouTube va TikTok (qoralama).
 // Har akkauntning o'z navbati bor: ikkalasi ham 001 dan boshlab hamma videoni chiqaradi. Instagram takror demasligi uchun
 // dacha_lux'ga asl video, dacha.lux'ga sal o'zgartirilgan nusxasi (variant 1) ketadi.
 // Eski avtopostlar tugmasidan (/avto) mustaqil: o'z tugmasi bor (/video). Dacha nomi faqat fayl nomidan olinadi,
@@ -1520,12 +1520,7 @@ async function tvKerak(v: any): Promise<string[]> {
   // kod — yuklangan, vaqtini kutyapti; boshlandi — javobi kelmagan: ikkalasiga ham qayta yuklanmaydi (ikki marta chiqib ketmasin)
   return nets.filter((k) => !v.joylangan?.[k]?.ok && !v.joylangan?.[k]?.boshlandi && !v.joylangan?.[k]?.kod);
 }
-// dacha.lux doim probniy; dacha_lux'da har gal almashadi: probniy, oddiy, probniy...
-async function tvTur(hisob: string): Promise<string> {
-  if (hisob !== "dacha_lux") return "probniy";
-  const { data } = await db.from(TV).select("tur").eq("hisob", "dacha_lux").not("tur", "is", null).order("id", { ascending: false }).limit(1);
-  return data?.[0]?.tur === "probniy" ? "oddiy" : "probniy";
-}
+const tvTur = (hisob: string): string => hisob === "dacha.lux" ? "probniy" : "oddiy";
 async function tvBelgi(id: number, net: string, q: Record<string, unknown>) {
   const { data } = await db.from(TV).select("joylangan").eq("id", id).maybeSingle();
   if (data) await db.from(TV).update({ joylangan: { ...(data.joylangan || {}), [net]: q } }).eq("id", id);
@@ -1677,7 +1672,7 @@ async function tvQator(fayllar: { fayl: string; izi: string }[], hisob: string, 
   const t = await tvTanla(fayllar, hisob, now);
   if (!t) return null;
   await db.from(TV).delete().eq("izi", t.izi).eq("holat", "nomsiz"); // nomi to'g'rilangan
-  const { data, error } = await db.from(TV).insert({ ...t, hisob, tur: await tvTur(hisob), vaqt, holat: "qayta" }).select("*").single();
+  const { data, error } = await db.from(TV).insert({ ...t, hisob, tur: tvTur(hisob), vaqt, holat: "qayta" }).select("*").single();
   if (error) throw new Error(error.message);
   return data;
 }
@@ -1715,7 +1710,6 @@ async function videoKorish() {
     .filter((x) => x.ts > boshi && x.ts <= now + TV_KUN * 86400000 && !band.has(x.hisob + x.ts)).sort((a, b) => a.ts - b.ts);
   const bor = new Set(fayllar.map((f) => f.izi));
   const kutgan = rows.filter((x) => x.holat === "qayta" && !x.vaqt && bor.has(x.izi));
-  let tur = [...rows].reverse().find((x) => x.hisob === "dacha_lux" && x.tur)?.tur;
   const oxirgi: Record<string, number> = { yt: Number(await getSet("tv_oxirgi_yt") || 0), tt: Number(await getSet("tv_oxirgi_tt") || 0) };
   const sim = [...rows];
   const bosh: string[] = [];
@@ -1723,7 +1717,7 @@ async function videoKorish() {
     const i = kutgan.findIndex((x) => x.hisob === hisob);
     const v = i >= 0 ? kutgan.splice(i, 1)[0] : tvNavbatdagi(fayllar, sim, izlar, qolda, hisob, ts);
     if (!v) { if (!bosh.includes(hisob)) bosh.push(hisob); continue; }
-    if (i < 0) v.tur = hisob === "dacha_lux" ? (tur = tur === "probniy" ? "oddiy" : "probniy") : "probniy";
+    if (i < 0) v.tur = tvTur(hisob);
     const x = { ...v, hisob, holat: "tugadi", vaqt: iso(ts) };
     sim.push(x);
     izlar.set(v.izi, [...(izlar.get(v.izi) || []).filter((y) => y.id !== v.id || !v.id), x]);
@@ -2003,7 +1997,7 @@ async function tvPanel(chat: number, msg?: number) {
       const a = await accInfo(accOfPlat(h));
       if (a?.ig) ob = `, ${(await graph("GET", `/${a.ig}`, { fields: "followers_count", access_token: a.tok })).followers_count} obunachi`;
     } catch (_) { /* ko'rsatish shart emas */ }
-    L.push(`📸 ${h}${ob}\n   ${h === "dacha_lux" ? "probniy va oddiy navbat bilan + Facebook" : "faqat probniy"}\n   🕐 bugun ${soat(h)} · yuklangan, vaqtini kutyapti ${son(["tayyor"], h)} · chiqqan ${son(["tugadi"], h)}`);
+    L.push(`📸 ${h}${ob}\n   ${h === "dacha_lux" ? "oddiy Reels + Facebook" : "faqat probniy"}\n   🕐 bugun ${soat(h)} · yuklangan, vaqtini kutyapti ${son(["tayyor"], h)} · chiqqan ${son(["tugadi"], h)}`);
   }
   const body = {
     chat_id: chat,
