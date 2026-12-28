@@ -1,0 +1,22 @@
+# Mac uchun "Uyg'oq" dasturini yig'adi va haqiqiy macOS'da sinaydi (qopqoqni yopish bu yerda sinalmaydi)
+name: Uygoq
+on:
+  push:
+    paths: ["mac/uygoq/**", ".github/workflows/uygoq.yml"]
+permissions:
+  contents: read
+jobs:
+  yig:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: mac/uygoq/yig.sh "$RUNNER_TEMP"
+      - run: mac/uygoq/sinov.sh "$RUNNER_TEMP/Uygoq.app"
+      - run: ditto -c -k --keepParent "$RUNNER_TEMP/Uygoq.app" "$RUNNER_TEMP/Uygoq.zip"
+      - uses: actions/upload-artifact@v4
+        with: { name: Uygoq, path: "${{ runner.temp }}/Uygoq.zip" }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: ekran, path: "${{ runner.temp }}/ekran.png", if-no-files-found: ignore }
