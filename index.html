@@ -1064,7 +1064,8 @@
   #vSearch .card { margin-bottom: 10px; cursor: pointer; }
 
   /* Admin: Jadval bo'limi */
-  .tabs .pill { padding: 10px 4px; font-size: 12.5px; white-space: nowrap; }
+  .tabs { overflow-x: auto; scrollbar-width: none; }
+  .tabs .pill { flex: 1 0 auto; padding: 10px 8px; font-size: 12.5px; white-space: nowrap; }
   .jsum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
   .js { background: var(--card); border: 1px solid var(--sep); border-radius: 12px; padding: 7px 8px; }
   .js b { display: block; font-size: 17px; color: var(--gold2, var(--link)); }
@@ -1107,6 +1108,11 @@
   .jbtn.del { color: #ff8a8a; } .jbtn.muted { color: var(--hint); text-align: center; }
   .jbtn.gold { background: var(--gold, var(--btn)); color: #080A0C; text-align: center; }
   .jbtn:disabled { opacity: .45; }
+  .vfayl { font-size: 11px; color: var(--hint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .jb.pr { background: #4a3a12; color: #ffd98a; } .jb.od { background: #1d4a2c; color: #9cf0b8; } .jb.er { background: #5a1c1c; color: #ffb0b0; }
+  .jb[data-vb] { cursor: pointer; }
+  .vlist { max-height: 56vh; overflow-y: auto; margin-bottom: 8px; }
+  .vlist .jbtn small { display: block; font-weight: 400; color: var(--hint); font-size: 11.5px; }
   .jcal { background: var(--bg2); border-radius: 14px; padding: 10px; margin: 4px 0 8px; }
   .jch { display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 8px; }
   .jch button { border: 0; background: none; color: var(--gold2, var(--link)); font-size: 22px; padding: 0 10px; }
@@ -1198,6 +1204,7 @@
       <button class="pill" data-tab="mine">📋 E'lonlar</button>
       <button class="pill" data-tab="narx">💰 Narxlar</button>
       <button class="pill" data-tab="jadval">🗓 Jadval</button>
+      <button class="pill" data-tab="video">🎬 Video</button>
     </div>
 
     <div class="editbar hidden" id="editBar"><b></b><button type="button" class="pill" id="editCancel">✕ Bekor qilish</button></div>
@@ -1278,6 +1285,7 @@
     <div id="mineList" class="hidden"></div>
     <div id="narxList" class="hidden"></div>
     <div id="jadvalList" class="hidden"></div>
+    <div id="videoList" class="hidden"></div>
   </section>
 </main>
 
@@ -2837,7 +2845,8 @@ const jSanaInfo = (sana) => { const [y, m, d] = sana.split("-").map(Number); con
 const jTs = (sana, hh, mm) => { const [y, m, d] = sana.split("-").map(Number); return Date.UTC(y, m - 1, d, hh, mm) - TASH_MS; };
 const jTahrir = (r) => r.dacha && r.holat === "navbatda";
 function jRow(r, ri) {
-  const [cl, tx] = JHOLAT[r.holat] || ["", r.holat];
+  const toxta = jadvalData.toxtatilgan && r.holat !== "chiqdi";
+  const [cl, tx] = toxta ? ["", "⏸ to'xtatilgan"] : JHOLAT[r.holat] || ["", r.holat];
   const past = r.holat === "chiqdi" || (r.holat === "bosh" && r.ts <= Date.now());
   let sel = "", tanlanadi = false;
   if (jAlmash) {
@@ -2848,7 +2857,7 @@ function jRow(r, ri) {
   }
   const st = jAlmash && ri === jAlmash.ri2 ? `<div class="jst w">👈 shu bilan</div>`
     : `<div class="jst ${cl}"${r.link ? ` data-jl="${esc(r.link)}"` : ""}>${tx}${r.link ? " ↗" : ""}</div>`;
-  return `<div class="jr${past ? " past" : ""}${r.holat === "chiqyapti" ? " now" : ""}${sel}"${tanlanadi ? ` data-jpick="${ri}"` : ""}>
+  return `<div class="jr${past ? " past" : ""}${r.holat === "chiqyapti" && !toxta ? " now" : ""}${sel}"${tanlanadi ? ` data-jpick="${ri}"` : ""}>
     <div class="jt">${esc(r.vaqt)}${r.qolda ? `<i class="jq">qo'lda</i>` : ""}</div>
     ${r.dacha ? `<div class="jim" style="background-image:url('${esc(r.dacha.rasm)}')"></div>` : `<div class="jim e">—</div>`}
     <div class="jm"><div class="jn"${r.dacha && !jAlmash ? ` data-jid="${r.dacha.id}"` : ""}>${r.dacha ? `#${r.dacha.id} ${esc(r.dacha.nomi)}` : `<span class="hint">Bo'sh vaqt</span>`}</div>
@@ -2881,7 +2890,7 @@ function renderJadval() {
       <button type="button" class="jbtn gold" data-jact="almash">✅ Almashtirish</button>` : ""}
       <button type="button" class="jbtn muted" data-jact="bekor">Bekor qilish</button></div>`;
   }
-  $("#jadvalList").innerHTML = (jAlmash ? banner : `<div class="jsum">${sum}</div><div class="jchips">${chips}</div>`) + html + tugma
+  $("#jadvalList").innerHTML = (jAlmash ? banner : `${d.toxtatilgan ? `<div class="jbanner">⏸ <b>Rasmli avtopostlar to'xtatilgan.</b> Bu ro'yxatdagi postlar yoqilmaguncha chiqmaydi. Tayyor videolar alohida: 🎬 Video bo'limida.</div>` : ""}<div class="jsum">${sum}</div><div class="jchips">${chips}</div>`) + html + tugma
     + (jAlmash ? "" : `<p class="hint jnote">Vaqtlar Toshkent bo'yicha. Navbat e'lon raqami tartibida chiqadi. ⋯ tugmasi orqali vaqtini o'zgartirish, joyini almashtirish yoki navbatdan olib tashlash mumkin. "✓ chiqdi ↗" bossangiz, post ochiladi.</p>`)
     + (jSheet ? jSheetHtml() : "");
 }
@@ -2980,6 +2989,113 @@ $("#jadvalList").addEventListener("click", async (ev) => {
   }
 });
 
+/* ---------- Video: Mac papkasidagi tayyor videolar qaysi akkauntga qachon chiqadi ---------- */
+let videoData = null, videoFiltr = "all", vSheet = null;
+const VFILTR = [["all", "Hammasi"], ["dacha.lux", "dacha.lux"], ["dacha_lux", "dacha_lux"], ["chiqdi", "Chiqqanlari"]];
+const VNET = { ig: ["ig", "Instagram"], frl: ["fb", "Facebook"], yt: ["yt", "YouTube"], tt: ["tt", "TikTok"] };
+const VHOLAT = { reja: ["", "rejada"], yuklangan: ["w", "yuklandi, kutyapti"], yuklanyapti: ["w", "⏳ yuklanyapti"], chiqdi: ["ok", "✓ chiqdi"], noaniq: ["w", "❓ tekshiring"], xato: ["w", "⚠️ xato"] };
+function vBadge(t, ri, i, r) {
+  const [c, nom] = VNET[t.n] || ["th", t.n];
+  // YouTube va TikTok boshqa soatda chiqadi: o'z vaqti yoziladi (boshqa kun bo'lsa sanasi bilan)
+  const soat = t.vaqt ? " " + (t.vaqt.slice(0, 10) === r.sana ? "" : `${Number(t.vaqt.slice(8, 10))}.${t.vaqt.slice(5, 7)} `) + t.vaqt.slice(11) : "";
+  const xato = t.holat === "xato" || t.holat === "noaniq";
+  return `<span class="jb ${xato ? "er" : c}"${t.url || t.xato || xato ? ` data-vb="${ri}.${i}"` : ""}>${xato ? "⚠️ " : t.holat === "ok" && !(t.vaqt > videoData.hozir) ? "✓ " : ""}${nom}${esc(soat)}${t.url ? " ↗" : ""}</span>`;
+}
+function vRow(r, ri) {
+  const [cl, tx] = VHOLAT[r.holat] || ["", r.holat];
+  return `<div class="jr${r.holat === "chiqdi" ? " past" : ""}${r.holat === "yuklanyapti" ? " now" : ""}">
+    <div class="jt">${esc(r.vaqt)}${r.qolda ? `<i class="jq">qo'lda</i>` : ""}</div>
+    <div class="jm"><div class="jn">${esc(r.nom)}</div><div class="vfayl">${esc(r.hisob)} · ${esc(r.fayl)}</div>
+      <div class="jp"><span class="jb ${r.tur === "oddiy" ? "od" : "pr"}">${r.tur === "oddiy" ? "Oddiy" : "Probniy"}</span>${r.tarmoq.map((t, i) => vBadge(t, ri, i, r)).join("")}</div></div>
+    <div class="jst ${cl}">${tx}</div>
+    ${r.tahrir ? `<button type="button" class="jdots" data-vmenu="${ri}" aria-label="O'zgartirish">⋯</button>` : ""}
+  </div>`;
+}
+function renderVideo() {
+  const d = videoData; if (!d) return;
+  const kuniga = { "dacha.lux": 3, "dacha_lux": 2 };
+  const sum = d.qoldi.map((q) => `<div class="js"><b>${q.soni}</b><span>${esc(q.hisob)}: chiqmagan, ${Math.floor(q.soni / (kuniga[q.hisob] || 1))} kunga yetadi</span></div>`).join("")
+    + `<div class="js"><b>${d.mac ? esc(d.mac.slice(0, 10) === d.hozir.slice(0, 10) ? d.mac.slice(11) : d.mac.slice(8, 10) + "." + d.mac.slice(5, 7)) : "—"}</b><span>Mac oxirgi ulangan, papkada ${d.papka} video</span></div>`;
+  const chips = VFILTR.map(([k, l]) => `<button type="button" class="jchip${k === videoFiltr ? " on" : ""}" data-vf="${k}">${l}</button>`).join("");
+  const rows = d.qatorlar.map((r, ri) => [r, ri]).filter(([r]) => videoFiltr === "all" || (videoFiltr === "chiqdi" ? !["reja", "yuklangan", "yuklanyapti"].includes(r.holat) : r.hisob === videoFiltr));
+  const oldin = rows.filter(([r]) => r.kun < 0), keyin = rows.filter(([r]) => r.kun >= 0);
+  const kunNom = (r) => r.kun === 0 ? `Bugun, ${HAFTA[d.hafta]}` : r.kun === 1 ? `Ertaga, ${HAFTA[(d.hafta + 1) % 7]}` : `${jSanaInfo(r.sana).txt}, ${HAFTA[jSanaInfo(r.sana).w]}`;
+  const qism = (l) => [...new Set(l.map(([r]) => r.sana))].map((sana) => {
+    const kr = l.filter(([r]) => r.sana === sana);
+    return `<h3 class="jh">${kunNom(kr[0][0])}${kr[0][0].kun === 0 ? `<small>hozir ${esc(d.hozir.slice(11))}</small>` : ""}</h3>` + kr.map(([r, ri]) => vRow(r, ri)).join("");
+  }).join("");
+  const banner = d.yoqilgan ? "" : `<div class="jbanner">⏸ <b>Video jadvali hali yoqilmagan.</b> Pastdagi reja yoqilsa shunday chiqadi. Yoqish: botda /video, keyin «▶️ Yoqish».</div>`;
+  const ogoh = [
+    d.papka ? "" : "Mac hali papkadagi ro'yxatni yubormadi. Mac yoqiq bo'lsa, 15 daqiqada chiqadi.",
+    d.papka && d.bosh.length ? `${d.bosh.join(" va ")} uchun yangi video tugayapti, papkaga video qo'shing.` : "",
+    d.nomsiz.length ? `Nomi tushunarsiz, olinmaydi: ${d.nomsiz.join(", ")}. Papkada nomini o'zgartiring.` : "",
+  ].filter(Boolean).map((x) => `<div class="jbanner">⚠️ ${esc(x)}</div>`).join("");
+  const otk = d.otkazilgan.length ? `<h3 class="jh">O'tkazib yuborilgan</h3>` + d.otkazilgan.map((x) => `<div class="jr"><div class="jm"><div class="jn">${esc(x.nom)}</div><div class="vfayl">${esc(x.fayl)}</div></div>
+      <button type="button" class="jchip" data-vqaytar="${x.id}">↩︎ Qaytarish</button></div>`).join("") : "";
+  $("#videoList").innerHTML = `${banner}${ogoh}<div class="jsum">${sum}</div><div class="jchips">${chips}</div>`
+    + (videoFiltr === "chiqdi" ? qism([...oldin, ...keyin].reverse()) || `<div class="empty">Oxirgi 7 kunda video chiqmagan</div>`
+      : (qism(keyin) || (d.papka ? `<div class="empty">Rejada video yo'q</div>` : "")) + otk)
+    + `<p class="hint jnote">Vaqtlar Toshkent bo'yicha, bir haftalik reja. Yozuvdagi soat YouTube va TikTok'ning o'z vaqti. Video chiqishidan 23 soatgacha oldin yuklanadi, yuklangani o'zgartirilmaydi. ⋯ tugmasi: boshqa video tanlash yoki o'tkazib yuborish.</p>`
+    + (vSheet ? vSheetHtml() : "");
+}
+function vSheetHtml() {
+  const r = videoData.qatorlar[vSheet.ri], si = jSanaInfo(r.sana);
+  const top = `<div class="jsh-t">${esc(r.nom)}</div><div class="hint jsh-c">${si.txt} ${esc(r.vaqt)} · ${esc(r.hisob)} · ${esc(r.fayl)}</div>`;
+  const tana = vSheet.mode === "menu" ? `
+      <button type="button" class="jbtn" data-vact="tanla">🔄 Boshqa video tanlash</button>
+      <button type="button" class="jbtn del" data-vact="olib">🚫 Bu videoni chiqarmaslik</button>`
+    : !vSheet.items ? `<div class="loader">Yuklanmoqda…</div>`
+    : `<div class="f"><input class="in" id="vQ" placeholder="🔎 Nomidan qidirish" value="${esc(vSheet.q || "")}"></div><div class="vlist" id="vL">${vItems()}</div>`;
+  return `<div class="jdim" data-vact="yop"></div><div class="jsheet">${top}${tana}<button type="button" class="jbtn muted" data-vact="yop">Bekor qilish</button></div>`;
+}
+function vItems() {
+  const q = (vSheet.q || "").trim().toLowerCase(), izi = videoData.qatorlar[vSheet.ri].izi;
+  const l = vSheet.items.filter((x) => x.izi !== izi && (!q || (x.nom + " " + x.fayl).toLowerCase().includes(q)));
+  return l.map((x) => `<button type="button" class="jbtn" data-vtan="${esc(x.izi)}">${esc(x.nom)}<small>${esc(x.fayl)}</small></button>`).join("") || `<div class="empty">Topilmadi</div>`;
+}
+async function loadVideo() {
+  if (!videoData) $("#videoList").innerHTML = `<div class="loader">Yuklanmoqda…</div>`;
+  try { videoData = await call("video", {}); vSheet = null; renderVideo(); }
+  catch (e) { $("#videoList").innerHTML = `<div class="empty">Xatolik: ${esc(e.message)}</div>`; }
+}
+async function vOzgar(payload) {
+  try { videoData = await call("video_ozgar", payload); vSheet = null; renderVideo(); haptic(); }
+  catch (e) { alertMsg("Xatolik: " + e.message); loadVideo(); }
+}
+$("#videoList").addEventListener("input", (ev) => {
+  if (ev.target.id !== "vQ" || !vSheet) return;
+  vSheet.q = ev.target.value; $("#vL").innerHTML = vItems();
+});
+$("#videoList").addEventListener("click", async (ev) => {
+  const el = (a) => ev.target.closest(`[data-${a}]`);
+  const f = el("vf"), menu = el("vmenu"), b = el("vb"), act = el("vact"), tan = el("vtan"), qay = el("vqaytar");
+  if (!(f || menu || b || act || tan || qay)) return;
+  haptic();
+  if (f) { videoFiltr = f.dataset.vf; renderVideo(); return; }
+  if (menu) { vSheet = { ri: Number(menu.dataset.vmenu), mode: "menu" }; renderVideo(); return; }
+  if (b) {
+    const [ri, i] = b.dataset.vb.split(".").map(Number), t = videoData.qatorlar[ri].tarmoq[i];
+    if (t.url) openUrl(t.url);
+    else alertMsg(t.xato || "Tarmoqdan javob kelmadi. Post chiqqan-chiqmaganini o'zingiz ko'ring.");
+    return;
+  }
+  if (qay) { qay.disabled = true; await vOzgar({ amal: "qaytar", id: Number(qay.dataset.vqaytar) }); return; }
+  const r = videoData.qatorlar[vSheet.ri], joy = { hisob: r.hisob, ts: r.ts };
+  if (tan) { tan.disabled = true; await vOzgar({ amal: "tanla", ...joy, izi: tan.dataset.vtan }); return; }
+  const a = act.dataset.vact;
+  if (a === "yop") { vSheet = null; renderVideo(); }
+  else if (a === "tanla") {
+    const sh = vSheet = { ri: vSheet.ri, mode: "tanla" }; renderVideo();
+    try { sh.items = (await call("video_royxat", joy)).items || []; } catch (e) { sh.items = []; alertMsg("Xatolik: " + e.message); }
+    if (vSheet === sh) renderVideo();
+  }
+  else if (a === "olib") {
+    const msg = `${r.nom} (${r.fayl}) hech qaysi akkauntga chiqmasinmi? Fayl papkada qoladi, keyin qaytarsa bo'ladi.`;
+    const ok = await new Promise((res) => { if (tg?.showConfirm && inTelegram) tg.showConfirm(msg, (x) => res(!!x)); else res(confirm(msg)); });
+    if (ok) await vOzgar({ amal: "olib", ...joy, izi: r.izi });
+  }
+});
+
 let adminTab = "new";
 function openTab(t) {
   adminTab = t;
@@ -2988,9 +3104,11 @@ function openTab(t) {
   $("#mineList").classList.toggle("hidden", t !== "mine");
   $("#narxList").classList.toggle("hidden", t !== "narx");
   $("#jadvalList").classList.toggle("hidden", t !== "jadval");
+  $("#videoList").classList.toggle("hidden", t !== "video");
   if (t === "mine") loadMine();
   if (t === "narx") loadNarx();
   if (t === "jadval") loadJadval();
+  if (t === "video") loadVideo();
   window.scrollTo(0, 0);
   syncMainButton();
 }

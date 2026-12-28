@@ -13,12 +13,26 @@ mkdir -p "$UY/dastur/mac" "$UY/dastur/youtube" "$HOME/Library/LaunchAgents"
 cp joylovchi.py "$UY/dastur/mac/"
 cp ../youtube/tayyor.py ../youtube/tiktok.py "$UY/dastur/youtube/"
 [ -x "$UY/venv/bin/python3" ] || python3 -m venv "$UY/venv"
-"$UY/venv/bin/python3" -m pip install -q --disable-pip-version-check certifi "imageio-ffmpeg==0.7.0"
-# Dasturning o'z ffmpeg'i (iPhone HDR uchun zscale bilan): Mac'dagi boshqa ffmpeg'ga tegilmaydi
+"$UY/venv/bin/python3" -m pip install -q --disable-pip-version-check certifi "imageio-ffmpeg==0.6.0"
+# Dasturning o'z ffmpeg'i (iPhone HDR uchun zscale bilan), Mac'dagi boshqa ffmpeg'ga tegilmaydi. 0.6.0: yangisi Python 3.10+ so'raydi
 mkdir -p "$UY/bin"
 ln -sf "$("$UY/venv/bin/python3" -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" "$UY/bin/ffmpeg"
 FILTRLAR="$("$UY/bin/ffmpeg" -hide_banner -filters 2>/dev/null || true)"
 case "$FILTRLAR" in *zscale*) ;; *) echo "ffmpeg ishlamadi (zscale yo'q)"; exit 1 ;; esac
+# cloudflared: faqat probniy Reels yuklanayotganda vaqtinchalik havola ochadi. Versiya va nazorat yig'indisi qotirilgan
+CF=2026.10.7
+if [ "$("$UY/bin/cloudflared" --version 2>/dev/null | awk '{print $3}')" != "$CF" ]; then
+  case "$(uname -m)" in
+    arm64) A=arm64; Y=3586ccf397e98e5f437e60e7c307ca6ac463e110580503af8bb8e6f9ebf831bd ;;
+    *) A=amd64; Y=02f3edfd87684dd5b705607688e4eb4b323f6e777b81e7b3a85af556aa356848 ;;
+  esac
+  T="$(mktemp -d)"
+  curl -fsSL -o "$T/cf.tgz" "https://github.com/cloudflare/cloudflared/releases/download/$CF/cloudflared-darwin-$A.tgz"
+  echo "$Y  $T/cf.tgz" | shasum -a 256 -c - >/dev/null || { echo "cloudflared fayli buzuq, o'rnatilmadi"; exit 1; }
+  tar xzf "$T/cf.tgz" -C "$T" cloudflared
+  mv -f "$T/cloudflared" "$UY/bin/cloudflared"
+  rm -rf "$T"
+fi
 [ -f otkaz.txt ] && [ ! -f "$UY/otkaz.txt" ] && cp otkaz.txt "$UY/otkaz.txt"
 echo "$PAPKA" > "$UY/papka.txt"
 if [ ! -s "$UY/kalit" ]; then

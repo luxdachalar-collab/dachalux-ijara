@@ -24,4 +24,5 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
         working-directory: youtube
-        run: python3 -c "import run; run.bot('tvytkalit', {'tok': run.access_token()})"
+        run: |
+          python3 -c "import run; run.bot('tvytkalit', {'tok': run.access_token()})"
