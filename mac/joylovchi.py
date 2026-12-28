@@ -4,6 +4,7 @@ launchd har 15 daqiqada ishga tushiradi (o'rnatish: mac/ornatish.command). Bot n
 papkadan to'g'ridan-to'g'ri tarmoqlarga yuklanadi, faqat probniy Reels vaqtinchalik havola orqali (tayyorlash qoidasi: youtube/tayyor.py). Asl videolar faqat o'qiladi, vaqtinchalik nusxa o'chadi.
 Kalitlar jurnalga yozilmaydi.
 """
+import base64
 import contextlib
 import fcntl
 import hashlib
@@ -409,8 +410,14 @@ def joyla(v, net, fayl, olcham):
         try:
             asos["muqova"] = tayyor.muqova(fayl)
             log(f"  muqova: {asos['muqova'] // 1000}-soniya")
+            import muqova  # shu yerda: rasm kutubxonasi ishlamasa ham video chiqaveradi
+            rasm = fayl + ".jpg"
+            muqova.yasa(fayl, asos["muqova"], v["nom"], rasm)
+            with open(rasm, "rb") as f:
+                tekshir(bot("tvmuqova", {"id": v["id"], "rasm": base64.b64encode(f.read()).decode()}))
+            asos["rasm"] = True
         except Exception as ex:  # muqovasiz ham chiqaveradi
-            log(f"  muqova tanlanmadi: {type(ex).__name__}")
+            log(f"  muqova yasalmadi: {type(ex).__name__} {str(ex)[:150]}")
     c = tekshir(bot("tvpost", {**asos, "davom": round(olcham[0], 1), "eni": olcham[1], "boyi": olcham[2]}))
     if net in ("ig", "frl"):
         if c.get("havola"):  # probniy Reels

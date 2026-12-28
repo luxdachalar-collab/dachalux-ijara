@@ -1672,7 +1672,7 @@ async function tvIsh(fayllar: { fayl: string; izi: string }[]): Promise<any | nu
     .eq("id", v.id).eq("holat", v.holat).select("id");
   if (!oldi?.length) return null;
   return {
-    id: v.id, fayl: v.fayl, izi: v.izi, rejim, variant: v.variant,
+    id: v.id, fayl: v.fayl, izi: v.izi, rejim, variant: v.variant, nom: tvToliq(v.nomi),
     kerak: rejim === "namuna" ? [] : await tvKerak(v),
     title: `${tvToliq(v.nomi)} — dacha ijarasi #shorts`.replace(/[<>]/g, "").slice(0, 100), matn: tvMatn(v, "yt", await tvHavola()),
   };
@@ -1786,13 +1786,16 @@ async function videoOzgar(b: any): Promise<string | null> {
 }
 
 // ----- Yuklash: Mac faylni tarmoqqa o'zi yuboradi (javobdagi manzil va kalit bilan), bulutda hech narsa turmaydi -----
-async function tvPost(id: number, net: string, davom = 0, eni = 9, boyi = 16, havola = "", muqova = 0) {
+const tvMuqovaYoli = (id: number) => `tv-muqova/${id}.jpg`; // Instagram olib bo'lgach (post chiqqanda) o'chadi
+async function tvPost(id: number, net: string, davom = 0, eni = 9, boyi = 16, havola = "", muqova = 0, rasm = false) {
   const v = await tvOl(id);
   if (v.holat !== "ishlanmoqda" || !(await tvKerak(v)).includes(net)) throw new Error("bu tarmoqqa allaqachon yuklangan");
   if (net === "ig") {
     const a = await accInfo(accOfPlat(v.hisob));
     if (!a?.ig) throw new Error("Instagram ulanmagan");
-    const thumb = muqova > 0 && muqova < 900000 ? { thumb_offset: String(Math.round(muqova)) } : {}; // muqova: Mac tanlagan eng chiroyli kadr
+    // Muqova: yozuvli rasm (Mac yasaydi). Birinchi urinish o'tmasa, rasmsiz: shu kadrning o'zi muqova bo'ladi
+    const thumb = rasm && v.urinish < 2 ? { cover_url: db.storage.from(BUCKET).getPublicUrl(tvMuqovaYoli(id)).data.publicUrl + "?v=" + Date.now() }
+      : muqova > 0 && muqova < 900000 ? { thumb_offset: String(Math.round(muqova)) } : {};
     // Probniy (trial_params): faqat obunachi bo'lmaganlarga ko'rinadi; MANUAL — o'zi hech qachon oddiy Reels'ga aylanmaydi
     // Meta trial_params'ni faqat video_url bilan qabul qiladi, resumable yuklashda indamay oddiy Reels qiladi (2026-12-28 da ko'rildi).
     // Shuning uchun Mac shu video uchun vaqtinchalik havola ochadi.
@@ -1929,6 +1932,7 @@ async function tvChiqar() {
       let url = "";
       try { url = (await graph("GET", `/${pub.id}`, { fields: "permalink", access_token: a.tok })).permalink || ""; } catch (_) { /* probniy havolasi bo'lmasligi mumkin */ }
       await tvBelgi(v.id, "ig", { ok: true, url, media_id: pub.id });
+      await db.storage.from(BUCKET).remove([tvMuqovaYoli(v.id)]).catch(() => {});
     } catch (e) {
       const xato = String((e as Error)?.message || e).slice(0, 300);
       if (!(e as any).rad) { // tarmoq xatosi yoki chiqarishda xato
@@ -2104,8 +2108,16 @@ async function tvSorov(req: Request, url: URL): Promise<Response> {
         .filter((x: any) => x.fayl && /^[0-9a-f]{64}$/.test(x.izi));
       return Response.json({ v: await tvIsh(l) });
     }
+    if (p.has("tvmuqova")) {
+      if ((await tvOl(id)).holat !== "ishlanmoqda") throw new Error("bu video hozir yuklanmayapti");
+      const rasm = Uint8Array.from(atob(String(b.rasm || "").slice(0, 4_000_000)), (c) => c.charCodeAt(0));
+      if (rasm[0] !== 0xff || rasm[1] !== 0xd8) throw new Error("muqova JPEG emas");
+      const { error } = await db.storage.from(BUCKET).upload(tvMuqovaYoli(id), rasm, { contentType: "image/jpeg", upsert: true });
+      if (error) throw new Error("muqova saqlanmadi: " + error.message);
+      return Response.json({ ok: true });
+    }
     if (p.has("tvyt")) return Response.json({ tok: await tvYtKalit() });
-    if (p.has("tvpost")) return Response.json(await tvPost(id, net, Number(b.davom) || 0, Number(b.eni) || 9, Number(b.boyi) || 16, String(b.havola || ""), Number(b.muqova) || 0));
+    if (p.has("tvpost")) return Response.json(await tvPost(id, net, Number(b.davom) || 0, Number(b.eni) || 9, Number(b.boyi) || 16, String(b.havola || ""), Number(b.muqova) || 0, b.rasm === true));
     if (p.has("tvholat")) return Response.json(await tvHolat(id, String(b.kod || "")));
     if (p.has("tvbelgi") && TV_NETS[net]) await tvBelgi(id, net, b.boshlandi ? { boshlandi: true } : { xato: String(b.xato || "xato").slice(0, 300) });
     if (p.has("tvyuklandi") && TV_NETS[net]) await tvYuklandi(id, net, b);
@@ -2708,7 +2720,7 @@ Deno.serve(async (req) => {
     if (only) later(postNow(only, [], ALL_ACCS));
     return new Response("ok");
   }
-  if ([...url.searchParams.keys()].some((k) => /^tv(ish|post|holat|belgi|yuklandi|tugat|namuna|yt|ytkalit)$/.test(k))) return tvSorov(req, url);
+  if ([...url.searchParams.keys()].some((k) => /^tv(ish|post|muqova|holat|belgi|yuklandi|tugat|namuna|yt|ytkalit)$/.test(k))) return tvSorov(req, url);
   if (url.searchParams.has("ytnavbat")) {
     if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
     const items = await ytQueue(url.searchParams.has("ol"));
