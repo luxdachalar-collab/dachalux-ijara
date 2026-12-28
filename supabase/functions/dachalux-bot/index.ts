@@ -1489,26 +1489,10 @@ function tvNom(fayl: string): string | null {
 // To'liq nomi: "Dacha Climber", lekin "001 Dacha", "50 Sotx Dacha", "Oilaviy Dacha"
 const tvToliq = (nomi: string) => /^(\d|(oilaviy|family)$)/i.test(nomi) ? `${nomi} Dacha` : `Dacha ${nomi}`;
 
-// Egasi (2026-12-29): hamma tarmoqda bir xil, YouTube'dagi uslub. Gaplar video raqamiga qarab almashadi
+// Egasi (2026-12-29): hamma tarmoqda faqat nomi, telefon, domen va heshteglar; chaqiruv gapi va ruscha qator kerak emas
 function tvMatn(v: any): string {
-  const n = Number(v.id) || 0;
-  const tur = (a: string[]) => a[n % a.length];
-  const nom = String(v.nomi);
-  return [
-    `${tur(["🏡", "🌿", "✨", "🏔", "🌴"])} ${tvToliq(nom)}, kunlik ijaraga`,
-    `📞 ${TV_TELEFON}`,
-    "🔎 Batafsil: https://dachalux.uz",
-    "",
-    tur([
-      "👇 Dachaga birga boradigan do'stingizga yuboring", "👇 Kim bilan borardingiz? Do'stingizni belgilang",
-      "💬 Nechi kishi borasiz? Do'stlaringizga yuboring", "📌 Saqlab qo'ying, dam olish kunlariga kerak bo'ladi",
-      "👇 Oilangizga yuboring, birga dam oling", "💬 Shu dachada dam olishni xohlaysizmi? Do'stingizga ham ko'rsating",
-      "📌 Saqlab qo'ying va do'stlaringiz bilan maslahatlashing",
-    ]),
-    tur(["Дача в аренду посуточно", "Аренда дачи на выходные", "Снять дачу на сутки"]),
-    "",
-    tur(["#dacha #dachalux #dachaijarasi", "#dachalux #dacha #damolish", "#dachaijarasi #dacha #dachalux #hordiq", "#dacha #ijara #dachalux"]),
-  ].join("\n");
+  const tag = ["#dacha #dachalux #dachaijarasi", "#dachalux #dacha #damolish", "#dachaijarasi #dacha #dachalux #hordiq", "#dacha #ijara #dachalux"];
+  return [`🏡 ${tvToliq(String(v.nomi))}`, `📞 ${TV_TELEFON}`, "🌐 www.dachalux.uz", "", tag[(Number(v.id) || 0) % tag.length]].join("\n");
 }
 
 const tvQayerga = (v: any) => `${v.hisob} (${v.tur === "oddiy" ? "oddiy" : "probniy"} Reels)${v.hisob === "dacha_lux" ? " + Facebook, YouTube" : ""}`;
