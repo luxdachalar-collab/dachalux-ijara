@@ -1381,9 +1381,9 @@ async function frlYubor(file_url: string, description: string) {
   });
   return { video_id: String(st.video_id) };
 }
-async function frlHolat(video_id: string) {
-  const a = await accInfo(accOfPlat("dacha_lux"));
-  if (!a) throw new Error("Dacha Lux Ijara sahifasi kaliti yo'q");
+async function frlHolat(video_id: string, plat = "dacha_lux") {
+  const a = await accInfo(accOfPlat(plat));
+  if (!a) throw new Error(`${PAGES[accOfPlat(plat)].nom} sahifasi kaliti yo'q`);
   const d = await graph("GET", `/${video_id}`, { fields: "status,permalink_url", access_token: a.tok });
   const s = d.status || {};
   for (const f of ["uploading_phase", "processing_phase", "publishing_phase"]) {
@@ -1456,6 +1456,13 @@ const tvKunVaqti = (jad: string, kun: number) => TV_VAQT[jad][haftaKuni(kun)].sp
   const [h, m] = x.split(":").map(Number);
   return JADVAL_BOSH + kun * 86400000 - TASH + (h * 60 + m) * 60000;
 });
+// Egasi (2026-12-29): tayyor videolar Facebook'da faqat "Dachalux" sahifasiga (dacha.lux'ga ulangan) chiqadi. Soati va navbati dacha_lux'niki
+const TV_FB = "dacha.lux";
+const tvFb = async () => {
+  const a = await accInfo(accOfPlat(TV_FB));
+  if (!a) throw new Error(`${PAGES[accOfPlat(TV_FB)].nom} sahifasi kaliti yo'q`);
+  return a;
+};
 const TV_NETS: Record<string, string> = { ig: "📸 Instagram", frl: "📘 Facebook Reels", yt: "▶️ YouTube", tt: "🎵 TikTok (qoralama)" };
 const TV_ALIAS: Record<string, string> = { ostorv: "ostrov", carleone: "corleone", partofino: "portofino", cassagrande: "casagrande", liverpol: "liverpool", vocco: "voco", dabi: "dhabi", hils: "hills" };
 
@@ -1495,7 +1502,7 @@ function tvMatn(v: any): string {
   return [`🏡 ${tvToliq(String(v.nomi))}`, `📞 ${TV_TELEFON}`, "🌐 www.dachalux.uz", "", tag[(Number(v.id) || 0) % tag.length]].join("\n");
 }
 
-const tvQayerga = (v: any) => `${v.hisob} (${v.tur === "oddiy" ? "oddiy" : "probniy"} Reels)${v.hisob === "dacha_lux" ? " + Facebook, YouTube" : ""}`;
+const tvQayerga = (v: any) => `${v.hisob} (${v.tur === "oddiy" ? "oddiy" : "probniy"} Reels)${v.hisob === "dacha_lux" ? " + Facebook Dachalux, YouTube" : ""}`;
 // TikTok vaqtincha o'chiq: Mac'ning interneti uning yuklash serveriga ulanmayapti (2026-12-28, 18 urinishdan 0 tasi). Yoqish: tv_tiktok = "1"
 const tvTiktok = async () => (await getSet("tv_tiktok")) === "1" && !!(await getSet("tiktok"));
 async function tvKerak(v: any): Promise<string[]> {
@@ -1786,8 +1793,7 @@ async function tvPost(id: number, net: string, davom = 0, eni = 9, boyi = 16, ha
     return { kod: String(c.id) };
   }
   if (net === "frl") {
-    const a = await accInfo(accOfPlat("dacha_lux"));
-    if (!a) throw new Error("Dacha Lux Ijara sahifasi kaliti yo'q");
+    const a = await tvFb();
     // Reels API faqat tik (9:16) va 90 soniyagacha videoni oladi (xato 1363128), boshqasi sahifaga oddiy video bo'lib chiqadi
     if (davom > 89.5 || eni / boyi > 0.6) {
       const r = tvReja(v);
@@ -1824,8 +1830,7 @@ async function tvYuklandi(id: number, net: string, b: any) {
   if (net === "ig") return tvBelgi(id, "ig", { kod });
   if (net === "frl") {
     if (!b.uzun) {
-      const a = await accInfo(accOfPlat("dacha_lux"));
-      if (!a) throw new Error("Dacha Lux Ijara sahifasi kaliti yo'q");
+      const a = await tvFb();
       const r = tvReja(v);
       await tvBelgi(id, "frl", { boshlandi: true });
       try {
@@ -1937,7 +1942,7 @@ async function tvChiqar() {
     const kod = v.joylangan?.frl?.kod;
     if (!kod) continue;
     try {
-      const h = await frlHolat(kod);
+      const h = await frlHolat(kod, TV_FB);
       if (h.done) await tvBelgi(v.id, "frl", { ok: true, url: h.url });
     } catch (e) {
       await tvBelgi(v.id, "frl", { boshlandi: true, xato: String((e as Error)?.message).slice(0, 300) });
@@ -2009,7 +2014,7 @@ async function tvToxtat() {
     const j = { ...(v.joylangan || {}) };
     if (j.ig?.kod) delete j.ig; // Instagram'da yuklangani 24 soatda o'zi o'chadi
     if (j.frl?.kod) {
-      const a = await accInfo(accOfPlat("dacha_lux")).catch(() => null);
+      const a = await tvFb().catch(() => null);
       const ok = a && await graph("DELETE", `/${j.frl.kod}`, { access_token: a.tok }).then(() => true).catch(() => false);
       if (ok) delete j.frl;
     }
