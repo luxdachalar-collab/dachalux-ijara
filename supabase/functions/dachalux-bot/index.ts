@@ -1767,7 +1767,7 @@ async function tvPost(id: number, net: string, davom = 0, eni = 9, boyi = 16, ha
     const a = await accInfo(accOfPlat(v.hisob));
     if (!a?.ig) throw new Error("Instagram ulanmagan");
     // Muqova: yozuvli rasm (Mac yasaydi). Birinchi urinish o'tmasa, rasmsiz: shu kadrning o'zi muqova bo'ladi
-    const thumb = rasm && v.urinish < 2 ? { cover_url: db.storage.from(BUCKET).getPublicUrl(tvMuqovaYoli(id)).data.publicUrl + "?v=" + Date.now() }
+    const thumb = rasm && (v.urinish < 2 || /^vaqtinchalik havola/.test(v.joylangan?.ig?.xato || "")) ? { cover_url: db.storage.from(BUCKET).getPublicUrl(tvMuqovaYoli(id)).data.publicUrl + "?v=" + Date.now() }
       : muqova > 0 && muqova < 900000 ? { thumb_offset: String(Math.round(muqova)) } : {};
     // Probniy (trial_params): faqat obunachi bo'lmaganlarga ko'rinadi; MANUAL — o'zi hech qachon oddiy Reels'ga aylanmaydi
     // Meta trial_params'ni faqat video_url bilan qabul qiladi, resumable yuklashda indamay oddiy Reels qiladi (2026-12-28 da ko'rildi).
@@ -1872,6 +1872,12 @@ async function tvTugat(id: number, xato = "") {
   }
   const qolgan = await tvKerak(v), igKut = !!v.joylangan?.ig?.kod;
   const on = (await getSet("tv_yoqilgan")) === "1";
+  // Vaqtinchalik havola ochilmasa (Cloudflare tomonida), Instagram'ga hali hech narsa bormagan: vaqtidan 6 soat o'tguncha indamay uriniladi
+  const havolaXato = /^vaqtinchalik havola/.test(v.joylangan?.ig?.xato || "") && Date.now() < Date.parse(v.vaqt || "") + 6 * 3600000;
+  if (havolaXato && on && v.urinish >= 2) {
+    await db.from(TV).update({ holat: "qayta", urinish: 1 }).eq("id", id);
+    return;
+  }
   if (!qolgan.length || v.urinish >= 3) {
     await db.from(TV).update({ holat: igKut ? "tayyor" : "tugadi", vaqt: v.vaqt || iso(Date.now()) }).eq("id", id);
     if (!on && v.vaqt) await tvToxtat(); // yuklanayotganda o'chirilgan bo'lsa, vaqtida chiqib ketmasin

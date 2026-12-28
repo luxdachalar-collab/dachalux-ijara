@@ -77,13 +77,15 @@ def tayyorla(src, out, variant=0):
     return davom, w, h
 
 
-def kichik(src, out):
-    """Instagram to'liq o'lchamdagi videoni olmaganda: qisqa tomoni 720, 30 kadr, 6 Mbit/s gacha. Qaytaradi: eni, bo'yi."""
+def siq(src, out, tomon):
+    """Instagram katta faylni olmaganda: 21 MB gacha, qisqa tomoni `tomon` dan oshmaydi, 30 kadrgacha. Qaytaradi: eni, bo'yi."""
     m = malumot(src)
-    k = min(1, 720 / min(m["w"], m["h"]))
+    k = min(1, tomon / min(m["w"], m["h"]))
     w, h = round(m["w"] * k / 2) * 2, round(m["h"] * k / 2) * 2
-    ff("-i", src, "-vf", f"fps=30,scale={w}:{h}:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-crf", 18,
-       "-maxrate", "6000k", "-bufsize", "12000k", "-profile:v", "high", "-flags", "+cgop", "-c:a", "copy", "-movflags", "+faststart", out)
+    kbit = max(500, min(8000, int(21 * 8000 / m["davom"]) - 170))
+    ff("-i", src, "-vf", f"fps={min(30, m['fps'])},scale={w}:{h}:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-b:v", f"{kbit}k",
+       "-maxrate", f"{kbit * 3 // 2}k", "-bufsize", f"{kbit * 2}k", "-profile:v", "high", "-flags", "+cgop", "-c:a", "aac", "-b:a", "160k",
+       "-movflags", "+faststart", out)
     return w, h
 
 
