@@ -1,9 +1,9 @@
 """DachaLux: egasining tayyor videosini tarmoqlarga yuklashga tayyorlaydi (mac/joylovchi.py chaqiradi).
 
 Videoga hech qanday yozuv yoki kadr qo'shilmaydi.
-variant 0 — dacha_lux'ga: videoning o'zi, tasviri qayta siqilmaydi. Faqat Instagram talabidan katta fayl
+variant 0 — dacha.lux, Facebook, YouTube, TikTok'ka: videoning o'zi, tasviri qayta siqilmaydi. Faqat Instagram talabidan katta fayl
 (4K, 25 Mbit/s yoki 300 MB dan ortiq) 1080 ga tushiriladi.
-variant 1 — dacha.lux'ga: sal boshqacha nusxa (3,5% yaqin, rangi ozgina yorqin, boshidan 0,2 soniya qirqilgan).
+variant 1 — dacha_lux Instagram'iga: sal boshqacha nusxa (3,5% yaqin, rangi ozgina yorqin, boshidan 0,2 soniya qirqilgan).
 
 Kompyuterda sinash: python3 youtube/tayyor.py video.mp4 chiqish.mp4 [variant]
 """
@@ -75,6 +75,33 @@ def tayyorla(src, out, variant=0):
     ff(*(["-ss", kes] if kes else []), "-i", src, *umumiy, "-vf", ",".join(f), "-c:v", "libx264", "-preset", "slow", "-crf", 17,
        "-maxrate", f"{kbit}k", "-bufsize", f"{kbit}k", "-profile:v", "high", "-flags", "+cgop", "-c:a", "aac", "-b:a", "256k", "-ac", 2, out)
     return davom, w, h
+
+
+def muqova(video):
+    """Muqova uchun eng chiroyli kadr vaqti (millisoniya): rangdor, yorug', tiniq, pastida basseyn suvi bor kadr."""
+    w, h = 54, 96
+    r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", video, "-an", "-vf",
+                        f"fps=1,scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                       capture_output=True)
+    n = w * h * 3
+    kadrlar = [r.stdout[i:i + n] for i in range(0, len(r.stdout) - n + 1, n)]
+    # Oxirgi kadr ko'pincha qorayib ketadi; kadr i soniyaning o'rtasidan emas, boshidan olinadi
+    ballar = [kadr_bali(k, w, h) for k in kadrlar[:-1] or kadrlar]
+    return ballar.index(max(ballar)) * 1000 if ballar else 0
+
+
+def kadr_bali(k, w, h):
+    R, G, B = k[0::3], k[1::3], k[2::3]
+    n = w * h
+    yor = [(a + b + c) / 3 for a, b, c in zip(R, G, B)]
+    orta = sum(yor) / n
+    rang = sum(max(a, b, c) - min(a, b, c) for a, b, c in zip(R, G, B)) / n
+    tiniq = sum(abs(yor[i] - yor[i - 1]) for i in range(1, n) if i % w) / n
+    suv = [b > a + 30 and g > a + 10 and b > 70 for a, g, b in zip(R, G, B)]
+    past, tepa = sum(suv[n // 2:]) / (n / 2), sum(suv[:n // 2]) / (n / 2)
+    qora = sum(y < 18 for y in yor) / n
+    ball = min(rang, 90) / 90 + min(tiniq, 14) / 14 + 2.5 * min(past, 0.5) * (1 if tepa < 0.6 else 0.3)
+    return ball * (1 if 60 < orta < 200 else 0.6) * (1 - 0.7 * min(qora, 0.6))
 
 
 def namuna(src, out, davom):

@@ -4,6 +4,7 @@ launchd har 15 daqiqada ishga tushiradi (o'rnatish: mac/ornatish.command). Bot n
 papkadan to'g'ridan-to'g'ri tarmoqlarga yuklanadi, faqat probniy Reels vaqtinchalik havola orqali (tayyorlash qoidasi: youtube/tayyor.py). Asl videolar faqat o'qiladi, vaqtinchalik nusxa o'chadi.
 Kalitlar jurnalga yozilmaydi.
 """
+import base64
 import contextlib
 import fcntl
 import hashlib
@@ -405,6 +406,18 @@ def yt_kalit():
 def joyla(v, net, fayl, olcham):
     asos = {"id": v["id"], "net": net}
     tok = yt_kalit() if net == "yt" else ""
+    if net == "ig":
+        try:
+            asos["muqova"] = tayyor.muqova(fayl)
+            log(f"  muqova: {asos['muqova'] // 1000}-soniya")
+            import muqova  # shu yerda: rasm kutubxonasi ishlamasa ham video chiqaveradi
+            rasm = fayl + ".jpg"
+            muqova.yasa(fayl, asos["muqova"], v["nom"], rasm)
+            with open(rasm, "rb") as f:
+                tekshir(bot("tvmuqova", {"id": v["id"], "rasm": base64.b64encode(f.read()).decode()}))
+            asos["rasm"] = True
+        except Exception as ex:  # muqovasiz ham chiqaveradi
+            log(f"  muqova yasalmadi: {type(ex).__name__} {str(ex)[:150]}")
     c = tekshir(bot("tvpost", {**asos, "davom": round(olcham[0], 1), "eni": olcham[1], "boyi": olcham[2]}))
     if net in ("ig", "frl"):
         if c.get("havola"):  # probniy Reels
@@ -437,17 +450,26 @@ def ish(v, src):
     xato = ""
     try:
         with tempfile.TemporaryDirectory() as td:
-            out = os.path.join(td, "tayyor.mp4")
-            olcham = tayyor.tayyorla(src, out, int(v.get("variant") or 0))
-            log(f"  tayyor: {olcham[0]:.0f} s, {olcham[1]}x{olcham[2]}, {os.path.getsize(out) >> 20} MB")
+            tayyorlar = {}
+
+            def nusxa(variant):
+                if variant not in tayyorlar:
+                    out = os.path.join(td, f"tayyor{variant}.mp4")
+                    o = tayyor.tayyorla(src, out, variant)
+                    log(f"  tayyor ({'nusxa' if variant else 'asl'}): {o[0]:.0f} s, {o[1]}x{o[2]}, {os.path.getsize(out) >> 20} MB")
+                    tayyorlar[variant] = out, o
+                return tayyorlar[variant]
+
+            variant = int(v.get("variant") or 0)
             if v["rejim"] == "namuna":
+                out, olcham = nusxa(variant)
                 yengil = os.path.join(td, "namuna.mp4")
                 tayyor.namuna(out, yengil, olcham[0])
                 namuna_yubor(v, yengil)
                 return
             for net in v["kerak"]:
                 try:
-                    joyla(v, net, out, olcham)
+                    joyla(v, net, *nusxa(variant if net == "ig" else 0))  # o'zgartirilgan nusxa faqat Instagram'ga
                     log(f"  {net}: yuklandi")
                 except Noaniq as ex:
                     log(f"  {net}: {ex}")  # botda "boshlandi" belgisi qoladi
