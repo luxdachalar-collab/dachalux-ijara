@@ -77,6 +77,12 @@ def tayyorla(src, out, variant=0):
     return davom, w, h
 
 
+def yengil(src, out):
+    """Instagram katta faylni olmaganda oxirgi chora: o'lchami o'sha, 30 kadr, 5 Mbit/s gacha."""
+    ff("-i", src, "-vf", "fps=30,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", 20, "-maxrate", "5000k", "-bufsize", "10000k",
+       "-profile:v", "high", "-flags", "+cgop", "-c:a", "copy", "-movflags", "+faststart", out)
+
+
 def muqova(video):
     """Muqova uchun eng chiroyli kadr vaqti (millisoniya): rangdor, yorug', tiniq, pastida basseyn suvi bor kadr."""
     w, h = 54, 96
