@@ -12,7 +12,7 @@ BU = os.path.dirname(os.path.abspath(__file__))
 SHRIFT = next((p for p in (os.path.join(BU, "Montserrat.ttf"), os.path.join(BU, "..", "dachalux-yordamchi", "Montserrat.ttf")) if os.path.exists(p)), "")
 W, H = 1080, 1920
 OLTIN = (244, 205, 120)
-Y = 1490
+Y = 1265  # videodagi "dacha.lux" belgisi (1370-1477) va profildagi ko'rishlar soni (~1595) ustiga tushmasin
 
 
 def shrift(olcham, qalin="ExtraBold"):
@@ -41,7 +41,7 @@ def yasa(video, ms, nom, out):
     parda.putdata([int(190 * min(1, max(0, (y - 850) / 650))) for y in range(H)])
     im.paste((8, 12, 18), (0, 0), parda.resize((W, H)))
     d = ImageDraw.Draw(im)
-    # faqat dacha nomi; videodagi "dacha.lux" belgisidan pastroqda
+    # faqat dacha nomi
     matn = (nom[6:] if nom.lower().startswith("dacha ") else nom).upper()
     f = sigdir(d, matn, 190, 940)
     soya = Image.new("L", (W, H))
