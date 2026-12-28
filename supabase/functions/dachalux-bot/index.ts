@@ -1503,9 +1503,17 @@ function tvMatn(v: any, net: string, havola: string): string {
   const tur = (a: string[]) => a[n % a.length];
   const nom = String(v.nomi);
   return [
-    `${tur(["🏡", "🌿", "✨", "🏔", "🌴"])} ${tvToliq(nom)}`,
+    `${tur(["🏡", "🌿", "✨", "🏔", "🌴"])} ${tvToliq(nom)}, kunlik ijaraga`,
     `📞 ${TV_TELEFON}`,
     `🔎 Batafsil: ${net === "ig" ? "@" + BOT_USERNAME : havola}`,
+    "",
+    tur([
+      "👇 Dachaga birga boradigan do'stingizga yuboring", "👇 Kim bilan borardingiz? Do'stingizni belgilang",
+      "💬 Nechi kishi borasiz? Do'stlaringizga yuboring", "📌 Saqlab qo'ying, dam olish kunlariga kerak bo'ladi",
+      "👇 Oilangizga yuboring, birga dam oling", "💬 Shu dachada dam olishni xohlaysizmi? Do'stingizga ham ko'rsating",
+      "📌 Saqlab qo'ying va do'stlaringiz bilan maslahatlashing",
+    ]),
+    tur(["Дача в аренду посуточно", "Аренда дачи на выходные", "Снять дачу на сутки"]),
     "",
     tur(["#dacha #dachalux #dachaijarasi", "#dachalux #dacha #damolish", "#dachaijarasi #dacha #dachalux #hordiq", "#dacha #ijara #dachalux"]),
   ].join("\n");
