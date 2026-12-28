@@ -43,7 +43,7 @@ def yasa(video, ms, nom, out):
     d = ImageDraw.Draw(im)
     # faqat dacha nomi
     matn = (nom[6:] if nom.lower().startswith("dacha ") else nom).upper()
-    f = sigdir(d, matn, 190, 940)
+    f = sigdir(d, matn, 155, 770)
     soya = Image.new("L", (W, H))
     sd = ImageDraw.Draw(soya)
     sd.text((W / 2, Y + 5), matn, font=f, fill=210, anchor="mm")
