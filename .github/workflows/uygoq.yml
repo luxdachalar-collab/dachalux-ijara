@@ -3,11 +3,12 @@ name: Uygoq
 on:
   push:
     paths: ["mac/uygoq/**", ".github/workflows/uygoq.yml"]
+concurrency: { group: "uygoq-${{ github.ref }}", cancel-in-progress: true }
 permissions:
   contents: read
 jobs:
   yig:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
