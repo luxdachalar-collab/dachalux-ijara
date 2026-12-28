@@ -1492,12 +1492,14 @@ const tvToliq = (nomi: string) => /^(\d|(oilaviy|family)$)/i.test(nomi) ? `${nom
 // Egasi (2026-12-28): opisaniyada faqat nomi, telefon va domen, boshqa hech narsa yo'q. Hamma tarmoqda bir xil
 const tvMatn = (v: any): string => [`🏡 ${tvToliq(String(v.nomi))}`, `📞 ${TV_TELEFON}`, "🌐 www.dachalux.uz"].join("\n");
 
-const tvQayerga = (v: any) => `${v.hisob} (${v.tur === "oddiy" ? "oddiy" : "probniy"} Reels)${v.hisob === "dacha_lux" ? " + Facebook, YouTube, TikTok" : ""}`;
+const tvQayerga = (v: any) => `${v.hisob} (${v.tur === "oddiy" ? "oddiy" : "probniy"} Reels)${v.hisob === "dacha_lux" ? " + Facebook, YouTube" : ""}`;
+// TikTok vaqtincha o'chiq: Mac'ning interneti uning yuklash serveriga ulanmayapti (2026-12-28, 18 urinishdan 0 tasi). Yoqish: tv_tiktok = "1"
+const tvTiktok = async () => (await getSet("tv_tiktok")) === "1" && !!(await getSet("tiktok"));
 async function tvKerak(v: any): Promise<string[]> {
   const nets = ["ig"];
   if (v.hisob === "dacha_lux") {
     nets.push("frl", "yt");
-    if (await getSet("tiktok")) nets.push("tt");
+    if (await tvTiktok()) nets.push("tt");
   }
   // kod — yuklangan, vaqtini kutyapti; boshlandi — javobi kelmagan: ikkalasiga ham qayta yuklanmaydi (ikki marta chiqib ketmasin)
   return nets.filter((k) => !v.joylangan?.[k]?.ok && !v.joylangan?.[k]?.boshlandi && !v.joylangan?.[k]?.kod);
@@ -1592,7 +1594,7 @@ async function tvTanla(fayllar: TvFayl[], hisob: string, vaqt: number): Promise<
   for (const f of fayllar) {
     if (tvNom(f.fayl) || rows.some((x) => x.izi === f.izi)) continue;
     await db.from(TV).insert({ fayl: f.fayl, izi: f.izi, holat: "nomsiz" });
-    await notifyAdmins(`✏️ <b>${esc(f.fayl)}</b>: fayl nomidan dacha nomini tushunmadim. Papkada nomini o'zgartiring, masalan <b>Climber 2.mp4</b>, keyin o'zi olinadi.`).catch(() => {});
+    await tvXato(`✏️ <b>${esc(f.fayl)}</b>: fayl nomidan dacha nomini tushunmadim. Papkada nomini o'zgartiring, masalan <b>Climber 2.mp4</b>, keyin o'zi olinadi.`);
   }
   const v = tvNavbatdagi(fayllar, rows, tvIzlar(rows), await tvQolda(), hisob, vaqt);
   if (v) delete v.qolda;
@@ -1635,7 +1637,7 @@ async function tvIsh(fayllar: { fayl: string; izi: string }[]): Promise<any | nu
       else v = await tvQator(fayllar, slot.hisob, slot.vaqt, iso(slot.vaqt));
       if (!v && now - Number(await getSet("tv_bosh_xabar") || 0) > 86400000) {
         await setSet("tv_bosh_xabar", String(now));
-        await notifyAdmins(`📭 Tayyor videolar: ${slot.hisob} uchun papkada yangi video qolmadi. Papkaga yangi video qo'shing.`).catch(() => {});
+        await tvXato(`📭 Tayyor videolar: ${slot.hisob} uchun papkada yangi video qolmadi. Papkaga yangi video qo'shing.`);
       }
     }
   }
@@ -1664,7 +1666,7 @@ const TV_KUN = 7; // shuncha kun oldinga ko'rsatiladi
 const tvPapka = async (): Promise<TvFayl[]> => JSON.parse(await getSet("tv_papka") || "[]");
 async function videoKorish() {
   const now = Date.now(), k = tashKun(now);
-  const yoqilgan = (await getSet("tv_yoqilgan")) === "1", tt = !!(await getSet("tiktok"));
+  const yoqilgan = (await getSet("tv_yoqilgan")) === "1", tt = await tvTiktok();
   const fayllar = await tvPapka(), rows = await tvHammasi(), qolda = await tvQolda(), izlar = tvIzlar(rows);
   const korindi = Number(await getSet("tv_mac_korindi") || 0);
   const qator = (ts: number, x: any) => ({ ts, vaqt: tashVaqt(ts).slice(11), sana: tashVaqt(ts).slice(0, 10), kun: tashKun(ts) - k, ...x });
@@ -1767,23 +1769,18 @@ async function tvPost(id: number, net: string, davom = 0, eni = 9, boyi = 16, ha
     const a = await accInfo(accOfPlat(v.hisob));
     if (!a?.ig) throw new Error("Instagram ulanmagan");
     // Muqova: yozuvli rasm (Mac yasaydi). Birinchi urinish o'tmasa, rasmsiz: shu kadrning o'zi muqova bo'ladi
-    const thumb = rasm && v.urinish < 2 ? { cover_url: db.storage.from(BUCKET).getPublicUrl(tvMuqovaYoli(id)).data.publicUrl + "?v=" + Date.now() }
+    const thumb = rasm && (v.urinish < 2 || /^havola/.test(v.joylangan?.ig?.xato || "")) ? { cover_url: db.storage.from(BUCKET).getPublicUrl(tvMuqovaYoli(id)).data.publicUrl + "?v=" + Date.now() }
       : muqova > 0 && muqova < 900000 ? { thumb_offset: String(Math.round(muqova)) } : {};
+    // Instagram videoni Mac'dan havola orqali o'zi oladi. To'g'ridan-to'g'ri yuklash (resumable) katta faylga 400 beradi va
+    // trial_params'ni indamay tashlab yuborib, probniyni oddiy Reels qiladi (2026-12-28 da ko'rildi).
+    if (!havola) return { havola: true };
+    if (!/^https:\/\/video\.dachalux\.uz\/[\w-]{43}\.mp4$/.test(havola)) throw new Error("havola noto'g'ri");
     // Probniy (trial_params): faqat obunachi bo'lmaganlarga ko'rinadi; MANUAL — o'zi hech qachon oddiy Reels'ga aylanmaydi
-    // Meta trial_params'ni faqat video_url bilan qabul qiladi, resumable yuklashda indamay oddiy Reels qiladi (2026-12-28 da ko'rildi).
-    // Shuning uchun Mac shu video uchun vaqtinchalik havola ochadi.
-    if (v.tur !== "oddiy") {
-      if (!havola) return { havola: true };
-      if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/[\w-]{43}\.mp4$/.test(havola)) throw new Error("havola noto'g'ri");
-      const c = await graph("POST", `/${a.ig}/media`, {
-        media_type: "REELS", video_url: havola, caption: tvMatn(v), trial_params: { graduation_strategy: "MANUAL" }, ...thumb, access_token: a.tok,
-      });
-      return { kod: String(c.id) };
-    }
     const c = await graph("POST", `/${a.ig}/media`, {
-      media_type: "REELS", upload_type: "resumable", caption: tvMatn(v), share_to_feed: "false", ...thumb, access_token: a.tok,
+      media_type: "REELS", video_url: havola, caption: tvMatn(v), ...thumb, access_token: a.tok,
+      ...(v.tur === "oddiy" ? { share_to_feed: "false" } : { trial_params: { graduation_strategy: "MANUAL" } }),
     });
-    return { kod: String(c.id), manzil: `https://rupload.facebook.com/ig-api-upload/v25.0/${c.id}`, tok: a.tok };
+    return { kod: String(c.id) };
   }
   if (net === "frl") {
     const a = await accInfo(accOfPlat("dacha_lux"));
@@ -1845,21 +1842,20 @@ async function tvYuklandi(id: number, net: string, b: any) {
   }
   return tvBelgi(id, net, { ok: true, url: String(b.url || ""), vaqt });
 }
-function tvHisobot(v: any): string {
-  const j = v.joylangan || {};
-  return Object.keys(TV_NETS).filter((k) => j[k]).map((k) => {
-    const q = j[k], n = TV_NETS[k], soat = q.vaqt ? tashVaqt(q.vaqt).slice(0, 16) : "";
-    if (q.ok) return `✅ ${n}${soat ? ` (${soat} ${k === "tt" ? "da eslataman" : "da ochiladi"})` : ""}${q.url ? ": " + esc(q.url) : ""}`;
-    if (q.kod) return `🕐 ${n}: yuklandi, vaqtida chiqadi`;
-    if (q.boshlandi) return `❓ ${n}: javob kelmadi, chiqqan-chiqmaganini o'zingiz ko'ring`;
-    return `⚠️ ${n}: ${esc(String(q.xato || "xato"))}`;
-  }).join("\n");
-}
-const tvXabar = (v: any, qosh = "", tugma = false) => Promise.all(ADMIN_IDS.map((adm) => tg("sendMessage", {
-  chat_id: adm, parse_mode: "HTML", disable_web_page_preview: true,
-  text: `🎬 <b>${esc(tvToliq(v.nomi))}</b> (${esc(v.fayl)})\n${esc(tvQayerga(v))}\n\n${[tvHisobot(v), qosh].filter(Boolean).join("\n")}`,
-  ...(tugma ? { reply_markup: { inline_keyboard: [[{ text: "🔁 Qayta urinish", callback_data: "tv:ok:" + v.id }]] } } : {}),
+// Egasi (2026-12-29): botga faqat xato keladi, u ham hamma urinish tugagach. Chiqqanlari va jadval Admin paneldagi "🎬 Video" bo'limida.
+const TV_OCHIR = { text: "✅ Tasdiqlash", callback_data: "tv:ochir" };
+const tvXato = (text: string, tugmalar: any[] = []) => Promise.all(ADMIN_IDS.map((adm) => tg("sendMessage", {
+  chat_id: adm, parse_mode: "HTML", disable_web_page_preview: true, text, reply_markup: { inline_keyboard: [[...tugmalar, TV_OCHIR]] },
 }).catch(() => {})));
+const tvNoaniq = (v: any) => Object.keys(TV_NETS).filter((k) => v.joylangan?.[k]?.boshlandi && !v.joylangan[k].ok && !v.joylangan[k].kod);
+function tvXabar(v: any, nets: string[], xato = "", qayta = false) {
+  const sabab = (k: string) => {
+    const q = v.joylangan?.[k] || {};
+    return esc(String(q.xato || xato || (q.boshlandi ? "javob kelmadi, chiqqan-chiqmaganini ko'ring" : "noma'lum xato")));
+  };
+  return tvXato(`⚠️ <b>${esc(tvToliq(v.nomi))}</b> chiqmadi\n${esc(v.fayl)} · ${esc(v.hisob)}${v.vaqt ? " · " + tashVaqt(Date.parse(v.vaqt)).slice(0, 16) : ""}\n\n${
+    nets.map((k) => `${TV_NETS[k]}: ${sabab(k)}`).join("\n")}`, qayta ? [{ text: "🔁 Qayta urinish", callback_data: "tv:ok:" + v.id }] : []);
+}
 
 // Mac ishni tugatdi (yoki xato chiqdi)
 async function tvTugat(id: number, xato = "") {
@@ -1867,21 +1863,28 @@ async function tvTugat(id: number, xato = "") {
   if (v.holat !== "ishlanmoqda") return;
   if (!v.urinish) { // namuna yasashda xato: hech narsa yuklanmagan, video keyin qayta tanlanadi
     await db.from(TV).delete().eq("id", id);
-    await notifyAdmins(`⚠️ ${esc(v.fayl)}: namuna yasalmadi. ${esc(xato)}`).catch(() => {});
+    await tvXato(`⚠️ ${esc(v.fayl)}: namuna yasalmadi. ${esc(xato)}`);
     return;
   }
   const qolgan = await tvKerak(v), igKut = !!v.joylangan?.ig?.kod;
   const on = (await getSet("tv_yoqilgan")) === "1";
+  // Havola ochilmasa (internet yoki Cloudflare), Instagram'ga hali hech narsa bormagan: vaqtidan 6 soat o'tguncha indamay uriniladi
+  const havolaXato = /^havola/.test(v.joylangan?.ig?.xato || "") && Date.now() < Date.parse(v.vaqt || "") + 6 * 3600000;
+  if (havolaXato && on && v.urinish >= 2) {
+    await db.from(TV).update({ holat: "qayta", urinish: 1 }).eq("id", id);
+    return;
+  }
   if (!qolgan.length || v.urinish >= 3) {
     await db.from(TV).update({ holat: igKut ? "tayyor" : "tugadi", vaqt: v.vaqt || iso(Date.now()) }).eq("id", id);
     if (!on && v.vaqt) await tvToxtat(); // yuklanayotganda o'chirilgan bo'lsa, vaqtida chiqib ketmasin
-    if (qolgan.length || xato) await tvXabar(v, xato ? "⚠️ " + esc(xato) : "");
+    const chiqmadi = [...qolgan, ...tvNoaniq(v)];
+    if (chiqmadi.length) await tvXabar(v, chiqmadi, xato);
     return;
   }
   // Instagram yuklangan bo'lsa u vaqtida chiqaveradi, qolgan tarmoqlar keyin qayta uriniladi
   await db.from(TV).update({ holat: "qayta", vaqt: v.vaqt || iso(Date.now()) }).eq("id", id);
   if (!on && v.vaqt) await tvToxtat();
-  await tvXabar(v, [xato ? "⚠️ " + esc(xato) : "", on ? "🔁 Yuklanmaganini 20 daqiqadan keyin yana urinaman." : ""].filter(Boolean).join("\n"), !on);
+  if (!on) await tvXabar(v, qolgan, xato, true); // jadval yoqiq bo'lsa, 20 daqiqadan keyin o'zi indamay qayta urinadi
 }
 
 // ----- Vaqtida chiqarish: ?ping dan, har 5 daqiqada (Mac o'chiq bo'lsa ham) -----
@@ -1917,13 +1920,13 @@ async function tvChiqar() {
     }
     const h = await tvOl(v.id);
     if (h.holat === "tayyor") await db.from(TV).update({ holat: "tugadi" }).eq("id", v.id);
-    await tvXabar(h);
+    if (h.joylangan?.ig?.xato && (h.holat === "tugadi" || h.joylangan.ig.boshlandi)) await tvXabar(h, ["ig"]); // yana urinadigan bo'lsa jim
   }
   // Mac uzoq o'chiq tursa zaxira tugaydi: kuniga bir marta eslatamiz
   const korindi = Number(await getSet("tv_mac_korindi") || 0);
   if (korindi && now - korindi > 26 * 3600000 && (await getSet("tv_yoqilgan")) === "1" && now - Number(await getSet("tv_mac_eslatma") || 0) > 86400000) {
     await setSet("tv_mac_eslatma", String(now));
-    await notifyAdmins("💻 Mac bir kundan beri yoqilmadi. Tayyor videolar chiqishi uchun uni yoqib, internetga ulab qo'ying.").catch(() => {});
+    await tvXato("💻 Mac bir kundan beri yoqilmadi. Tayyor videolar chiqishi uchun uni yoqib, internetga ulab qo'ying.");
   }
   // Facebook o'z vaqtida o'zi chiqaradi, bu yerda faqat tekshiramiz
   const { data: fb } = await db.from(TV).select("*").eq("hisob", "dacha_lux").in("holat", ["tugadi", "qayta"]).lte("vaqt", iso(now - 5 * 60000)).gte("vaqt", iso(now - 6 * 3600000)).limit(10);
@@ -1935,7 +1938,7 @@ async function tvChiqar() {
       if (h.done) await tvBelgi(v.id, "frl", { ok: true, url: h.url });
     } catch (e) {
       await tvBelgi(v.id, "frl", { boshlandi: true, xato: String((e as Error)?.message).slice(0, 300) });
-      await notifyAdmins(`⚠️ ${esc(tvToliq(v.nomi))}: ${esc(String((e as Error)?.message).slice(0, 300))}`).catch(() => {});
+      await tvXabar(await tvOl(v.id), ["frl"]);
     }
   }
 }
@@ -1988,7 +1991,7 @@ async function tvPanel(chat: number, msg?: number) {
   }
   const body = {
     chat_id: chat,
-    text: `🎬 Tayyor videolar: ${on ? "▶️ YOQILGAN" : "⏸ O'CHIQ"}\n\n${L.join("\n\n")}\n\n▶️ YouTube: bugun ${soat("yt")}\n🎵 TikTok (qoralama, eslatma): bugun ${soat("tt")}\n\n💻 Mac: ${(await getSet("tv_mac")) ? `ulangan${korindi ? ", oxirgi marta " + tashVaqt(korindi) : ""}` : "ulanmagan"}\n✏️ Nomi tushunarsiz: ${son(["nomsiz"])}`,
+    text: `🎬 Tayyor videolar: ${on ? "▶️ YOQILGAN" : "⏸ O'CHIQ"}\n\n${L.join("\n\n")}\n\n▶️ YouTube: bugun ${soat("yt")}\n🎵 TikTok: ${await tvTiktok() ? "bugun " + soat("tt") : "vaqtincha o'chiq"}\n\n💻 Mac: ${(await getSet("tv_mac")) ? `ulangan${korindi ? ", oxirgi marta " + tashVaqt(korindi) : ""}` : "ulanmagan"}\n✏️ Nomi tushunarsiz: ${son(["nomsiz"])}`,
     reply_markup: { inline_keyboard: [
       [{ text: on ? "⏸ O'chirish" : "▶️ Yoqish", callback_data: on ? "tv:off" : "tv:on" }, { text: "👀 Namuna ko'rish", callback_data: "tv:namuna" }],
     ] },
@@ -2029,7 +2032,12 @@ async function tvTugma(cq: any) {
       return javob("O'tkazib yuborildi");
     }
     await setSet("tv_hozir", JSON.stringify({ id: v.id, rejim: "post" }));
-    return javob("Mac yoqiq bo'lsa, 10-20 daqiqada chiqadi, xabar beraman", true);
+    return javob("Mac yoqiq bo'lsa, 10-20 daqiqada chiqadi. Natijasi: Admin panel, 🎬 Video", true);
+  }
+  if (amal === "ochir") { // "Tasdiqlash": xato hal bo'ldi, xabar o'chadi (Telegram 48 soatdan eskisini o'chirtirmaydi)
+    await javob();
+    const r = await tg("deleteMessage", { chat_id: chat, message_id: msg }).catch(() => null);
+    return r?.ok ? r : tg("editMessageText", { chat_id: chat, message_id: msg, text: "✅ Tasdiqlandi" });
   }
   if (amal === "namuna") {
     if (!(await getSet("tv_mac"))) return javob("Mac hali ulanmagan", true);

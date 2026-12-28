@@ -1,7 +1,7 @@
 """DachaLux: tayyor videolarni Mac papkasidan to'g'ridan-to'g'ri Instagram, Facebook, YouTube va TikTok'ka yuklaydi.
 
 launchd har 15 daqiqada ishga tushiradi (o'rnatish: mac/ornatish.command). Bot nima qilishni aytadi (?tvish), video
-papkadan to'g'ridan-to'g'ri tarmoqlarga yuklanadi, faqat probniy Reels vaqtinchalik havola orqali (tayyorlash qoidasi: youtube/tayyor.py). Asl videolar faqat o'qiladi, vaqtinchalik nusxa o'chadi.
+papkadan to'g'ridan-to'g'ri tarmoqlarga yuklanadi, Instagram esa videoni shu Mac'dan video.dachalux.uz havolasi orqali o'zi oladi (tayyorlash qoidasi: youtube/tayyor.py). Asl videolar faqat o'qiladi, vaqtinchalik nusxa o'chadi.
 Kalitlar jurnalga yozilmaydi.
 """
 import base64
@@ -38,6 +38,7 @@ try:
 except ImportError:
     SSL = ssl.create_default_context()
 
+DOMEN = os.environ.get("DACHALUX_DOMEN") or "video.dachalux.uz"
 TURLAR = (".mp4", ".mov", ".m4v")
 MIN_DAVOM, MAX_DAVOM = 5, tayyor.MAX_DAVOM
 BIR_YOQISHDA = 8  # bir ishga tushganda ko'pi bilan shuncha video
@@ -263,28 +264,29 @@ def bir_fayl(fayl, yol):
 
 
 def tunnel(port, yol):
-    """cloudflared'ni ochadi va havola internetda ishlashini tekshiradi. Qaytaradi: (jarayon, havola)."""
-    p = subprocess.Popen(["cloudflared", "tunnel", "--config", os.devnull, "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"],
+    """dachalux.uz dagi doimiy tunnelni shu video uchun ochadi va havola internetda ishlashini tekshiradi. Qaytaradi: (jarayon, havola)."""
+    kalit = os.path.join(UY, "tunnel.json")
+    with open(kalit, encoding="utf-8") as f:
+        nom = json.load(f)["TunnelID"]
+    p = subprocess.Popen(["cloudflared", "tunnel", "--config", os.devnull, "--no-autoupdate", "run", "--credentials-file", kalit,
+                          "--url", f"http://127.0.0.1:{port}", nom],
                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
-    manzil, xatolar, ulandi = [], [], threading.Event()
+    xatolar, ulandi = [], threading.Event()
 
     def oqi_():  # oxirigacha o'qiladi, aks holda cloudflared yozolmay to'xtab qoladi
         for q in p.stderr:
-            m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", q)
-            if m and not manzil and "api.trycloudflare" not in m[0]:
-                manzil.append(m[0])
             if "Registered tunnel connection" in q:
                 ulandi.set()
             if re.search(r"\bERR\b|failed|error", q):
-                xatolar.append(re.sub(r"[a-z0-9-]+\.trycloudflare\.com", "***", q.strip())[-200:])
+                xatolar.append(q.strip().replace(yol, "***")[-200:])
         ulandi.set()  # dastur yopilib qoldi: bekorga kutilmasin
     threading.Thread(target=oqi_, daemon=True).start()
     try:
-        if not ulandi.wait(90) or not manzil:
-            raise RuntimeError("vaqtinchalik havola ochilmadi " + (xatolar[-1] if xatolar else ""))
-        url, xato = manzil[0] + yol, ""
-        for i in range(12):
-            time.sleep(5 if i else 12)  # nom juda erta so'ralsa, Mac "yo'q" degan javobni eslab qoladi
+        if not ulandi.wait(90) or p.poll() is not None:
+            raise RuntimeError("havola ochilmadi " + (xatolar[-1] if xatolar else ""))
+        url, xato = f"https://{DOMEN}{yol}", ""
+        for _ in range(12):
+            time.sleep(5)
             try:
                 st, b = http_(url, headers={"range": "bytes=0-99"}, timeout=20)
                 if st == 206 and len(b) == 100:
@@ -292,7 +294,7 @@ def tunnel(port, yol):
                 xato = f"HTTP {st}"
             except (OSError, http.client.HTTPException) as e:
                 xato = type(e).__name__
-        raise RuntimeError(f"vaqtinchalik havola ishlamadi ({xato})")
+        raise RuntimeError(f"havola ishlamadi ({xato})")
     except BaseException:
         yop(p)
         raise
@@ -309,21 +311,21 @@ def yop(p):
 
 @contextlib.contextmanager
 def havola(fayl):
-    """Faylga vaqtinchalik maxfiy havola (Cloudflare tunnel): video Mac'ning o'zidan o'qiladi, blokdan chiqilganda havola yopiladi."""
+    """Faylga maxfiy havola (dachalux.uz tunneli): video Mac'ning o'zidan o'qiladi, blokdan chiqilganda havola yopiladi."""
     yol = f"/{secrets.token_urlsafe(32)}.mp4"
     server = bir_fayl(fayl, yol)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     p = None
     try:
-        for i in range(4):  # bepul havola har doim ham birinchi urinishda ochilavermaydi
+        for i in range(2):  # qolgani 20 daqiqadan keyingi urinishda
             try:
                 p, url = tunnel(server.server_port, yol)
                 break
             except RuntimeError as e:
                 log(f"  {e}")
-                if i == 3:
+                if i:
                     raise
-                time.sleep(30 * (i + 1))
+                time.sleep(60)
         yield url
     finally:
         if p:
@@ -332,8 +334,9 @@ def havola(fayl):
         server.server_close()
 
 
-def probniy(asos, fayl):
-    """Meta probniy (trial) Reels'ni faqat havola orqali oladi: to'g'ridan-to'g'ri yuklansa, indamay oddiy Reels qilib chiqaradi."""
+def instagram(asos, fayl):
+    """Instagram videoni havoladan o'zi oladi. To'g'ridan-to'g'ri yuklash ishonchsiz chiqdi (2026-12-28): 25 MB dan katta fayl va yozuvli
+    muqovaga 400 qaytaradi, probniy (trial) Reels'ni esa indamay oddiy qilib chiqaradi."""
     with havola(fayl) as url:
         kod = tekshir(bot("tvpost", {**asos, "havola": url}, urinish=1))["kod"]
         for _ in range(120):  # Instagram videoni olib bo'lguncha havola ochiq turadi (20 daqiqagacha)
@@ -404,32 +407,7 @@ def yt_kalit():
     raise RuntimeError("YouTube kaliti kelmadi")
 
 
-def oddiy(asos, fayl, olcham, asl):
-    """Oddiy Reels to'g'ridan-to'g'ri yuklanadi (egasi: Cloudflare faqat probniyga). 2026-12-28: yozuvli muqova (cover_url) bilan
-    Instagram 400 qaytardi, 720x1280 videolar kadr muqovasi (thumb_offset) bilan o'tdi, 1080x1920 lisi 5 marta o'tmadi.
-    Shuning uchun: to'liq sifatli nusxa, keyin asl video, oxiri 720p nusxa."""
-    for nom in "nusxa", "asl", "720p":
-        if nom == "asl":
-            nus, nus_olcham = fayl, olcham
-            fayl, olcham = asl()
-            if fayl == nus:
-                continue
-        elif nom == "720p":
-            fayl = nus + ".720.mp4"
-            olcham = (nus_olcham[0], *tayyor.kichik(nus, fayl))
-        c = tekshir(bot("tvpost", {"id": asos["id"], "net": "ig", "davom": round(olcham[0], 1), "eni": olcham[1], "boyi": olcham[2],
-                                   "muqova": asos.get("muqova", 0)}))
-        try:
-            kod = meta(c, fayl)
-            log(f"  ig: {nom} qabul qilindi, {olcham[1]}x{olcham[2]}, {os.path.getsize(fayl) >> 20} MB")
-            return kod
-        except (RuntimeError, OSError, http.client.HTTPException) as ex:
-            log(f"  ig ({nom}, {olcham[1]}x{olcham[2]}, {os.path.getsize(fayl) >> 20} MB): {type(ex).__name__} {ex}")
-            xato = ex
-    raise xato
-
-
-def joyla(v, net, fayl, olcham, asl):
+def joyla(v, net, fayl, olcham):
     asos = {"id": v["id"], "net": net}
     tok = yt_kalit() if net == "yt" else ""
     if net == "ig":
@@ -445,13 +423,10 @@ def joyla(v, net, fayl, olcham, asl):
         except Exception as ex:  # muqovasiz ham chiqaveradi
             log(f"  muqova yasalmadi: {type(ex).__name__} {str(ex)[:150]}")
     c = tekshir(bot("tvpost", {**asos, "davom": round(olcham[0], 1), "eni": olcham[1], "boyi": olcham[2]}))
-    if net in ("ig", "frl"):
-        if c.get("havola"):  # probniy Reels
-            tekshir(bot("tvyuklandi", {**asos, "kod": probniy(asos, fayl)}))
-            return
-        if net == "ig":
-            tekshir(bot("tvyuklandi", {**asos, "kod": oddiy(asos, fayl, olcham, asl)}))
-            return
+    if net == "ig":
+        tekshir(bot("tvyuklandi", {**asos, "kod": instagram(asos, fayl)}))
+        return
+    if net == "frl":
         uzun = "maydon" in c
         if uzun:  # javobi yo'qolsa ikkinchi marta yuklanmasin
             tekshir(bot("tvbelgi", {**asos, "boshlandi": True}))
@@ -498,7 +473,7 @@ def ish(v, src):
                 return
             for net in v["kerak"]:
                 try:
-                    joyla(v, net, *nusxa(variant if net == "ig" else 0), lambda: nusxa(0))  # o'zgartirilgan nusxa faqat Instagram'ga
+                    joyla(v, net, *nusxa(variant if net == "ig" else 0))  # o'zgartirilgan nusxa faqat Instagram'ga
                     log(f"  {net}: yuklandi")
                 except Noaniq as ex:
                     log(f"  {net}: {ex}")  # botda "boshlandi" belgisi qoladi

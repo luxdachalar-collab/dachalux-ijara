@@ -19,7 +19,7 @@ mkdir -p "$UY/bin"
 ln -sf "$("$UY/venv/bin/python3" -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" "$UY/bin/ffmpeg"
 FILTRLAR="$("$UY/bin/ffmpeg" -hide_banner -filters 2>/dev/null || true)"
 case "$FILTRLAR" in *zscale*) ;; *) echo "ffmpeg ishlamadi (zscale yo'q)"; exit 1 ;; esac
-# cloudflared: faqat probniy Reels yuklanayotganda vaqtinchalik havola ochadi. Versiya va nazorat yig'indisi qotirilgan
+# cloudflared: Instagram videoni olayotganda video.dachalux.uz havolasini ochadi (kaliti: tunnel.json). Versiya va nazorat yig'indisi qotirilgan
 CF=2026.10.7
 if [ "$("$UY/bin/cloudflared" --version 2>/dev/null | awk '{print $3}')" != "$CF" ]; then
   case "$(uname -m)" in
