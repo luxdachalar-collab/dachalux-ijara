@@ -2,7 +2,7 @@
 
 Videoga hech qanday yozuv yoki kadr qo'shilmaydi.
 variant 0 — dacha.lux, Facebook, YouTube, TikTok'ka: videoning o'zi, tasviri qayta siqilmaydi. Faqat Instagram talabidan katta fayl
-(4K, 25 Mbit/s yoki 300 MB dan ortiq) 1080 ga tushiriladi.
+(4K, 25 Mbit/s yoki 300 MB dan ortiq) 1080 ga tushiriladi, kadrlari takrorlangan video esa toza 30 kadr qilinadi.
 variant 1 — dacha_lux Instagram'iga: sal boshqacha nusxa (3,5% yaqin, rangi ozgina yorqin, boshidan 0,2 soniya qirqilgan).
 
 Kompyuterda sinash: python3 youtube/tayyor.py video.mp4 chiqish.mp4 [variant]
@@ -48,18 +48,47 @@ def mos(m):
             and m["kodek"] in ("h264", "hevc") and m["rang420"])
 
 
+def takror(src, fps):
+    """Montajda 30 kadrli video 60 qilib saqlansa, kadrlar ikki martadan yoziladi va Instagram'da qotib-qotib ko'rinadi
+    (2026-12-28, "001. OROL 2"). Qaytaradi: kadrlarni tekislaydigan ffmpeg filtri va yangi tezlik; silliq bo'lsa ("", fps)."""
+    r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", src, "-an", "-vf",
+                        "scale=270:-2,format=gray,tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-",
+                        "-f", "null", "-"], capture_output=True)
+    return ritm([float(x.split(b"=")[1]) for x in r.stdout.splitlines() if x.startswith(b"lavfi.signalstats.YAVG=")], fps)
+
+
+def ritm(farq, fps):
+    """farq: ketma-ket kadrlar farqi (0 ga yaqin = takror kadr)."""
+    if fps >= 46:
+        # Harakatdagi kadrlarning 5 foizidan ko'pi takror bo'lsa, aynan ikkiga bo'linadi: silliq joylari ham bir tekis qoladi
+        harakat = [i for i in range(1, len(farq) - 1) if min(farq[i - 1], farq[i + 1]) > 0.5]
+        yomon = sum(farq[i] < 0.35 * min(farq[i - 1], farq[i + 1]) for i in harakat)
+        return ("framestep=2", fps / 2) if len(harakat) >= 20 and yomon > 0.05 * len(harakat) else ("", fps)
+    for n in 5, 6:  # 24 yoki 25 kadrli video 30 qilib saqlangan: har n kadrdan bittasi takror
+        jami = bor = 0
+        for i in range(0, len(farq) - n + 1, n):
+            q = sorted(farq[i:i + n])
+            if q[-1] >= 0.5:  # tasvir qimirlamasa bilib bo'lmaydi
+                jami += 1
+                bor += q[0] < 0.2 * q[1]
+        if jami >= 12 and bor >= 0.9 * jami and fps * (n - 1) / n >= 23:
+            return f"decimate=cycle={n}", fps * (n - 1) / n
+    return "", fps
+
+
 def tayyorla(src, out, variant=0):
     """Qaytaradi: tayyor faylning davomi, eni, bo'yi."""
     m = malumot(src)
+    tekis, m["fps"] = takror(src, m["fps"])
     # Joylashuv kabi yashirin ma'lumotlar olib tashlanadi, boshi oldinga olinadi (Instagram talabi)
     umumiy = ["-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", -1, "-movflags", "+faststart"]
-    if not variant and mos(m):
+    if not variant and not tekis and mos(m):
         ff("-i", src, *umumiy, "-c:v", "copy", *(["-tag:v", "hvc1"] if m["kodek"] == "hevc" else []),
            *(["-c:a", "copy"] if m["ovoz"] in (None, "aac") else ["-c:a", "aac", "-b:a", "256k"]), out)
         return m["davom"], m["w"], m["h"]
     k = min(1, 1080 / min(m["w"], m["h"]), 1920 / max(m["w"], m["h"]))
     w, h = round(m["w"] * k / 2) * 2, round(m["h"] * k / 2) * 2
-    f = []
+    f = [tekis] if tekis else []
     if not 23 <= m["fps"] <= 60.01:
         f.append(f"fps={30 if m['fps'] < 23 else 60}")
     if m["hdr"]:  # iPhone HDR -> oddiy rang (aks holda oqarib chiqadi)
@@ -75,18 +104,6 @@ def tayyorla(src, out, variant=0):
     ff(*(["-ss", kes] if kes else []), "-i", src, *umumiy, "-vf", ",".join(f), "-c:v", "libx264", "-preset", "slow", "-crf", 17,
        "-maxrate", f"{kbit}k", "-bufsize", f"{kbit}k", "-profile:v", "high", "-flags", "+cgop", "-c:a", "aac", "-b:a", "256k", "-ac", 2, out)
     return davom, w, h
-
-
-def siq(src, out, tomon):
-    """Instagram katta faylni olmaganda: 21 MB gacha, qisqa tomoni `tomon` dan oshmaydi, 30 kadrgacha. Qaytaradi: eni, bo'yi."""
-    m = malumot(src)
-    k = min(1, tomon / min(m["w"], m["h"]))
-    w, h = round(m["w"] * k / 2) * 2, round(m["h"] * k / 2) * 2
-    kbit = max(500, min(8000, int(21 * 8000 / m["davom"]) - 170))
-    ff("-i", src, "-vf", f"fps={min(30, m['fps'])},scale={w}:{h}:flags=lanczos,format=yuv420p", "-c:v", "libx264", "-preset", "slow", "-b:v", f"{kbit}k",
-       "-maxrate", f"{kbit * 3 // 2}k", "-bufsize", f"{kbit * 2}k", "-profile:v", "high", "-flags", "+cgop", "-c:a", "aac", "-b:a", "160k",
-       "-movflags", "+faststart", out)
-    return w, h
 
 
 def muqova(video):
