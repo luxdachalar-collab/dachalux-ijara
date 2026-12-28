@@ -60,10 +60,16 @@ def takror(src, fps):
 def ritm(farq, fps):
     """farq: ketma-ket kadrlar farqi (0 ga yaqin = takror kadr)."""
     if fps >= 46:
-        # Harakatdagi kadrlarning 5 foizidan ko'pi takror bo'lsa, aynan ikkiga bo'linadi: silliq joylari ham bir tekis qoladi
-        harakat = [i for i in range(1, len(farq) - 1) if min(farq[i - 1], farq[i + 1]) > 0.5]
-        yomon = sum(farq[i] < 0.35 * min(farq[i - 1], farq[i + 1]) for i in harakat)
-        return ("framestep=2", fps / 2) if len(harakat) >= 20 and yomon > 0.05 * len(harakat) else ("", fps)
+        # Harakatdagi kadrlarning 5 foizidan ko'pi yoki biror soniyada yarmidan ko'pi takror bo'lsa, aynan ikkiga bo'linadi:
+        # silliq joylari ham bir tekis qoladi
+        harakat = {i: farq[i] < 0.35 * min(farq[i - 1], farq[i + 1]) for i in range(1, len(farq) - 1) if min(farq[i - 1], farq[i + 1]) > 0.5}
+        if len(harakat) >= 20 and sum(harakat.values()) > 0.05 * len(harakat):
+            return "framestep=2", fps / 2
+        for a in range(0, len(farq), 30):
+            oyna = [harakat[i] for i in range(a, a + round(fps)) if i in harakat]
+            if len(oyna) >= 10 and sum(oyna) > 0.5 * len(oyna):
+                return "framestep=2", fps / 2
+        return "", fps
     for n in 5, 6:  # 24 yoki 25 kadrli video 30 qilib saqlangan: har n kadrdan bittasi takror
         jami = bor = 0
         for i in range(0, len(farq) - n + 1, n):
