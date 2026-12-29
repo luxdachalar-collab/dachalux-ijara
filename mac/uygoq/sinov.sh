@@ -27,6 +27,33 @@ kut 1 25 "tashqaridan o'zgartirilsa, o'zi qayta yoqadi"
 kill -TERM "$P"; wait "$P" || true
 kut 0 5 "dastur yopilganda odatiy holat qaytdi"
 
+pmset -g sched | grep -i "wakepoweron at 8:00PM" || { echo "XATO: 20:00 da uyg'onish o'rnatilmadi"; pmset -g sched; exit 1; }
+# Soxta bot: birinchi so'rovga "odatiy" buyrug'ini beradi, keyin hamma so'rovni faylga yozadi
+mkdir -p "$HOME/Library/Application Support/DachaLux"
+echo sinov-kaliti-sinov-kaliti-sinov-kaliti > "$HOME/Library/Application Support/DachaLux/kalit"
+cat > "$RUNNER_TEMP/bot.py" <<'P'
+import http.server, json, sys
+n = 0
+class S(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        global n; n += 1
+        q = json.loads(self.rfile.read(int(self.headers["content-length"])))
+        assert self.headers["x-mac-key"].startswith("sinov")
+        print(json.dumps(q), flush=True)
+        b = json.dumps({"videoTayyor": False, **({"buyruq": {"id": "b1", "amal": "odatiy"}} if n == 1 else {})}).encode()
+        self.send_response(200); self.send_header("content-length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    def log_message(self, *a): pass
+http.server.HTTPServer(("127.0.0.1", 8799), S).serve_forever()
+P
+python3 "$RUNNER_TEMP/bot.py" > "$RUNNER_TEMP/bot.txt" & S=$!
+UYGOQ_BOT="http://127.0.0.1:8799/?machol" "$B" & P=$!
+kut 1 20 "qayta ochildi"
+kut 0 45 "botdan kelgan buyruq bajarildi"
+sleep 2; cat "$RUNNER_TEMP/bot.txt"
+grep -q '"bajarildi": "b1"' "$RUNNER_TEMP/bot.txt" || { echo "XATO: javob botga qaytmadi"; exit 1; }
+kill "$S"; kill -TERM "$P"; wait "$P" || true
+defaults write uz.dachalux.uygoq rejim cheksiz
+
 "$B" & P=$!
 kut 1 20 "qayta ochilganda tanlangan rejim davom etdi"
 kill -9 "$P"; wait "$P" 2>/dev/null || true

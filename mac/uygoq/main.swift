@@ -12,7 +12,7 @@ let QOROVUL = "/Library/Application Support/DachaLux-Uygoq/qorovul.sh"
 let SUDOERS = "/etc/sudoers.d/dachalux-uygoq"
 
 // ----- Qaror (tizimga tegmaydi, --sinov shu yerni tekshiradi) -----
-enum Rejim: Equatable { case ochiq, cheksiz, gacha(Date) }
+enum Rejim: Equatable { case ochiq, cheksiz, gacha(Date), video(Date) } // video: yuklab bo'linguncha, ko'pi bilan shu vaqtgacha
 enum Himoya { case batareya, issiq }
 enum Issiqlik: Int { case normal, issiq, xavfli }
 struct Muhit { var tokda: Bool; var foiz: Int?; var issiqlik: Issiqlik }
@@ -27,7 +27,10 @@ struct Mantiq {
 
     /// Mac hozir uyg'oq turishi kerakmi. Himoya sababi yo'qolsa (tok ulansa, sovisa), tanlangan rejim o'zi davom etadi.
     mutating func qadam(_ m: Muhit, _ hozir: Date) -> Bool {
-        if case .gacha(let t) = rejim, hozir >= t { tanla(.ochiq) }
+        switch rejim {
+        case .gacha(let t), .video(let t): if hozir >= t { tanla(.ochiq) }
+        default: break
+        }
         if rejim == .ochiq { return false }
         if m.issiqlik == .normal { issiqdan = nil; sovuqdan = sovuqdan ?? hozir } else { sovuqdan = nil; issiqdan = issiqdan ?? hozir }
         if himoya == .batareya, m.tokda { himoya = nil }
@@ -38,6 +41,15 @@ struct Mantiq {
         }
         return himoya == nil
     }
+}
+
+/// Har kuni 20:00 da Mac o'zi uyg'onadi (pmset repeat). Zaryadda bo'lsa va rejim o'chiq bo'lsa, videolar yuklanguncha uyg'oq turadi.
+/// Zaryadsiz emas: Mac sumkada bo'lishi mumkin.
+let UYGONISH = 20
+func kunlikVaqti(_ hozir: Date, _ oxirgi: String, _ m: Muhit, _ r: Rejim, _ kal: Calendar = .current) -> String? {
+    let k = kal.dateComponents([.year, .month, .day, .hour, .minute], from: hozir)
+    let kun = "\(k.year!)-\(k.month!)-\(k.day!)"
+    return k.hour == UYGONISH && k.minute! < 15 && kun != oxirgi && m.tokda && r == .ochiq ? kun : nil
 }
 
 func sinov() {
@@ -64,6 +76,14 @@ func sinov() {
     t(!m.qadam(issiq, s(800)), "xavfli issiqlik darrov")
     m.tanla(.gacha(s(3600)))
     t(m.qadam(tok, s(3599)) && !m.qadam(tok, s(3600)) && m.rejim == .ochiq, "vaqt tugadi")
+    m.tanla(.video(s(3600)))
+    t(m.qadam(tok, s(10)) && !m.qadam(tok, s(3600)), "video rejimi abadiy qolmaydi")
+    var kal = Calendar(identifier: .gregorian)
+    kal.timeZone = TimeZone(identifier: "Asia/Tashkent")!
+    let kech = Date(timeIntervalSince1970: 1_798_556_700) // 2026-12-29 20:05 Toshkent
+    t(kunlikVaqti(kech, "", tok, .ochiq, kal) == "2026-12-29", "20:05 da boshlanadi")
+    t(kunlikVaqti(kech, "2026-12-29", tok, .ochiq, kal) == nil && kunlikVaqti(kech, "", bat, .ochiq, kal) == nil
+        && kunlikVaqti(kech, "", tok, .cheksiz, kal) == nil && kunlikVaqti(kech.addingTimeInterval(900), "", tok, .ochiq, kal) == nil, "20:00 shartlari")
     print("\(son) ta tekshiruv o'tdi")
 }
 
@@ -156,7 +176,7 @@ func ornatishSkripti() -> String {
     </dict></plist>
     PLIST
     cat > "$D/ruxsat" <<'RUXSAT'
-    #\(getuid()) ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1
+    #\(getuid()) ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1, /sbin/shutdown -h now
     RUXSAT
     chown -R root:wheel "$D" "$P"
     chmod 755 "$D/qorovul.sh"
@@ -167,12 +187,14 @@ func ornatishSkripti() -> String {
     mv -f "$D/ruxsat" \(SUDOERS)
     /bin/launchctl bootout system/\(NOM)-qorovul 2>/dev/null || true
     /bin/launchctl bootstrap system "$P"
+    /usr/bin/pmset repeat wakeorpoweron MTWRFSU \(UYGONISH):00:00
 
     """
 }
 func ruxsatBor() -> Bool {
     (try? String(contentsOfFile: QOROVUL, encoding: .utf8)) == QOROVUL_MATNI
         && ishga("/usr/bin/sudo", ["-n", "-l", "/usr/bin/pmset", "-a", "disablesleep", "1"]).kod == 0
+        && ishga("/usr/bin/sudo", ["-n", "-l", "/sbin/shutdown", "-h", "now"]).kod == 0
 }
 func ruxsatSora() -> Bool {
     let s = ornatishSkripti().replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
@@ -192,6 +214,14 @@ func ozOzidanOchilsin() {
     try? PropertyListSerialization.data(fromPropertyList: d, format: .xml, options: 0).write(to: URL(fileURLWithPath: "\(papka)/\(NOM).plist"))
 }
 
+// ----- Telegram bot bilan aloqa (/mac): holatni yuboradi, buyruqni oladi. Kalit video dasturiniki, jurnalga yozilmaydi -----
+let BOT = URL(string: ProcessInfo.processInfo.environment["UYGOQ_BOT"] ?? "https://xmuatfimdtuhpaitnwnt.supabase.co/functions/v1/dachalux-bot?machol")!
+func macKaliti() -> String? {
+    (try? String(contentsOfFile: NSHomeDirectory() + "/Library/Application Support/DachaLux/kalit", encoding: .utf8))?
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+}
+func videoDasturiBand() -> Bool { ishga("/usr/bin/pgrep", ["-f", "joylovchi.py"]).kod == 0 }
+
 // ----- Menyu -----
 final class Dastur: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var mantiq = Mantiq(), m = muhit()
@@ -207,6 +237,7 @@ final class Dastur: NSObject, NSApplicationDelegate, NSMenuDelegate {
         switch xotira.string(forKey: "rejim") {
         case "cheksiz": mantiq.tanla(.cheksiz)
         case "gacha": mantiq.tanla(.gacha(Date(timeIntervalSince1970: xotira.double(forKey: "gacha"))))
+        case "video": mantiq.tanla(.video(Date(timeIntervalSince1970: xotira.double(forKey: "gacha"))))
         default: break
         }
         menyu.delegate = self
@@ -220,6 +251,8 @@ final class Dastur: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         let t = Timer(timeInterval: 15, repeats: true) { [weak self] _ in self?.yangila() }
         RunLoop.main.add(t, forMode: .common) // menyu ochiq turganda ham ishlasin
+        let a = Timer(timeInterval: 30, repeats: true) { [weak self] _ in self?.aloqa() }
+        RunLoop.main.add(a, forMode: .common)
         // Zaryad ulanganda yoki uzilganda kutmasdan tekshiradi
         if let manba = IOPSNotificationCreateRunLoopSource({ _ in (NSApp.delegate as? Dastur)?.yangila() }, nil)?.takeRetainedValue() {
             CFRunLoopAddSource(CFRunLoopGetMain(), manba, .commonModes)
@@ -233,6 +266,10 @@ final class Dastur: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func yangila() {
         m = muhit()
+        if let kun = kunlikVaqti(Date(), xotira.string(forKey: "kunlik") ?? "", m, mantiq.rejim) {
+            xotira.set(kun, forKey: "kunlik")
+            mantiq.tanla(videoRejimi())
+        }
         qoy(mantiq.qadam(m, Date()))
         saqla()
         chiz()
@@ -260,7 +297,60 @@ final class Dastur: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .ochiq: xotira.set("ochiq", forKey: "rejim")
         case .cheksiz: xotira.set("cheksiz", forKey: "rejim")
         case .gacha(let t): xotira.set("gacha", forKey: "rejim"); xotira.set(t.timeIntervalSince1970, forKey: "gacha")
+        case .video(let t): xotira.set("video", forKey: "rejim"); xotira.set(t.timeIntervalSince1970, forKey: "gacha")
         }
+    }
+
+    func videoRejimi() -> Rejim { .video(Date().addingTimeInterval(4 * 3600)) }
+
+    func aloqa(keyin: (() -> Void)? = nil) {
+        guard let kalit = macKaliti(), !kalit.isEmpty else { return }
+        var h: [String: Any] = ["foiz": m.foiz ?? 0, "tokda": m.tokda, "qopqoq": qopqoqYopiq(), "band": videoDasturiBand(),
+                                "bajarildi": xotira.string(forKey: "buyruq") ?? "", "rejim": "ochiq",
+                                "himoya": mantiq.himoya == .issiq ? "issiq" : mantiq.himoya == .batareya ? "batareya" : ""]
+        switch mantiq.rejim {
+        case .ochiq: break
+        case .cheksiz: h["rejim"] = "cheksiz"
+        case .gacha(let t): h["rejim"] = "gacha"; h["gacha"] = Int(t.timeIntervalSince1970 * 1000)
+        case .video: h["rejim"] = "video"
+        }
+        var s = URLRequest(url: BOT, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        s.httpMethod = "POST"
+        s.setValue(kalit, forHTTPHeaderField: "x-mac-key")
+        s.setValue("application/json", forHTTPHeaderField: "content-type")
+        s.httpBody = try? JSONSerialization.data(withJSONObject: h)
+        URLSession.shared.dataTask(with: s) { [weak self] d, r, _ in
+            let j = (r as? HTTPURLResponse)?.statusCode == 200 ? d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } : nil
+            DispatchQueue.main.async {
+                if let keyin = keyin { return keyin() }
+                if let j = j { self?.javob(j) }
+            }
+        }.resume()
+    }
+
+    func javob(_ j: [String: Any]) {
+        if case .video = mantiq.rejim, j["videoTayyor"] as? Bool == true, !videoDasturiBand() { mantiq.tanla(.ochiq); yangila() }
+        guard let b = j["buyruq"] as? [String: Any], let id = b["id"] as? String, id != xotira.string(forKey: "buyruq") else { return }
+        var oxiri: (() -> Void)?
+        switch b["amal"] as? String {
+        case "cheksiz": mantiq.tanla(.cheksiz)
+        case "video": mantiq.tanla(videoRejimi())
+        case "soat1": mantiq.tanla(.gacha(Date().addingTimeInterval(3600)))
+        case "soat3": mantiq.tanla(.gacha(Date().addingTimeInterval(3 * 3600)))
+        case "odatiy": break
+        case "uxlat", "ochir":
+            if videoDasturiBand() { return } // keyingi so'rovda bot "yuklanyapti" deb kutadi
+            let ochir = b["amal"] as? String == "ochir"
+            oxiri = { [weak self] in
+                if !ochir { self?.mantiq.tanla(.ochiq); self?.yangila() }
+                if ochir { ishga("/usr/bin/sudo", ["-n", "/sbin/shutdown", "-h", "now"]) } else { ishga("/usr/bin/pmset", ["sleepnow"]) }
+            }
+        default: return
+        }
+        xotira.set(id, forKey: "buyruq") // bajarishdan oldin: o'chib yonganda takrorlanmasin
+        if b["amal"] as? String == "odatiy" { oxiri = { [weak self] in self?.mantiq.tanla(.ochiq); self?.yangila() } } // uxlab qolishdan oldin javob ketsin
+        yangila()
+        aloqa(keyin: oxiri ?? {})
     }
 
     func holatMatni() -> String {
@@ -273,6 +363,7 @@ final class Dastur: NSObject, NSApplicationDelegate, NSMenuDelegate {
         switch mantiq.rejim {
         case .ochiq: return "🌙 O'chiq: Mac odatdagidek uxlaydi"
         case .cheksiz: return "🟢 Uyg'oq: cheksiz"
+        case .video: return "🟢 Uyg'oq: videolar tayyor bo'lguncha"
         case .gacha(let t):
             let f = DateFormatter()
             f.dateFormat = "HH:mm"
@@ -302,6 +393,9 @@ final class Dastur: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .compactMap { $0 }.joined(separator: " · "))
         menu.addItem(.separator())
         tugma("Uyg'oq tur: cheksiz", #selector(cheksiz), mantiq.rejim == .cheksiz)
+        var video = false
+        if case .video = mantiq.rejim { video = true }
+        tugma("Uyg'oq tur: videolar tayyor bo'lguncha", #selector(videogacha), video)
         tugma("Uyg'oq tur: 1 soat", #selector(birSoat))
         tugma("Uyg'oq tur: 3 soat", #selector(uchSoat))
         tugma("O'chirish (Mac uxlasin)", #selector(ochir), mantiq.rejim == .ochiq)
@@ -328,6 +422,7 @@ final class Dastur: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if a.runModal() == .alertFirstButtonReturn { boshla(.cheksiz) }
     }
     @objc func cheksiz() { boshla(.cheksiz) }
+    @objc func videogacha() { boshla(videoRejimi()) }
     @objc func birSoat() { boshla(.gacha(Date().addingTimeInterval(3600))) }
     @objc func uchSoat() { boshla(.gacha(Date().addingTimeInterval(3 * 3600))) }
     @objc func ochir() { mantiq.tanla(.ochiq); yangila() }

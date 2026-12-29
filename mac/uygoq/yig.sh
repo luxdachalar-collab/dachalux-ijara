@@ -17,10 +17,11 @@ cat > "$A/Contents/Info.plist" <<'P'
   <key>CFBundleName</key><string>Uyg'oq</string>
   <key>CFBundleExecutable</key><string>Uygoq</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleShortVersionString</key><string>2.0</string>
+  <key>CFBundleVersion</key><string>2</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>LSUIElement</key><true/>
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 P
 codesign --force -s - "$A"
