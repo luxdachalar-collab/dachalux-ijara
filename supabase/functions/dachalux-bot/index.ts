@@ -2156,6 +2156,8 @@ async function mcSorov(req: Request): Promise<Response> {
   if (!b) return Response.json({ videoTayyor });
   if (b.id === q.bajarildi) {
     await setSet("mac_buyruq", null);
+    // Mac bu uchtasini javobi yetib borgach bajaradi: panel eski rejimni ko'rsatib qolmasin
+    if (["odatiy", "uxlat", "ochir"].includes(b.amal)) await setSet("mac_holat", JSON.stringify({ ...h, rejim: "ochiq", himoya: "" }));
     const izoh = b.amal === "uxlat" ? "😴 Mac uxlayapti." : b.amal === "ochir" ? "⏻ Mac o'chyapti." : "✅ Bajarildi.";
     if (b.msg) await mcPanel(b.chat, b.msg, izoh).catch(() => {});
     return Response.json({ videoTayyor });
