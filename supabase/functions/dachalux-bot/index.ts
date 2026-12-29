@@ -220,6 +220,7 @@ async function reply(u: any, send: Send) {
       return welcome(cq.message?.chat.id ?? cq.from.id, cq.from.id, l, send);
     }
     if (d.startsWith("tv:") && isAdmin(cq.from.id)) return tvTugma(cq);
+    if (d.startsWith("mc:") && isAdmin(cq.from.id)) return mcTugma(cq);
     return tg("answerCallbackQuery", { callback_query_id: cq.id });
   }
 
@@ -242,6 +243,7 @@ async function reply(u: any, send: Send) {
       : "▶️ Avtopostlar YOQILGAN — jadval bo'yicha chiqadi.\nTo'xtatish uchun: /avto_toxtat" });
   }
   if (text === "/video" && admin) return tvPanel(chat);
+  if (text === "/mac" && admin) return mcPanel(chat);
   // Mac dasturi ochgan havola: /start mac_<kalit izi> — admin tasdiqlasa, o'sha Mac video yuklay oladi
   const mac = admin && text.match(/^\/start mac_([\w-]{43})$/);
   if (mac) {
@@ -2090,6 +2092,91 @@ async function tvTugma(cq: any) {
   return tvPanel(chat, msg);
 }
 
+// ----- MacBook'ni telefondan boshqarish: /mac (Mac'dagi "Uyg'oq" dasturi, mac/uygoq/) -----
+// Uyg'oq har 30 soniyada holatini yuboradi (?machol) va navbatdagi buyruqni oladi. Bir vaqtda bitta buyruq bo'ladi.
+// Buyruq 10 daqiqada eskiradi: uxlab yoki o'chib qolgan Mac keyin yonganda eski buyruqni bajarmasin.
+const MC_ESKI = 10 * 60000, MC_ALOQA = 2 * 60000;
+const MC_AMAL: Record<string, string> = {
+  cheksiz: "uyg'oq tur, cheksiz", video: "videolar tayyor bo'lguncha", soat1: "uyg'oq tur, 1 soat", soat3: "uyg'oq tur, 3 soat",
+  odatiy: "odatdagi rejim", uxlat: "uxlatish", ochir: "butunlay o'chirish",
+};
+const mcOl = async (k: string) => JSON.parse(await getSet(k) || "null");
+// Yaqin 23 soatlik videolar yuklab bo'linganmi. Faqat o'qiydi, tvIsh beradigan ishlar bilan bir xil shart
+async function mcVideoTayyor(now: number): Promise<boolean> {
+  if ((await getSet("tv_yoqilgan")) !== "1") return true;
+  const { data } = await db.from(TV).select("holat,izi,vaqt").in("holat", ["ishlanmoqda", "qayta"]);
+  const bor = new Set((await tvPapka()).map((f) => f.izi));
+  if ((data || []).some((x: any) => x.holat === "ishlanmoqda" || (x.vaqt && bor.has(x.izi)))) return false;
+  return !(await tvBoshSlot(now));
+}
+async function mcPanel(chat: number, msg?: number, izoh = "", tasdiq = "") {
+  const now = Date.now(), h = await mcOl("mac_holat"), b = await mcOl("mac_buyruq");
+  const aloqa = h && now - h.at < MC_ALOQA;
+  const rejim = !h ? "" : h.himoya ? (h.himoya === "issiq" ? "⏸ qizib ketgan, sovisa davom etadi" : "⏸ batareya kam, zaryad ulansa davom etadi")
+    : h.rejim === "cheksiz" ? "🟢 uyg'oq, cheksiz" : h.rejim === "video" ? "🟢 uyg'oq, videolar tayyor bo'lguncha"
+    : h.rejim === "gacha" ? `🟢 uyg'oq, soat ${tashVaqt(h.gacha).slice(11)} gacha` : "🌙 odatdagi rejim (o'zi uxlaydi)";
+  const L = ["💻 <b>MacBook</b>"];
+  if (!h) L.push("Hali ulanmagan. Mac'da \"Uyg'oq\" dasturi ochiq bo'lsin.");
+  else {
+    if (!aloqa) L.push("⚪️ Hozir aloqa yo'q: uxlagan, o'chiq yoki internetsiz. Oxirgi holati:");
+    L.push(rejim, `🔋 ${h.foiz}%, ${h.tokda ? "zaryadga ulangan" : "batareyada"} · qopqoq ${h.qopqoq ? "yopiq" : "ochiq"}`, `🕐 Oxirgi aloqa: ${tashVaqt(h.at)}`);
+  }
+  if (b && now - b.at < MC_ESKI) L.push("", `⏳ Buyruq: ${MC_AMAL[b.amal]}. ${b.band ? "Video yuklanyapti, tugagach bajariladi." : "1 daqiqagacha bajariladi."}`);
+  if (izoh) L.push("", izoh);
+  const t = (text: string, d: string) => ({ text, callback_data: "mc:" + d });
+  const yangila = [t("🔄 Yangilash", "panel")];
+  const inline_keyboard = tasdiq ? [[t("✅ Ha", tasdiq + ":ha"), t("Bekor qilish", "panel")]] : !aloqa ? [yangila] : [
+    [t("🟢 Uyg'oq tur: cheksiz", "cheksiz")], [t("🎬 Videolar tayyor bo'lguncha", "video")], [t("1 soat", "soat1"), t("3 soat", "soat3")],
+    [t("🌙 Odatdagi rejim", "odatiy")], [t("😴 Uxlatish", "uxlat"), t("⏻ Butunlay o'chirish", "ochir")], yangila];
+  const body = { chat_id: chat, parse_mode: "HTML", text: L.join("\n"), reply_markup: { inline_keyboard } };
+  return msg ? tg("editMessageText", { ...body, message_id: msg }) : tg("sendMessage", body);
+}
+async function mcTugma(cq: any) {
+  const [, amal, ha] = String(cq.data).split(":");
+  const chat = cq.message?.chat.id ?? cq.from.id, msg = cq.message?.message_id;
+  await tg("answerCallbackQuery", { callback_query_id: cq.id });
+  if (!MC_AMAL[amal]) return mcPanel(chat, msg);
+  const h = await mcOl("mac_holat");
+  if (!h || Date.now() - h.at > MC_ALOQA) return mcPanel(chat, msg);
+  if (amal === "uxlat" && !ha) return mcPanel(chat, msg, "😴 <b>Mac uxlasinmi?</b>\nUxlagach telefondan uyg'otib bo'lmaydi.", amal);
+  if (amal === "ochir" && !ha) return mcPanel(chat, msg, "⏻ <b>Mac butunlay o'chsinmi?</b>\nSaqlanmagan ishlar yo'qoladi, telefondan qayta yoqib bo'lmaydi.", amal);
+  await setSet("mac_buyruq", JSON.stringify({ id: crypto.randomUUID(), amal, at: Date.now(), chat, msg }));
+  return mcPanel(chat, msg);
+}
+async function mcSorov(req: Request): Promise<Response> {
+  if (req.method !== "POST" || !(await tvMacOk(req))) return new Response("forbidden", { status: 403 });
+  const q = await req.json().catch(() => ({})), now = Date.now();
+  const h = {
+    at: now, rejim: ["cheksiz", "video", "gacha"].includes(q.rejim) ? q.rejim : "ochiq", gacha: Number(q.gacha) || 0, foiz: Number(q.foiz) || 0,
+    tokda: q.tokda === true, qopqoq: q.qopqoq === true, himoya: ["issiq", "batareya"].includes(q.himoya) ? q.himoya : "",
+  };
+  await setSet("mac_holat", JSON.stringify(h));
+  const videoTayyor = q.rejim === "video" ? await mcVideoTayyor(now) : false;
+  const b = await mcOl("mac_buyruq");
+  if (!b) return Response.json({ videoTayyor });
+  if (b.id === q.bajarildi) {
+    await setSet("mac_buyruq", null);
+    // Mac bu uchtasini javobi yetib borgach bajaradi: panel eski rejimni ko'rsatib qolmasin
+    if (["odatiy", "uxlat", "ochir"].includes(b.amal)) await setSet("mac_holat", JSON.stringify({ ...h, rejim: "ochiq", himoya: "" }));
+    const izoh = b.amal === "uxlat" ? "😴 Mac uxlayapti." : b.amal === "ochir" ? "⏻ Mac o'chyapti." : "✅ Bajarildi.";
+    if (b.msg) await mcPanel(b.chat, b.msg, izoh).catch(() => {});
+    return Response.json({ videoTayyor });
+  }
+  if (now - b.at > MC_ESKI) {
+    await setSet("mac_buyruq", null);
+    return Response.json({ videoTayyor });
+  }
+  if (b.amal === "uxlat" || b.amal === "ochir") { // yuklash o'rtasida uzilmasin
+    const { data } = await db.from(TV).select("id").eq("holat", "ishlanmoqda").limit(1);
+    if (q.band === true || data?.length) {
+      await setSet("mac_buyruq", JSON.stringify({ ...b, at: now, band: true }));
+      if (!b.band && b.msg) await mcPanel(b.chat, b.msg).catch(() => {});
+      return Response.json({ videoTayyor });
+    }
+  }
+  return Response.json({ videoTayyor, buyruq: { id: b.id, amal: b.amal } });
+}
+
 // ----- Mac dasturi bilan aloqa -----
 // Kalit Mac'ning o'zida yasaladi va u yerdan chiqmaydi (faqat shu so'rovlarda); bazada uning sha256 izi turadi.
 async function tvMacOk(req: Request): Promise<boolean> {
@@ -2736,6 +2823,7 @@ Deno.serve(async (req) => {
     return new Response("ok");
   }
   if ([...url.searchParams.keys()].some((k) => /^tv(ish|post|muqova|holat|belgi|yuklandi|tugat|namuna|yt|ytkalit)$/.test(k))) return tvSorov(req, url);
+  if (url.searchParams.has("machol")) return mcSorov(req);
   if (url.searchParams.has("ytnavbat")) {
     if (!(await ytKeyOk(req))) return new Response("forbidden", { status: 403 });
     const items = await ytQueue(url.searchParams.has("ol"));
