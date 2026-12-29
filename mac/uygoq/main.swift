@@ -143,7 +143,7 @@ func tashqiEkranBor() -> Bool {
 // ----- Ruxsat: bir marta, Mac'ning o'z parol oynasi orqali (parol dasturga ko'rinmaydi) -----
 let QOROVUL_MATNI = """
 #!/bin/bash
-# DachaLux Uyg'oq qorovuli: dastur ishlamay qolgan yoki batareya juda kam bo'lsa, uxlashni odatiy holatga qaytaradi.
+# DachaLux Uyg'oq qorovuli: dastur ishlamay qolgan yoki batareya juda kam bo'lsa, uxlashni odatiy holatga qaytaradi. Ruxsat 2-versiya
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 pmset -g | grep -Eq 'SleepDisabled[[:space:]]+1' || exit 0
 yosh=$(( $(date +%s) - $(stat -f %m "$1" 2>/dev/null || echo 0) ))
@@ -191,10 +191,12 @@ func ornatishSkripti() -> String {
 
     """
 }
+/// "sudo -l <buyruq>" admin uchun parolsiz ruxsat bo'lmasa ham 0 qaytaradi, shuning uchun ro'yxatdagi o'z qatorimiz qidiriladi.
+/// Ruxsat o'zgarsa, qorovul matnidagi versiyani oshiring: dastur parolni qayta so'raydi.
 func ruxsatBor() -> Bool {
-    (try? String(contentsOfFile: QOROVUL, encoding: .utf8)) == QOROVUL_MATNI
-        && ishga("/usr/bin/sudo", ["-n", "-l", "/usr/bin/pmset", "-a", "disablesleep", "1"]).kod == 0
-        && ishga("/usr/bin/sudo", ["-n", "-l", "/sbin/shutdown", "-h", "now"]).kod == 0
+    guard (try? String(contentsOfFile: QOROVUL, encoding: .utf8)) == QOROVUL_MATNI else { return false }
+    let l = ishga("/usr/bin/sudo", ["-n", "-l"]).matn.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    return l.contains("NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1, /sbin/shutdown -h now")
 }
 func ruxsatSora() -> Bool {
     let s = ornatishSkripti().replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
@@ -431,6 +433,7 @@ final class Dastur: NSObject, NSApplicationDelegate, NSMenuDelegate {
 }
 
 if CommandLine.arguments.contains("--sinov") { sinov(); exit(0) }
+if CommandLine.arguments.contains("--ruxsat") { print(ruxsatBor() ? "ruxsat bor" : "ruxsat yo'q"); exit(0) }
 if CommandLine.arguments.contains("--ornatish-skripti") { print(ornatishSkripti(), terminator: ""); exit(0) }
 if NSRunningApplication.runningApplications(withBundleIdentifier: NOM).contains(where: { $0.processIdentifier != getpid() }) { exit(0) }
 _ = NSApplication.shared // menyu belgisidan oldin tayyor bo'lishi shart

@@ -9,9 +9,15 @@ kut() { # kut <qiymat> <soniya> <nima>
   echo "XATO: $3 (SleepDisabled=$(flag))"; exit 1
 }
 "$B" --sinov
+[ "$("$B" --ruxsat)" = "ruxsat yo'q" ] || { echo "XATO: o'rnatilmasdan ruxsat bor deyapti"; exit 1; }
 "$B" --ornatish-skripti > "$RUNNER_TEMP/ornat.sh"
 sudo sh "$RUNNER_TEMP/ornat.sh"
 sudo visudo -c >/dev/null
+[ "$("$B" --ruxsat)" = "ruxsat bor" ] || { echo "XATO: o'rnatilgan ruxsat ko'rinmadi"; sudo -n -l; exit 1; }
+sudo sed -i '' 's/ Ruxsat 2-versiya//' "/Library/Application Support/DachaLux-Uygoq/qorovul.sh"
+[ "$("$B" --ruxsat)" = "ruxsat yo'q" ] || { echo "XATO: eski ruxsat yangi deb olindi"; exit 1; }
+sudo sh "$RUNNER_TEMP/ornat.sh"
+echo "OK: ruxsat to'g'ri aniqlanadi"
 sudo launchctl print system/uz.dachalux.uygoq-qorovul | grep -E "state|last exit"
 pmset -g; pmset -g batt
 
